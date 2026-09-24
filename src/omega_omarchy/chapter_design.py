@@ -20,6 +20,15 @@ SPIRE_TREAD = 3
 SPIRE_MAX_STEPS = 4
 
 
+def workshop_layout(section, floor):
+    # Keep both construction choices inside the pickup's 20-tile edit view,
+    # even when generation gives this section a much wider exit/breather.
+    center = int(section["x"]) + 12
+    return {"gap": (center - 1, center + 2), "roof": (center - 4, center + 5),
+            "floor": floor, "pickup": (int(section["x"]) + 4, floor - 2),
+            "sentry": (center + 7, floor - 6)}
+
+
 def spire_layout(section: dict[str, Any], floor: int) -> dict[str, Any]:
     """Stairs, hoist column, and optional shelf for one spire section.
 
@@ -109,6 +118,7 @@ def plan_chapter_one(
     motif_history: list[str] = []
     sections: list[dict[str, Any]] = []
     introduced_hoist = False
+    introduced_workshop = False
     x = 20
     for i, (size, beat) in enumerate(zip(sizes, beats)):
         route = _pick_fresh(routes[beat], route_history, stream)
@@ -116,6 +126,9 @@ def plan_chapter_one(
         if first_hoist:
             route = "spire"
             introduced_hoist = True
+        if beat == "encounter" and not introduced_workshop:
+            route = "workshop"
+            introduced_workshop = True
         route_history.append(route)
         motif = _pick_fresh(motifs, motif_history, stream)
         motif_history.append(motif)
@@ -131,15 +144,21 @@ def plan_chapter_one(
             branch = "hoist-loft" if route == "spire" else _pick_fresh(fresh or recipes, recipe_history, stream)
             recipe_history.append(branch)
             family_history.append("hoist" if branch == "hoist-loft" else families.get(branch, "chain"))
+        actions = {"spire": "climb-ride-return", "workshop": "build-cover-or-jump",
+                   "stepping-stones": "time-jumps", "overpass": "choose-height",
+                   "ridge": "climb-descend", "courtyard": "read-crossfire",
+                   "cache-garden": "rest-explore", "terraces": "learn-movement"}
+        mirrored = stream.chance(0.5) if beat != "arrival" else False
         sections.append({
             "x": x,
             "width": size,
             "beat": beat,
             "route": route,
+            "playerAction": actions[route],
             "recipe": branch or route,
             "branchRecipe": branch,
             "motif": motif,
-            "mirrored": stream.chance(0.5) if beat != "arrival" else False,
+            "mirrored": mirrored if route != "workshop" else False,
             "rise": 1 if beat == "arrival" else (3 if first_hoist else stream.randint(2, 4)),
         })
         x += size
@@ -230,6 +249,31 @@ def paint_chapter_one_section(
         put(7, floor - 4, "E")
         put(width - 7, floor - 1, "E")
         reward(center, floor - 2, "C")
+    elif route == "workshop":
+        # A short jump remains sufficient without editing. Bridging the low
+        # gap lets the player stay under the canopy's projectile cover; taking
+        # the upper line reaches the sentry/reward sooner but exposes the jump.
+        # Keep this encounter oriented toward the exit rather than mirroring
+        # its protected approach and firing platform.
+        plan = workshop_layout(section, floor)
+        a, b = plan["gap"]
+        for x in range(a, b):
+            for y in range(floor, len(canvas) - 1):
+                canvas[y][x] = "M"
+        pits.append((a, b))
+        left, right = plan["roof"]
+        for x in range(left, right):
+            canvas[floor - 5][x] = "="
+        px, py = plan["pickup"]
+        for x in range(px - 2, px + 2):
+            canvas[py + 1][x] = "="
+        canvas[py][px] = "O"
+        rewards.append((px, py))
+        ex, ey = plan["sentry"]
+        for x in range(ex - 2, ex + 2):
+            canvas[ey + 1][x] = "="
+        canvas[ey][ex] = "E"
+        canvas[ey][ex - 1] = "C"
     elif route == "cache-garden":
         deck(4, 11, floor - 3)
         reward(7, floor - 4, "P")

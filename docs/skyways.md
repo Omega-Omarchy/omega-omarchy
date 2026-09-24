@@ -12,6 +12,10 @@ portal rearms transport; waiting there never bounces the player back. Endpoints,
 headroom and support remain protected against edits and cannon damage. Portal
 metadata and constructions persist, including the ephemeral Cow map.
 
+From generator `3.15.0`, a new permanent landing also qualifies when its space
+was previously reachable only during a jump. Bridging a short corruption gap
+therefore earns the portal. Repainting existing support does not qualify.
+
 Skyway transport moves the body and camera through the current world over 24
 ticks (0.4 seconds), bypassing terrain during transit. It uses no transfer
 screen. Ethernet/wifi keep their existing presentations.

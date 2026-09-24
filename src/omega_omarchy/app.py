@@ -239,14 +239,16 @@ async def run_game_async(
     ticks: int = 0,
     content_packs: tuple[Path, ...] = (),
     dev_warp: str | None = None,
+    rehearsal=None,
 ) -> GameSim:
     if headless and not os.environ.get("SDL_VIDEODRIVER"):
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
     pygame.init()
     pygame.joystick.init()
-    restore_browser_characters()
-    sim = GameSim.new(seed, content_packs)
+    if rehearsal is None:
+        restore_browser_characters()
+    sim = rehearsal.sim if rehearsal is not None else GameSim.new(seed, content_packs)
     sim.installer.realtime = not headless
     sim.web_chapter_one = sys.platform == "emscripten"
     sim.installer.web_chapter_one = sim.web_chapter_one
@@ -260,6 +262,8 @@ async def run_game_async(
     if headless:
         window_size = INTERNAL
     elif sys.platform == "emscripten":
+        # Sprite conversion requires a display even when a draft bypasses setup.
+        pygame.display.set_mode(INTERNAL)
         window_size = renderer.frame(sim).get_size()
     else:
         window_size = (INTERNAL[0] * SCALE, INTERNAL[1] * SCALE)
@@ -275,8 +279,9 @@ async def run_game_async(
         joysticks[stick.get_instance_id()] = stick
     running = True
     remaining = ticks
+    last_frame = None
     while running:
-        import_message = poll_browser_import()
+        import_message = poll_browser_import() if rehearsal is None else None
         if import_message:
             sim.installer.refresh_characters()
             sim.installer.character_notice = import_message
@@ -291,6 +296,9 @@ async def run_game_async(
             elif event.type == pygame.KEYDOWN:
                 audio.unlock()
                 sim.last_input_device = "keyboard"
+                if rehearsal is not None:
+                    just.add(event.key)
+                    continue
                 if sim.capture_remap_key(key_code_to_name(event.key)):
                     continue
                 if _handle_credits_shortcut(sim, event.key, audio):
@@ -366,7 +374,10 @@ async def run_game_async(
         inp = _map_keys(keys, just, joy, sim.accessibility)
         if sim.scene == "oligarchy" and (inp.interact or inp.jump_pressed):
             sim.dismiss_oligarchy()
-        sim.step(inp, frame_seconds=clock.get_time() / 1000)
+        if rehearsal is not None:
+            inp = rehearsal.browser_input(inp) if sys.platform == "emscripten" else rehearsal.input(inp)
+        if inp is not None:
+            sim.step(inp, frame_seconds=1 / 60 if rehearsal is not None else clock.get_time() / 1000)
         active_audio_settings = (
             sim.installer.choices.to_record() if sim.scene == "installer" else sim.settings
         )
@@ -393,7 +404,10 @@ async def run_game_async(
         sim.sfx.clear()
         if sim.scene == "installer":
             renderer.preload_character_portraits(sim.installer)
-        frame = renderer.frame(sim)
+        # A paused rehearsal must not advance the renderer-owned camera: mob
+        # activation uses that camera, so extra paused frames would alter a replay.
+        frame = last_frame if rehearsal is not None and inp is None and last_frame is not None else renderer.frame(sim)
+        last_frame = frame
         if sys.platform == "emscripten":
             if window.get_size() != frame.get_size():
                 window = pygame.display.set_mode(frame.get_size())

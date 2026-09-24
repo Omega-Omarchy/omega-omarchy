@@ -120,7 +120,7 @@ def _replace_required(source: str, old: str, new: str, *, label: str) -> str:
     return source.replace(old, new, 1)
 
 
-def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = ()) -> Path:
+def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = (), rehearsal: bool = False) -> Path:
     """Create the real Chapter 1 app without later-zone or source masters."""
 
     stage = Path(stage)
@@ -136,6 +136,7 @@ def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tu
             "assets.py",
             "character_build.py",
             "refinement_art.py",
+            "mob_art.py",
             "audio_build.py",
             "credits_build.py",
             "chiptune.py",
@@ -185,9 +186,11 @@ def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tu
             )
     icon = source_assets / "ui" / "omega-omarchy-icon-256.png"
     shutil.copyfile(icon, stage / "favicon.png")
-    (stage / "main.py").write_text(
-        WEB_MAIN.replace("__SEED__", repr(str(seed))), encoding="utf-8"
-    )
+    entry = WEB_MAIN.replace("__SEED__", repr(str(seed)))
+    if rehearsal:
+        entry = entry.replace("from omega_omarchy.app import run_game_async", "from omega_omarchy.rehearsal import run_browser_rehearsal")
+        entry = entry.replace(f"await run_game_async(seed={str(seed)!r})", "await run_browser_rehearsal()")
+    (stage / "main.py").write_text(entry, encoding="utf-8")
     return stage
 
 
@@ -417,14 +420,14 @@ def _repair_pygbag_launcher(built: Path) -> None:
         tarball.unlink()
 
 
-def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = ()) -> Path:
-    """Build a deployable pygbag artifact containing the real game."""
+def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = (), rehearsal: bool = False) -> Path:
+    """Build the game, or a development-only player for disposable drafts."""
 
     from .credits_build import build_credits
 
     dest = Path(dest)
     stage = ROOT / "build" / "web-stage" / "omega-omarchy"
-    stage_web(stage, seed=seed, character_packs=character_packs)
+    stage_web(stage, seed=seed, character_packs=character_packs, rehearsal=rehearsal)
     build_credits(target=stage / "omega_omarchy/data/credits.json")
     _encode_web_audio(stage)
     _normalize_mtimes(stage)
@@ -436,6 +439,8 @@ def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tup
         "--no_opt",
         "--ume_block",
         "0",
+        "--can_close",
+        "1" if rehearsal else "0",
         "--width",
         "1280",
         "--height",
@@ -470,10 +475,11 @@ def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tup
     shutil.copytree(built, dest, dirs_exist_ok=True)
     shutil.copyfile(asset_dir() / "character-creation/agent-kit.zip", dest / "character-agent-kit.zip")
     with (dest / "index.html").open("a", encoding="utf-8") as page:
-        page.write(CHARACTER_CONTROLS)
+        page.write((ROOT / "tools/level-editor/play-controls.html").read_text() if rehearsal else CHARACTER_CONTROLS)
     shutil.copyfile(stage / "favicon.png", dest / "omega-omarchy-icon.png")
     (dest / "README.txt").write_text(
-        "Omega Omarchy browser alpha: the authoritative simulation and renderer.\n"
+        ("DEVELOPMENT ONLY: workshop draft player. Do not deploy this directory.\n" if rehearsal
+         else "Omega Omarchy browser alpha: the authoritative simulation and renderer.\n") +
         "Serve this directory over HTTP; opening index.html as a file will not work.\n"
         "It contains the Chapter 1 and Cow Level art; later development chapters are native-only.\n"
         "The launcher downloads the pinned pygbag 0.9.3 WebAssembly runtime.\n",

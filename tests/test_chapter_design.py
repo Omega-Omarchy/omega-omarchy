@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from omega_omarchy.chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout
+from omega_omarchy.chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout, workshop_layout
 from omega_omarchy.content import load_content
 from omega_omarchy.generation import _paint_macro_level, assemble_chapter
 from omega_omarchy.reachability import find_spawn, normalize_ladder_tiles, reachable_from, validate_level
@@ -188,3 +188,24 @@ def test_stranded_edit_reward_is_rejected_even_when_the_boss_is_reachable(chapte
     assert report["bossReachableWithoutRare"]
     assert not report["ok"]
     assert "logo-unreachable:2:1" in report["errors"]
+
+
+def test_workshop_keeps_an_unedited_jump_and_a_three_tile_covered_bridge(chapter):
+    from omega_omarchy.zone_delta import apply_operations
+    section = next(s for s in chapter["placements"] if s["route"] == "workshop")
+    plan = workshop_layout(section, chapter["height"] - 4)
+    floor, (a, b) = plan["floor"], plan["gap"]
+    assert chapter["tiles"][plan["pickup"][1]][plan["pickup"][0]] == "O"
+    assert {spawn["variant"] for spawn in chapter["enemySpawns"]} == {"lint-launcher"}
+    edits = [{"op": "place", "x": x, "y": floor, "tile": "="} for x in range(a, b)]
+    bridged = apply_operations(chapter["tiles"], edits)
+    for tiles, jump in ((chapter["tiles"], True), (bridged, False)):
+        body = Body((a - 2) * TILE, floor * TILE - 18, 0, 0, True, 7, 0, 1)
+        lowest = body.feet[1]
+        for tick in range(70):
+            body = step_body(body, InputState(right=True, jump=jump and tick < 12, jump_pressed=jump and tick == 3), tiles)
+            lowest = max(lowest, body.feet[1])
+            if body.x >= (b + 1) * TILE:
+                break
+        assert body.x >= (b + 1) * TILE
+        assert lowest <= floor * TILE + .1, "crossing must avoid the corrupt code"

@@ -1459,6 +1459,8 @@ class GameSim:
                 elif cell == "E":
                     motifs = tuple(chapter.get("enemyMotifs") or ENEMY_MOTIFS[index % len(ENEMY_MOTIFS)])
                     variant = motifs[(x + y) % len(motifs)]
+                    variant = next((spawn["variant"] for spawn in chapter.get("enemySpawns", ())
+                                    if spawn["x"] == x and spawn["y"] == y), variant)
                     behavior, hp = ENEMY_BEHAVIORS[variant]
                     entities.append(
                         Entity(
@@ -4616,11 +4618,16 @@ class GameSim:
     def _new_edit_landings(self, tiles: list[str]) -> list[tuple[int, int]]:
         left, top, right, bottom = self._edit_bounds()
         reserved = self.edit_reserved_cells()
+        supports = {"#", "=", "I", "+", "B", "D", "G"}
         return [
-            (x, y) for x, y in self.edit_new_reachable
+            (x, y) for x, y in self.edit_reachable
             if left <= x <= right and top <= y <= bottom and y >= 2 and y + 1 < len(tiles)
             and tiles[y][x] in {".", "L", "+"}
-            and tiles[y + 1][x] in {"#", "=", "I", "+", "B", "D", "G"}
+            and tiles[y + 1][x] in supports
+            # A graph cell can already be reachable in mid-jump. Giving it a
+            # permanent landing (for example bridging a code pit) is still a
+            # useful new route. Repainting existing support earns nothing.
+            and ((x, y) in self.edit_new_reachable or self.original_tiles[y + 1][x] not in supports)
             and all(tiles[yy][x] in {".", "L", "+"} for yy in (y - 1, y - 2))
             and (x, y) not in reserved
             and not any(e.alive and int(e.x) == x and int(e.y) == y for e in self.entities)

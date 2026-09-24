@@ -1,0 +1,71 @@
+from pathlib import Path
+
+from PIL import Image
+import pytest
+
+from omega_omarchy.mob_animation import MOBS, mob_pose, mob_rel
+from omega_omarchy.sim import ENEMY_BEHAVIORS
+
+
+def test_all_current_mobs_have_distinct_transparent_frames_at_every_tier():
+    assert set(ENEMY_BEHAVIORS) <= MOBS
+    root = Path(__file__).resolve().parents[1] / "assets/fidelity"
+    for mob in MOBS:
+        for fidelity, size in (("sixteen-bit", 28), ("high", 48), ("ultra", 80)):
+            for converted in (False, True):
+                frames = [Image.open(root / fidelity / f"enemies/{mob}{'-converted' if converted else ''}-frame-{i}.png") for i in range(4)]
+                assert all(im.size == (size, size) and im.mode == "RGBA" for im in frames)
+                assert len({im.tobytes() for im in frames}) == 4
+                assert all(im.getchannel("A").getextrema() == (0, 255) for im in frames)
+                if mob in {"cow", "llama"}:
+                    assert all(im.tobytes() == Image.open(root / fidelity / f"enemies/{mob}-frame-{i}.png").tobytes() for i, im in enumerate(frames))
+
+
+@pytest.mark.parametrize("mob", sorted(MOBS))
+def test_rpg_mobs_only_animate_during_their_own_action(mob):
+    assert {mob_pose(mob, t, acting=False) for t in range(120)} == {0}
+    assert {mob_pose(mob, t, acting=True) for t in range(120)} == {1, 3}
+    assert len({mob_pose(mob, t) for t in range(120)}) == 3
+
+
+def test_frame_selection_is_read_only_and_tracks_action():
+    extra = {"behavior": "jump", "offset_y": -4, "home": 12}
+    assert mob_pose("cache-gremlin", 10, extra=extra) == 3
+    assert extra == {"behavior": "jump", "offset_y": -4, "home": 12}
+    assert mob_rel("legacy-pack-mob", 10) == "enemies/legacy-pack-mob.png"
+
+
+def test_world_mob_frames_reuse_fits_without_morphing_or_mutating_actors(monkeypatch):
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    import pygame
+    from copy import deepcopy
+    from omega_omarchy.generation import generate_world
+    from omega_omarchy.render import Renderer
+    from omega_omarchy.sim import Entity, GameSim
+
+    pygame.init()
+    pygame.display.set_mode((960, 540))
+    sim = GameSim.new("mob-render")
+    sim.world = generate_world("mob-render", chapter_ids=("corrupted-install",))
+    sim._load_chapter(0)
+    sim.scene = "action"
+    floor = len(sim.tiles) - 4
+    sim.entities = [Entity("enemy", 6 + i, floor - 1, extra={"variant": mob, "home": i, "behavior": "fly"}) for i, mob in enumerate(sorted(MOBS))]
+    before = deepcopy(sim.entities)
+    renderer = Renderer(ensure_assets=False)
+    def no_rotate(*args, **kwargs):
+        raise AssertionError("Authored mob frames must not be rotated")
+    monkeypatch.setattr(pygame.transform, "rotate", no_rotate)
+    for tick in range(40):
+        sim.tick = tick
+        renderer.frame(sim)
+    cache_keys = set(renderer._actor_transform_cache)
+    for tick in range(40, 80):
+        sim.tick = tick
+        renderer.frame(sim)
+    assert set(renderer._actor_transform_cache) == cache_keys
+    assert len(cache_keys) <= len(MOBS) * 4
+    assert sim.entities == before
+    pygame.quit()

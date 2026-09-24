@@ -1,5 +1,48 @@
 # Chapter 1 procedural level design
 
+## Workshop decision and playable drafts — September 24, 2026
+
+Generator `3.15.0` adds an eighth route shape. The first encounter becomes a
+workshop: an accessible edit pickup, a three-tile corruption gap beneath a
+canopy, and a lint-launcher on an elevated firing perch. The player can build
+a permanent covered crossing, take the exposed upper line, or leave the map
+untouched and clear the gap with a normal jump. Sealing the bridge unlocks a
+two-way skyway portal because it creates somewhere new to stand, even though
+the original gap was already jumpable.
+
+The pickup and construction area stay within one edit viewport even in a wide
+section. Random blocks and ground relief cannot occupy this reserved space.
+Real physics checks exposed a canopy that truncated the unedited jump; the
+canopy now leaves five tiles above the floor. Ordinary jumps and the three-tile
+bridge are exercised over four seeds at all three difficulties. A separate
+simulation check collects the pickup, builds, seals, and checks both portals.
+Other optional pickups keep their upper-route placement; this encounter's
+pickup is intentionally on the low approach.
+
+Each section records its intended `playerAction` for pacing review. The existing
+least-used route selection, repeat avoidance, calm arrival, hoist introduction,
+middle breather and final remix remain in place. This is the first workshop
+decision, not evidence that longer chapters already have enough variety.
+
+The editor can now play its current draft using the real browser simulation,
+then return without changing the draft or undo history. Start at spawn, the
+first hoist, the workshop, or the boss approach. Runs can be exported and
+replayed against their original fixture; ordinary saves are disabled. See
+[level-workshop.md](level-workshop.md) for controls and reproducibility limits.
+
+```sh
+./scripts/omega editor --play --seed omega-fixture-1 --port 8862
+.venv/bin/python tools/review_mob_animation.py --out .local/chapter-one-workshop/mobs
+```
+
+All eleven current mob types also have four authored animation frames, with
+converted variants and all three detail tiers. World movement uses limb and
+mechanism poses instead of the old whole-image wobble; RPG actors animate only
+during their own action. Source sheets, exact generation prompts and the
+deterministic compilation instructions live in
+`assets/source/mob-animation/`. The local animation gallery lets reviewers
+compare tiers and converted appearances independently of combat.
+
 ## Wider maps and rider hoists — September 22, 2026
 
 Generator `3.14.0` builds on `dev/wider-vertical-chapter`. Chapter 1's base

@@ -363,6 +363,22 @@ cycle. `benchmark_boss_combat.py --scenery` runs the broader native palette
 check. Its async `check_scenery()` also runs in WebAssembly when the diagnostic
 archive contains all seven palettes. Never deploy either diagnostic entry point.
 
+## Authored mob animation — September 24, 2026
+
+The eleven current mob types select from four authored poses rather than
+repeatedly scaling and rotating their static artwork. Pose selection reads the
+existing simulation tick, movement and attack state without consuming RNG or
+changing collision behavior. RPG mobs and companions hold a neutral pose
+outside their own action. Existing fitted-image caches retain the small set of
+poses; a rendering regression checks that the cache stabilizes after one
+animation cycle and that drawing leaves entity state unchanged.
+
+The 264 compiled PNGs (eleven mobs × four poses × two allegiances × three
+detail tiers) add approximately 1.6 MB of runtime art. The large source sheets
+and build-time image compiler stay out of the browser bundle. This establishes
+a bounded animation cost; it is not a new measured FPS claim. The ordinary
+boss benchmark remains the appropriate check for browser combat performance.
+
 ## Repeat locally
 
 Save the reference renderer before changing it. Use a revision compatible with

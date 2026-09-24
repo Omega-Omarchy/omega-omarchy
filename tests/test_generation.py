@@ -70,7 +70,13 @@ def test_chapter_one_is_large_procedural_with_optional_logo_and_secret():
     report = validate_level(tiles, require_logo=False)
     assert report["ok"]
     assert report["logos"], "QA seed still places the optional OMARCHY logo"
+    from omega_omarchy.chapter_design import workshop_layout
+    workshop_pickups = {workshop_layout(section, chapter["height"] - 4)["pickup"]
+                        for section in chapter["placements"] if section["route"] == "workshop"}
+    assert workshop_pickups <= {tuple(point) for point in report["logos"]}
     for x, y in report["logos"]:
+        if (x, y) in workshop_pickups:
+            continue  # The construction encounter introduces its pickup beside the low route.
         assert y < chapter["height"] - 8, "logo must sit on the upper route, not the main floor"
     secrets = report["optionalSecrets"]
     assert secrets, "sealed crate should exist"

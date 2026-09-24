@@ -33,6 +33,7 @@ GUM_PURPLE = (173, 142, 230)
 BAR_FILL = (164, 172, 214)
 BAR_DOT = (80, 86, 112)
 from .physics import TILE
+from .mob_animation import MOBS, mob_rel
 from .invisible_platform import platform_alpha
 from .presentation import (
     CHAR_WORLD_HEIGHT,
@@ -2480,8 +2481,8 @@ class Renderer:
                         rel = self._boss_pose_rel(sim, boss_id, defeated=bool(entity.extra.get("converted")) and not entity.extra.get("defeat_settling"), active=bool(entity.extra.get("ability_flash")), idle_motion=sim.scene != "boss-defeat")
                 else:
                     variant = str(entity.extra.get("variant") or "dogma-sprite")
-                    suffix = "-converted" if entity.extra.get("converted") else ""
-                    rel = f"enemies/{variant}{suffix}.png"
+                    rel = mob_rel(variant, sim.tick, converted=bool(entity.extra.get("converted")), extra=entity.extra,
+                                  acting=False if sim.scene == "turn" or sim.combat is not None else None)
                 try:
                     image = self._fid(sim, rel)
                 except Exception:
@@ -2508,7 +2509,7 @@ class Renderer:
                 angle = 0.0
                 scale_x = 1.0
                 scale_y = 1.0
-                if entity.kind == "enemy":
+                if entity.kind == "enemy" and variant not in MOBS:
                     behavior = str(entity.extra.get("behavior") or "jump")
                     cadence = math.sin(phase * 2.2)
                     if behavior == "jump":
@@ -2950,7 +2951,7 @@ class Renderer:
             if battle.boss_id and foe.id == "goliath-cyborg-penguin":
                 foe_rel = self._boss_pose_rel(sim, "goliath-cyborg-penguin", active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False)
             else:
-                foe_rel = self._boss_pose_rel(sim, battle.boss_id, active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False) if battle.boss_id else f"enemies/{foe.id}.png"
+                foe_rel = self._boss_pose_rel(sim, battle.boss_id, active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False) if battle.boss_id else mob_rel(foe.id, sim.tick, acting=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0)
             foe_img = self._fid(sim, foe_rel)
             fh = (82 if battle.boss_id else 58) * self._vs
             fw = max(1, round(foe_img.get_width() / max(1, foe_img.get_height()) * fh))
@@ -2992,10 +2993,11 @@ class Renderer:
             )
         for index, companion_id in enumerate(companions):
             try:
-                ally = self._fid(sim, f"enemies/{companion_id}-converted.png")
+                ally_rel = mob_rel(companion_id, sim.tick, converted=True, acting=sim.battle_actor == companion_id and sim.battle_delay_ticks > 0)
+                ally = self._fid(sim, ally_rel)
                 ah = 34 * self._vs
                 aw = max(1, round(ally.get_width() / max(1, ally.get_height()) * ah))
-                ally = self._fid_fit(sim, f"enemies/{companion_id}-converted.png", (aw, ah))
+                ally = self._fid_fit(sim, ally_rel, (aw, ah))
                 anchor_x = anchors[index] * self._vs
                 anchor_y = (106 - (index % 2) * 5) * self._vs
                 self._battle_actor_blit(

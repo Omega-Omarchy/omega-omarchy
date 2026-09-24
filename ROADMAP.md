@@ -5,11 +5,17 @@ maintainer owns ordering, scope, canon, and release decisions.
 
 ## Current checkpoint
 
-Chapter 1 is playable and automatically traversed end to end, the deterministic
-generator is at `3.8.0`, and the native artifact/contribution foundations are
-credible. The 2026-09-03 complete local gate passed 298 tests with one expected
-skip; the authoritative Chapter 1 browser alpha also reaches the installer and
-accepts keyboard input in desktop Chromium. This is still a technical alpha:
+The development branch uses generator `3.15.0`, with wider Chapter 1 maps,
+rider-operated hoists, a workshop crossing that rewards construction, and eight
+route shapes. The browser workshop can run disposable drafts through the real
+simulation and export/replay inputs. All eleven current mobs have authored pose
+frames across the three detail tiers. Boss-rendering performance work has
+measured native/browser evidence in `docs/evidence`.
+
+The next qualification step is fresh-player feedback across the full chapter,
+including the hoist introduction, workshop decision, return paths and boss.
+Automated traversal and replay checks do not establish that the pacing is fun.
+This is still a technical alpha:
 preview feedback should concentrate on fun, clarity, pacing,
 movement, combat, and first-run friction rather than treating later chapters
 as complete.

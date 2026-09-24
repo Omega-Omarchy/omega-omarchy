@@ -1,0 +1,101 @@
+[
+  {
+    "id": "cache-gremlin",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy game mob animation source sheet. Reference image is the accepted design of the cache gremlin; preserve its recognizable face, bronze/moss/cyan materials and stocky proportions. Create a square transparent PNG sprite atlas in an EXACT 2 by 2 grid of equally sized square cells, with four complete separate left-facing three-quarter-view poses of this SAME character. Top left: neutral standing ready. Top right: left boot forward and right arm forward, bent elbow, first walking stride. Bottom left: opposite boot and arm forward, second walking stride. Bottom right: knees tucked and both claw hands reaching forward for a pouncing attack. Actual limb articulation, not scaling/tilting the same painting. All four characters same size, same camera, feet baseline and body center at same position within their own cells; leave at least 10 percent clear margin on each side and no overlap across cells. Match reference rendered fantasy game style, crisp silhouettes, intricate worn metal. No ground, cast shadows, text, grid lines or numbers. Background must be genuinely transparent alpha, never a painted checkerboard. Only this mob, no projectiles.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-e528008e-d44f-48f5-b699-af411d487c0f.png",
+    "source": "cache-gremlin-v1.png",
+    "sha256": "a7034c474b1d6ece7d6bca66573eec53f68d7d7159d75c98458f339bae4d4c7f",
+    "reference": "assets/source/rendered/enemy-cache-gremlin-ultra.png"
+  },
+  {
+    "id": "packet-wasp",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation source atlas. Reference is the accepted metallic packet wasp. Keep bronze segmented insect body, cyan eyes, green abdomen lamps, circuitry wings and six jointed legs. Preserve its identity, materials, palette and rendered fantasy game style. Create one square transparent PNG with EXACTLY 2 by 2 equally sized square cells and four complete separate poses of the SAME character facing LEFT in same three-quarter camera. Top left wings level; top right wings swept upward and legs extended; bottom left wings swept downward and legs tucked; bottom right abdomen curled and stinger aimed forward, aggressive diving wing pose. Actual articulation, never just scaling or tilting. Same scale and body center in every cell, grounded baseline consistent, 10 percent empty margin, no clipping or overlap between cells. No text, numbers, grid lines, backdrop or shadows. Genuinely transparent alpha background, no painted checkerboard. No detached projectiles or effects.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-9f626545-d2bc-417c-ab9e-739820581e78.png",
+    "source": "packet-wasp-v1.png",
+    "sha256": "97bdb95d8fad4f953e8aa9f066b55a6f48255bba85a6503820c60bc05ce1df73",
+    "reference": "assets/source/rendered/enemy-packet-wasp-ultra.png"
+  },
+  {
+    "id": "lint-launcher",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation source atlas. Reference is the accepted tracked lint-launcher robot. Keep helmet, orange eyes, left-pointing vacuum cannon, cyan vents, rusty bronze tank tracks and lint chimney. Preserve its identity, materials, palette and rendered fantasy game style. Create one square transparent PNG with EXACTLY 2 by 2 equally sized square cells and four complete separate poses of the SAME character facing LEFT in same three-quarter camera. Top left neutral; top right treads advanced and barrel slightly extended for charging; bottom left treads advanced again, vent louvers open and barrel lowered slightly; bottom right cannon recoiled, smoke flap open, eyes narrowed. Articulate mechanisms; chassis remains registered and rigid. Actual articulation, never just scaling or tilting. Same scale and body center in every cell, grounded baseline consistent, 10 percent empty margin, no clipping or overlap between cells. No text, numbers, grid lines, backdrop or shadows. Genuinely transparent alpha background, no painted checkerboard. No detached projectiles or effects.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-76d4a8e9-7deb-42de-8117-580fcd476eae.png",
+    "source": "lint-launcher-v1.png",
+    "sha256": "9e90db8e5cec29d246ae6df967ed1a9ff0f6546a816d45f630e113e5f8b3605e",
+    "reference": "assets/source/rendered/enemy-lint-launcher-ultra.png"
+  },
+  {
+    "id": "garden-glitch",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation source atlas. Reference is the accepted hovering terrarium garden-glitch. Keep bronze glass bell jar, coiled green carnivorous snake plant with purple mouth and three cyan hovering pods. Preserve its identity, materials, palette and rendered fantasy game style. Create one square transparent PNG with EXACTLY 2 by 2 equally sized square cells and four complete separate poses of the SAME character facing LEFT in same three-quarter camera. Top left plant mouth closed looking left; top right neck bending higher, leaves opening; bottom left neck lowered and leaves folded; bottom right plant snapping mouth wide toward left, coil unfurled partly INSIDE the glass. Keep the jar and pods in exactly the same position and dimensions in every cell, animate the plant within it. Actual articulation, never just scaling or tilting. Same scale and body center in every cell, grounded baseline consistent, 10 percent empty margin, no clipping or overlap between cells. No text, numbers, grid lines, backdrop or shadows. Genuinely transparent alpha background, no painted checkerboard. No detached projectiles or effects.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-0f2bf524-187d-486b-ac6b-170793bb767c.png",
+    "source": "garden-glitch-v1.png",
+    "sha256": "74272aa366787a5ab697578172aeb0fd7973b69f46b8772bfdee3d5a9fc33e57",
+    "reference": "assets/source/rendered/enemy-garden-glitch-ultra.png"
+  },
+  {
+    "id": "void-orbiter",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation atlas. Reference is the accepted floating purple crystalline cyclops with bronze orbital rings, green glyph blocks and a cyan left-facing arm cannon. Preserve recognizable identity, materials, palette, proportions and rendered fantasy game style. Create one square PNG with EXACTLY 2 by 2 equal square cells, four complete separate poses of SAME character in same left-facing three-quarter camera. Top left neutral rings; top right upper ring turns and lower ring tilts outward; bottom left upper ring tilted inward and lower ring advances oppositely; bottom right eye iris open wide, cannon claws opening and rings braced for a shot. Keep the central crystal fixed, animate the ring mechanisms. Actual articulation rather than scale/rotation of same image. Every figure same scale and body center relative to its cell; identical feet/bottom baseline, 10 percent empty margin, no clipping or overlap. No grid, labels, backdrop, ground or shadows. Genuinely transparent alpha background, no painted checkerboard. No detached projectiles/effects.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-52d1b3a2-edda-45e6-a7d0-be123ab82668.png",
+    "source": "void-orbiter-v1.png",
+    "sha256": "34623cd139295fb72ca4681a101ab7db83274473ddd61b7f9510ea0c152d7a0c",
+    "reference": "assets/source/rendered/enemy-void-orbiter-ultra.png"
+  },
+  {
+    "id": "justice-signaler",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation atlas. Reference is the accepted purple fuzzy protest marcher holding the LINUX JUSTICE placard with cyan lamps and loudspeakers. Keep the exact LINUX JUSTICE text legible on two lines. Preserve recognizable identity, materials, palette, proportions and rendered fantasy game style. Create one square PNG with EXACTLY 2 by 2 equal square cells, four complete separate poses of SAME character in same left-facing three-quarter camera. Top left standing; top right left foot forward right foot back, arms bent; bottom left opposite legs forward and back; bottom right mouth wide shouting, arms raising placard slightly. Placard angle and size must stay identical in all cells, preserve its text. Full body and entire placard. Actual articulation rather than scale/rotation of same image. Every figure same scale and body center relative to its cell; identical feet/bottom baseline, 10 percent empty margin, no clipping or overlap. No grid, labels, backdrop, ground or shadows. Genuinely transparent alpha background, no painted checkerboard. No detached projectiles/effects.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-14e5e2e5-5d83-44cb-a4fb-7329c366355c.png",
+    "source": "justice-signaler-v1.png",
+    "sha256": "f5db90cf90466d7c06ea42e9793dfc08ac3db3e17ac478ef048b0594b53f7c1d",
+    "reference": "assets/source/rendered/enemy-justice-signaler-ultra.png"
+  },
+  {
+    "id": "consensus-crier",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation atlas. Reference is the accepted teal fuzzy bureaucrat with orange mouth, glasses, cyan/brass megaphone, clipboard and wheeled lectern. Preserve recognizable identity, materials, palette, proportions and rendered fantasy game style. Create one square PNG with EXACTLY 2 by 2 equal square cells, four complete separate poses of SAME character in same left-facing three-quarter camera. Top left neutral mouth closed and megaphone at ready; top right megaphone lowered slightly, clipboard raised for reading, mouth half-open; bottom left megaphone raised to mouth and clipboard tucked close; bottom right mouth wide shouting into megaphone, pointing clipboard outward. Keep lectern chassis fixed. Actual articulation rather than scale/rotation of same image. Every figure same scale and body center relative to its cell; identical feet/bottom baseline, 10 percent empty margin, no clipping or overlap. No grid, labels, backdrop, ground or shadows. Genuinely transparent alpha background, no painted checkerboard. No detached projectiles/effects.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-8795bf79-8ee4-4752-b674-4bf9be8964dd.png",
+    "source": "consensus-crier-v1.png",
+    "sha256": "d30eda8881bcce42f3f0446191d2014924844243fd757e784e091c63e746a958",
+    "reference": "assets/source/rendered/enemy-consensus-crier-ultra.png"
+  },
+  {
+    "id": "detractabot",
+    "source": "detractabot-v2.png",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation atlas. Reference is accepted gold robot with purple swept hair, cyan eyes, bow tie and a giant rectangular black placard on a pole. Preserve design, body proportions, colors and detailed rendered fantasy game style. Create one square PNG with EXACTLY 2 by 2 equal square cells. Four complete separate poses of SAME character. Top left standing; top right left boot forward, right boot back; bottom left opposite stride with bent knee; bottom right robot shouting and brandishing its placard. Keep sign face completely blank solid charcoal, SAME ANGLE AND POSITION in each cell so lettering can be composited later. Real limb articulation, not rotated/scaled copies. Same camera and same scale with shared body center and ground baseline in all cells. Leave 10 percent empty margin. No overlap or clipping, labels, text, grid lines, scenery, shadows or detached effects. Genuinely transparent alpha background, never a painted checkerboard.\nCRITICAL atlas packing correction: each entire robot INCLUDING its wide placard must fit in only the central 65 percent of its cell, leaving a wide transparent border on ALL FOUR SIDES. Top row bottom edge no lower than 550; bottom row top no higher than 704 on a 1254 square output. Left column must never exceed x=550; right column must never begin left of x=704. Do not crop any speaker, hair or placard edge. Camera pulled much further back than the reference, small full characters with generous whitespace. This is a production sheet to be cut at the exact horizontal and vertical midpoint.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-2ea1c2e3-df93-47ee-bf21-8dd01b5587fc.png",
+    "sha256": "6d67e0d871db53b766701ff89f5232c598e9a5cbd730ffa4ea4f1e2050b2a114",
+    "reference": "assets/source/rendered/enemy-detractabot-ultra.png"
+  },
+  {
+    "id": "cow",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation atlas. Reference is accepted cheerful black and white cow with cyan cyber collar, bronze hooves, green circuit markings and expressive eyes. Preserve design, body proportions, colors and detailed rendered fantasy game style. Create one square PNG with EXACTLY 2 by 2 equal square cells. Four complete separate poses of SAME character. Top left standing; top right left foreleg and right hindleg forward; bottom left opposite legs forward, tail flick; bottom right front legs lifted in a small playful buck, ears tilted and mouth open. Keep facing RIGHT like reference. Real limb articulation, not rotated/scaled copies. Same camera and same scale with shared body center and ground baseline in all cells. Leave 10 percent empty margin. No overlap or clipping, labels, text, grid lines, scenery, shadows or detached effects. Genuinely transparent alpha background, never a painted checkerboard.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-845381b3-e877-475e-9772-01cd4cad1539.png",
+    "source": "cow-v1.png",
+    "sha256": "d3c0860a69b7f5ca6426e7a997addf1d5d8b9d6ac2cbad4b8caaca3e22cb05ff",
+    "reference": "assets/source/rendered/enemy-cow-ultra-v1.png"
+  },
+  {
+    "id": "llama",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation atlas. Reference is accepted fluffy cream and caramel llama with teal blanket, bronze cyber harness, cyan ornaments and rolled pack. Preserve design, body proportions, colors and detailed rendered fantasy game style. Create one square PNG with EXACTLY 2 by 2 equal square cells. Four complete separate poses of SAME character. Top left standing; top right left foreleg and right hindleg forward; bottom left opposite legs forward and tail flick; bottom right neck reaching forward, mouth pursed, one foreleg raised in alert attack pose. Keep facing RIGHT like reference. Real limb articulation, not rotated/scaled copies. Same camera and same scale with shared body center and ground baseline in all cells. Leave 10 percent empty margin. No overlap or clipping, labels, text, grid lines, scenery, shadows or detached effects. Genuinely transparent alpha background, never a painted checkerboard.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-1f181084-0148-4210-b792-bb9e4c8949c2.png",
+    "source": "llama-v1.png",
+    "sha256": "eb583bb02c195445f55458844166a4ef989ffd083c6c3948e3a20d3c757a4dff",
+    "reference": "assets/source/rendered/enemy-llama-ultra-v1.png"
+  },
+  {
+    "id": "goliath-fragment",
+    "prompt": "Use case: identity-preserve. Asset: Omega Omarchy mob animation atlas. Reference is accepted stocky armored mechanical Goliath fragment in the reference, with broad segmented fists, short legs, thorny green/purple shoulder armor and cyan central core. Preserve design, body proportions, colors and detailed rendered fantasy game style. Create one square PNG with EXACTLY 2 by 2 equal square cells. Four complete separate poses of SAME character. Top left neutral; top right left arm extended and right leg stepping; bottom left right arm extended and left leg stepping; bottom right both fists raised and core exposed ready to fire. Keep reference frontal three-quarter silhouette. Real limb articulation, not rotated/scaled copies. Same camera and same scale with shared body center and ground baseline in all cells. Leave 10 percent empty margin. No overlap or clipping, labels, text, grid lines, scenery, shadows or detached effects. Genuinely transparent alpha background, never a painted checkerboard.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-9ce14bbf-0462-4588-a221-519467c05a6e.png",
+    "source": "goliath-fragment-v1.png",
+    "sha256": "474c1227c0ed921dfa7881fd17ac03fea1c4c5c8e0bde11bf9eaa6f32d1d1f5e",
+    "reference": "assets/fidelity/ultra/enemies/goliath-fragment.png"
+  }
+]

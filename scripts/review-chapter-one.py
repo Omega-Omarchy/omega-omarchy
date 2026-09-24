@@ -105,16 +105,23 @@ def main() -> None:
     parser.add_argument("--chapter", action="append", choices=[spec.id for spec in CAMPAIGN_ROSTER])
     parser.add_argument("--out", type=Path, default=Path(".local/chapter-one-atlas"))
     parser.add_argument("--serve", action="store_true", help="Serve the atlas, editor, and live traversal checks locally")
+    parser.add_argument("--play", action="store_true", help="Build the browser draft player beside the editor")
     parser.add_argument("--port", type=int, default=8814)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     index = load_content()
     seeds = args.seed or ("omega-fixture-1", "chapter-design-a", "chapter-design-b")
     worlds = {seed: generate_world(seed, difficulty=args.difficulty, force_logo=True, content=index) for seed in seeds}
-    records = [{"seed": seed if chapter_id == "corrupted-install" else f"{seed} / {chapter_id}", "chapter": next(chapter for chapter in worlds[seed].chapters if chapter["chapterId"] == chapter_id)}
+    records = [{"seed": seed if chapter_id == "corrupted-install" else f"{seed} / {chapter_id}",
+                "worldIdentity": worlds[seed].identity.to_record(), "settings": worlds[seed].settings,
+                "character": worlds[seed].character,
+                "chapter": next(chapter for chapter in worlds[seed].chapters if chapter["chapterId"] == chapter_id)}
                for chapter_id in args.chapter or ("corrupted-install",)
                for seed in seeds]
     (args.out / "chapters.json").write_text(json.dumps({"generatorVersion": GENERATOR_VERSION, "difficulty": args.difficulty, "records": records}, indent=2) + "\n")
+    if args.play:
+        from omega_omarchy.web_build import build_web
+        build_web(args.out / "rehearsal", rehearsal=True)
     write_atlas(records, args.out / "index.html")
     print(args.out.resolve() / "index.html")
     if args.serve:

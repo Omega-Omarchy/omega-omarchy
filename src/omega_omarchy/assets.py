@@ -2103,6 +2103,8 @@ def build_assets(root: Path | None = None) -> Path:
     if omarchy_font_license.is_file():
         shutil.copyfile(omarchy_font_license, ui / "OMARCHY-FONT-LICENSE.txt")
     emit_fidelity_art(root)
+    from .mob_art import compile_mobs
+    compile_mobs(root)
     emit_parallax_bounds(root)
     emit_scene_background_metadata(root)
     from .refinement_art import emit_refinement_art

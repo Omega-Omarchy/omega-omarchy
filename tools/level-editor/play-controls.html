@@ -1,0 +1,21 @@
+<style>
+html,body{overflow:hidden!important;margin:0!important;height:100%!important;min-height:0!important}#canvas{position:fixed!important;inset:48px 0 0!important;margin:auto!important;width:100vw!important;height:calc(100vh - 48px)!important;object-fit:contain;background:#000}
+#draft-controls{position:fixed;inset:0 0 auto;z-index:100;background:#14212c;color:#e5eee9;padding:8px;display:flex;gap:10px;align-items:center;font:13px system-ui;height:48px}#draft-controls button{background:#243d31;color:#b4e77a;border:1px solid #537759;border-radius:4px;padding:6px;cursor:pointer}#draft-status{margin-left:auto}
+</style>
+<nav id="draft-controls" aria-label="Draft play controls">
+<button id="draft-return">Return to editor</button><button id="draft-restart">Restart</button><button id="draft-pause">Pause</button><button id="draft-replay">Replay run</button><button id="draft-export">Export replay</button><span id="draft-status" role="status">Loading draft…</span>
+</nav>
+<script>
+window.omegaDraftCommand='';window.omegaDraftPaused=false;window.omegaDraftStatus='Loading draft…';window.omegaDraftExport='';
+const focusDraft=()=>document.getElementById('canvas').focus();
+document.getElementById('draft-return').onclick=()=>parent.postMessage({type:'omega-draft-return'},location.origin);
+document.getElementById('draft-restart').onclick=()=>location.reload();
+document.getElementById('draft-pause').onclick=function(){window.omegaDraftPaused=!window.omegaDraftPaused;this.textContent=window.omegaDraftPaused?'Resume':'Pause';focusDraft();};
+document.getElementById('draft-export').onclick=()=>{window.omegaDraftCommand='export';focusDraft();};
+document.getElementById('draft-replay').onclick=()=>{window.omegaDraftCommand='replay';focusDraft();};
+window.addEventListener('blur',()=>{window.omegaDraftPaused=true;document.getElementById('draft-pause').textContent='Resume';});
+setInterval(()=>{
+ document.getElementById('draft-status').textContent=window.omegaDraftStatus;
+ if(window.omegaDraftExport){const url=URL.createObjectURL(new Blob([window.omegaDraftExport],{type:'application/json'}));window.omegaDraftExport='';const a=document.createElement('a');a.href=url;a.download='omega-draft-replay.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+},200);
+</script>

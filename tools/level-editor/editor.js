@@ -25,6 +25,35 @@
       chapterId: active.record.chapter.chapterId, baseDigest: active.record.baseDigest, tiles: active.history.tiles,
       changeCount: active.history.changes().length };
   }
+  async function play(payload) {
+    if (location.protocol === "file:") throw Error("Serve this workshop over HTTP to play drafts.");
+    if (active.record.chapter.chapterId !== "corrupted-install") throw Error("Play draft currently supports Chapter 1.");
+    const response = await fetch("rehearsal/index.html", {method: "HEAD"});
+    if (!response.ok) throw Error("Build the draft player: scripts/review-chapter-one.py --play --serve");
+    sessionStorage.setItem("omega-workshop-play", JSON.stringify(payload));
+    $("play-dialog").showModal();
+    $("draft-player").src = "rehearsal/";
+  }
+  const stopPlay = () => { $("draft-player").src = "about:blank"; $("play-dialog").close(); viewport.focus(); };
+  window.addEventListener("message", event => {
+    if (event.origin === location.origin && event.source === $("draft-player").contentWindow && event.data?.type === "omega-draft-return") stopPlay();
+  });
+  $("play-dialog").addEventListener("cancel", event => { event.preventDefault(); stopPlay(); });
+  $("play-draft").onclick = async () => {
+    try { finishGesture(); await play({format: "omega-rehearsal-v1", fixture: {record: active.record, draft: portable(), start: $("play-start").value, quality: $("play-quality").value}}); }
+    catch (error) { status(error.message); }
+  };
+  $("replay").onclick = () => $("replay-file").click();
+  $("replay-file").onchange = async event => {
+    try {
+      const file = event.target.files[0]; if (!file) return;
+      if (file.size > 8 * 1024 * 1024) throw Error("Replay exceeds 8 MiB.");
+      const payload = JSON.parse(await file.text());
+      checkedDraftTiles(payload.fixture?.draft, active.record);
+      await play(payload);
+    } catch (error) { status(error.message); }
+    event.target.value = "";
+  };
   function save() {
     try {
       if (active.history.changes().length) localStorage.setItem(key(active.record), JSON.stringify(portable()));

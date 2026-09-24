@@ -28,7 +28,7 @@ usage() {
   echo "  ./scripts/omega web-serve"
   echo "  ./scripts/omega website [--landing-only | --game-dir PATH]"
   echo "  ./scripts/omega website-serve [--port 8820]"
-  echo "  ./scripts/omega editor [--seed SEED] [--port 8814]"
+  echo "  ./scripts/omega editor [--play] [--seed SEED] [--port 8814]"
   echo "  ./scripts/omega audio"
   echo "  ./scripts/omega credits [--check | --refresh-github]"
   echo "  ./scripts/omega chiptune SOURCE TARGET.wav [--style snes|genesis]"
@@ -43,7 +43,7 @@ test_scope() {
       set -- tests/test_physics.py tests/test_collision.py tests/test_save.py tests/test_identity.py tests/test_privacy.py
       ;;
     gameplay)
-      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_gameplay_upgrade.py tests/test_spire_routes.py tests/test_omega_milestone.py tests/test_golden_path.py
+      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_gameplay_upgrade.py tests/test_spire_routes.py tests/test_rehearsal.py tests/test_omega_milestone.py tests/test_golden_path.py
       ;;
     combat)
       set -- tests/test_combat.py tests/test_sim_events.py tests/test_gameplay_upgrade.py -k "combat or battle or helper or boss or rpg"
@@ -61,7 +61,7 @@ test_scope() {
       set -- tests/test_installer.py tests/test_golden_path.py
       ;;
     assets)
-      set -- tests/test_assets.py
+      set -- tests/test_assets.py tests/test_mob_animation.py
       ;;
     audio)
       set -- tests/test_audio.py tests/test_installer.py tests/test_web.py -k "audio or sound"

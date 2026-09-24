@@ -27,16 +27,24 @@ def test_web_output_replacement_refuses_repository_root():
         _replace_directory(ROOT)
 
 
-def test_web_stage_contains_authoritative_runtime_and_bounded_art(tmp_path):
-    stage = stage_web(tmp_path / "omega-omarchy", seed="browser-seed")
+@pytest.mark.parametrize("rehearsal", [False, True])
+def test_web_stage_contains_authoritative_runtime_and_bounded_art(tmp_path, rehearsal):
+    stage = stage_web(tmp_path / "omega-omarchy", seed="browser-seed", rehearsal=rehearsal)
     source = (stage / "main.py").read_text(encoding="utf-8")
 
-    assert "await run_game_async(seed='browser-seed')" in source
+    if rehearsal:
+        assert "await run_browser_rehearsal()" in source
+        assert "await run_game_async(" not in source
+    else:
+        assert "await run_game_async(seed='browser-seed')" in source
+        assert "run_browser_rehearsal" not in source
     assert "import pygame" in source
     assert (stage / "omega_omarchy" / "sim.py").is_file()
     assert (stage / "omega_omarchy" / "render.py").is_file()
     assert (stage / "assets/ui/social/goliath-profile.png").is_file()
     assert not (stage / "omega_omarchy" / "assets.py").exists()
+    assert not (stage / "omega_omarchy" / "mob_art.py").exists()
+    assert (stage / "omega_omarchy" / "mob_animation.py").is_file()
     assert not (stage / "omega_omarchy" / "character_build.py").exists()
     assert (stage / "omega_omarchy" / "character_pack.py").is_file()
     assert (stage / "assets/character-creation/agent-kit.zip").is_file()
@@ -52,6 +60,7 @@ def test_web_stage_contains_authoritative_runtime_and_bounded_art(tmp_path):
     assert not (stage / "assets" / "source").exists()
     assert (stage / "assets" / "audio" / "audio-manifest.json").is_file()
     for fidelity in ("sixteen-bit", "high", "ultra"):
+        assert (stage / "assets/fidelity" / fidelity / "enemies/cache-gremlin-frame-3.png").is_file()
         backgrounds = stage / "assets" / "fidelity" / fidelity / "bg"
         assert {path.name for path in backgrounds.iterdir()} == set(WEB_BACKGROUNDS)
 

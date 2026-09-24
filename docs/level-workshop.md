@@ -1,6 +1,29 @@
 # Level workshop and customization experiments
 
-**2026-09-09 update:** generated maps now use the
+**2026-09-24 update:** Play draft now runs Chapter 1 in the real browser game,
+with isolated state and deterministic input recordings. Build and serve it with:
+
+```sh
+./scripts/omega editor --play --seed omega-fixture-1 --port 8862
+```
+
+Choose Spawn, First hoist, Workshop or Boss approach, select a detail tier, then
+**Play draft**. The toolbar can pause, restart, export a replay, or return to the
+unchanged editor and its undo history. Normal game saves, character imports,
+Omega Code exports and Limitless are disabled in this disposable session.
+Keyboard and controller movement still use the game's normal input mapping.
+
+**Replay run** accepts an exported recording for the selected original map. A
+recording includes original chapter metadata (including moving objects), edited
+tiles, world identity, presentation settings, starting point and input per tick.
+The player verifies the fixture digest and checks its final simulation state.
+Replays are bounded to fifteen minutes and intended for the same game build and
+runtime; a state mismatch is reported rather than accepted as a traversal pass.
+Pause reuses the previous rendered frame so it cannot advance the camera or
+change enemy activation. Draft play currently supports Chapter 1's single map;
+the tile editor and static checker still support the other maps.
+
+**2026-09-09 update:** generated maps use the
 [workshop skyway objective](skyways.md), with an upper traversal tier and
 invisible platforms in Walled Garden. The cache experiment below records the
 previous iteration and remains the fallback for maps without skyway metadata.
@@ -57,9 +80,10 @@ obstructing tile, so inspect the highlighted changes. Painting, importing,
 undoing, or resetting clears the previous result. Late responses from an older
 draft cannot mark a newer map as passed.
 
-This is a **static route forecast**, with approximate jumps. It does not model
-the player's full collision footprint, damage from corruption, enemies, or
-moving-platform timing. A passed map still needs an actual gameplay test. A
+This is a **static route forecast**, with standing clearance, slide tunnels,
+ladders, and normal/double jumps. It does not model damage from corruption,
+enemies, or moving-platform timing. A passed map still needs an actual gameplay
+test; use Play draft for that check. A
 standalone `editor.html` can edit and export without a server; live checks need
 the server above.
 
