@@ -761,6 +761,10 @@ def test_item_pickups_fill_a_capped_strength_meter_and_scale_effectiveness():
 
 def test_service_hoist_rises_only_while_ridden():
     sim = _flat_action_sim()
+    # The whole shaft must exist in the map: out-of-bounds space is solid,
+    # and the rider-clearance check now correctly refuses to enter it.
+    sim.tiles = ["." * 40 for _ in range(12)] + ["#" * 40]
+    sim.original_tiles = list(sim.tiles)
     assert sim.body is not None
     hoist = Entity(
         "moving-platform",

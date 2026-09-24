@@ -21,10 +21,15 @@ async def main():
         lines.append(line)
         output.textContent = '\\n'.join(lines)
     try:
-        from benchmark_render import compare
+        if __SUITE__ == 'boss':
+            from benchmark_boss_combat import compare
+            options = {}
+        else:
+            from benchmark_render import compare
+            options = {'suite': __SUITE__}
         from omega_omarchy._render_reference import Renderer as ReferenceRenderer
         report = await compare(ReferenceRenderer, frames=__FRAMES__,
-            fixture=Path(__file__).parent / 'benchmark-fixture.json', emit=emit, suite=__SUITE__)
+            fixture=Path(__file__).parent / 'benchmark-fixture.json', emit=emit, **options)
         output.textContent = 'COMPLETE\\n' + json.dumps(report)
     except Exception:
         output.textContent = 'FAILED\\n' + traceback.format_exc()
@@ -40,18 +45,25 @@ def main():
     parser.add_argument("--game-build", type=Path, required=True)
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True, help="A new local directory; never deploy it")
-    parser.add_argument("--frames", type=int, default=60)
-    parser.add_argument("--suite", choices=("gameplay", "story", "effects"), default="gameplay")
+    parser.add_argument("--frames", type=int, help="Default: 360 for boss replays, 60 otherwise")
+    parser.add_argument("--suite", choices=("gameplay", "story", "effects", "boss"), default="gameplay")
     args = parser.parse_args()
-    if args.frames < 20:
-        parser.error("Use at least 20 measured frames")
+    if args.frames is None:
+        args.frames = 360 if args.suite == "boss" else 60
+    minimum = 120 if args.suite == "boss" else 20
+    if args.frames < minimum:
+        parser.error(f"Use at least {minimum} frames for this suite")
     if args.output.exists():
         parser.error("Output already exists; choose a new benchmark directory")
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
     os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
     from omega_omarchy.sim import GameSim
 
-    fixture = GameSim.from_play_now().save_record()
+    if args.suite == "boss":
+        from benchmark_boss_combat import load_fixture
+        fixture = load_fixture().save_record()
+    else:
+        fixture = GameSim.from_play_now().save_record()
     reference = args.reference.read_bytes()
     runner = Path(__file__).with_name("benchmark_render.py").read_bytes()
     source_apk = args.game_build / "omega-omarchy.apk"
@@ -66,6 +78,8 @@ def main():
                     output.writestr(info, source.read(info.filename))
             output.writestr(entry, WEB_MAIN.replace("__FRAMES__", str(args.frames)).replace("__SUITE__", repr(args.suite)))
             output.writestr("assets/benchmark_render.py", runner)
+            if args.suite == "boss":
+                output.writestr("assets/benchmark_boss_combat.py", Path(__file__).with_name("benchmark_boss_combat.py").read_bytes())
             output.writestr("assets/omega_omarchy/_render_reference.py", reference)
             output.writestr("assets/benchmark-fixture.json", json.dumps(fixture))
     with (args.output / "index.html").open("a") as page:

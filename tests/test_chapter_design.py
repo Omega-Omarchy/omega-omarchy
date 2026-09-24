@@ -4,11 +4,12 @@ from copy import deepcopy
 
 import pytest
 
-from omega_omarchy.chapter_design import plan_chapter_one, spire_layout
+from omega_omarchy.chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout
 from omega_omarchy.content import load_content
 from omega_omarchy.generation import _paint_macro_level, assemble_chapter
-from omega_omarchy.reachability import find_spawn, reachable_from, validate_level
+from omega_omarchy.reachability import find_spawn, normalize_ladder_tiles, reachable_from, validate_level
 from omega_omarchy.rng import Streams
+from omega_omarchy.physics import Body, InputState, TILE, step_body
 
 
 @pytest.fixture(scope="module", params=[(seed, difficulty) for seed in range(4) for difficulty in ("casual", "standard", "precise")])
@@ -69,7 +70,7 @@ def test_optional_rewards_are_supported_reachable_and_spread_through_chapter(cha
 
 
 def test_no_consecutive_tower_or_staircase_reward_routes(chapter):
-    family = {"sky-well": "tower", "twin-towers": "tower", "switchback": "stairs", "archive-stacks": "stairs"}
+    family = {"sky-well": "tower", "twin-towers": "tower", "switchback": "stairs", "archive-stacks": "stairs", "hoist-loft": "hoist"}
     branches = [family.get(s["branchRecipe"], "chain") for s in chapter["placements"] if s["branchRecipe"]]
     assert all(a != b for a, b in zip(branches, branches[1:]))
 
@@ -84,11 +85,39 @@ def test_moving_platforms_have_clear_travel_and_headroom(chapter):
                 assert chapter["tiles"][y][x] == ".", (feature, x, y)
 
 
-def test_spire_stairs_climb_toward_the_exit_and_leave_room_for_a_hoist():
-    section = {"x": 40, "width": 36, "route": "spire", "rise": 4, "beat": "traversal"}
+def test_every_spire_keeps_its_ride_landing_and_safe_return(chapter):
+    floor = chapter["height"] - 4
+    first_traversal = next(s for s in chapter["placements"] if s["beat"] == "traversal")
+    assert first_traversal["route"] == "spire"
+    assert first_traversal["x"] < chapter["width"] / 2
+    for section in chapter["placements"]:
+        if section["route"] != "spire":
+            continue
+        layout = spire_layout(section, floor)
+        hoist, shelf = layout["hoist"], layout["shelf"]
+        assert hoist is not None and shelf is not None
+        cab = next(h for h in chapter["movingPlatforms"] if h["x"] == hoist["x"] and h.get("motion") == "hoist")
+        assert cab["restY"] == floor - layout["stairs"][-1][2] - 1
+        assert cab["crownY"] == shelf["y"] + 1
+        reward = "O" if section["beat"] == "climax" else "C"
+        assert chapter["tiles"][shelf["y"] - 1][shelf["left"] + 1] == reward
+        assert all(chapter["tiles"][y][shelf["ladder"]] in {"L", "+"} for y in range(shelf["y"], floor))
+        assert all(chapter["tiles"][floor][x] == "#" for x in range(hoist["x"], shelf["right"]))
+        for key in ("movingPlatforms", "tiltingPlatforms", "windColumns"):
+            for other in chapter[key]:
+                if other is cab:
+                    continue
+                travel = other.get("range", 0) if other.get("axis") == "horizontal" else 0
+                assert (other["x"] + other["width"] + travel <= section["x"]
+                        or other["x"] - travel >= section["x"] + section["width"])
+
+
+@pytest.mark.parametrize("width", [24, 25, 26, 27, 36])
+def test_spire_stairs_climb_toward_the_exit_and_leave_room_for_a_hoist(width):
+    section = {"x": 40, "width": width, "route": "spire", "rise": 4, "beat": "traversal"}
     layout = spire_layout(section, 58)
     heights = [height for _left, _right, height in layout["stairs"]]
-    assert heights == [1, 2, 3, 4]
+    assert heights == ([1, 2, 3] if width < 27 else [1, 2, 3, 4])
     assert layout["stairs"][0][0] < layout["stairs"][-1][0]
     hoist = layout["hoist"]
     assert hoist["x"] >= layout["stairs"][-1][1]
@@ -96,6 +125,26 @@ def test_spire_stairs_climb_toward_the_exit_and_leave_room_for_a_hoist():
     shelf = layout["shelf"]
     assert shelf["left"] >= hoist["x"] + hoist["span"]
     assert shelf["y"] < hoist["crown"]
+
+
+@pytest.mark.parametrize("recipe", ["sky-well", "twin-towers", "switchback", "archive-stacks", "suspended-chain", "bumper-gallery", "broken-bridge"])
+@pytest.mark.parametrize("mirrored", [False, True])
+def test_tall_ridge_under_each_branch_can_be_jumped_through_without_a_ladder(recipe, mirrored):
+    floor = 36
+    canvas = [list("." * 80) for _ in range(floor)] + [list("#" * 80) for _ in range(4)]
+    section = dict(x=20, width=30, beat="discovery", route="ridge", rise=4,
+                   mirrored=mirrored, branchRecipe=recipe)
+    paint_chapter_one_section(canvas, section, floor, "standard", include_optional=True)
+    tiles = normalize_ladder_tiles(["".join(row) for row in canvas])
+    if recipe == "bumper-gallery":
+        bx, by = next((x, y) for y, row in enumerate(tiles) for x, glyph in enumerate(row) if glyph == "^")
+        assert tiles[by + 1][bx] in {"#", "="}
+    body = Body(18 * TILE, floor * TILE - 18, 0, 0, True, 7, 0, 1)
+    for _ in range(500):
+        body = step_body(body, InputState(right=True, jump=True, jump_pressed=True), tiles)
+        if body.x >= 51 * TILE:
+            break
+    assert body.x >= 51 * TILE, (recipe, mirrored, body)
 
 
 def test_seed_changes_route_order_and_spacing_not_only_decoration():

@@ -2094,7 +2094,7 @@ class GameSim:
     def dev_warp(self, target: str) -> str:
         """Warp to a deterministic chapter landmark for rapid playtesting.
 
-        Grammar: ``[chapter-id:]start|boss|boss-15|edit|portal|pit|cow|stage-map|prologue|map-N``. A chapter
+        Grammar: ``[chapter-id:]start|boss|boss-15|edit|hoist|portal|pit|cow|stage-map|prologue|map-N``. A chapter
         id on its own means that chapter's start. This deliberately operates
         on generated maps and entities rather than hardcoded coordinates.
         """
@@ -2160,10 +2160,11 @@ class GameSim:
                 if target_entity is not None:
                     map_index = i
                     break
-        elif landmark in {"edit", "portal"}:
-            wanted = "logo" if landmark == "edit" else "network"
+        elif landmark in {"edit", "portal", "hoist"}:
+            wanted = {"edit": "logo", "portal": "network", "hoist": "moving-platform"}[landmark]
             for i, entities in enumerate(self.chapter_map_entities):
-                target_entity = next((entity for entity in entities if entity.kind == wanted and entity.alive), None)
+                target_entity = next((entity for entity in entities if entity.kind == wanted and entity.alive
+                                      and (landmark != "hoist" or entity.extra.get("motion") == "hoist")), None)
                 if target_entity is not None:
                     map_index = i
                     break
@@ -2196,10 +2197,13 @@ class GameSim:
                 tx = max(1.0, target_entity.x - 2.0)
             elif landmark == "boss-15":
                 tx = max(1.0, float(target_entity.extra.get("arena_x", target_entity.x)) - 15.0)
+            elif landmark == "hoist":
+                tx = target_entity.x - 3.0
             else:
                 direction = int(target_entity.extra.get("direction") or 1)
                 tx = target_entity.x - direction * 1.5
-            ty = float(target_entity.extra.get("floor_y", target_entity.y))
+            ty = float(target_entity.extra["restY"] if landmark == "hoist"
+                       else target_entity.extra.get("floor_y", target_entity.y))
             self.body = replace(
                 self.body,
                 x=tx * TILE + (TILE - self.body.width) / 2,
@@ -3028,19 +3032,25 @@ class GameSim:
             if entity.kind == "moving-platform":
                 old_x, old_y = entity.x, entity.y
                 entity.extra["prev_x"], entity.extra["prev_y"] = old_x, old_y
-                if entity.extra.get("motion") == "hoist":
+                hoist = entity.extra.get("motion") == "hoist"
+                width = float(entity.extra.get("width") or (3.0 if hoist else 4.0)) * TILE
+                # Use the same body overlap as top-face landing. Center-only
+                # contact left a player standing on the cab's edge unable to
+                # activate it. A jump through the underside is not a rider.
+                standing = (
+                    not self.body.on_ladder
+                    and self.body.vy >= 0
+                    and self.body.x < old_x * TILE + width
+                    and self.body.x + self.body.width > old_x * TILE
+                    and abs(feet_y - old_y * TILE) <= 3.5
+                )
+                if hoist:
                     rest = float(entity.extra.get("restY", old_y))
                     crown = float(entity.extra.get("crownY", rest))
                     entity.x = float(entity.extra.get("base_x", old_x))
                     # A short hold lets a rider step off at the crown before
                     # the cab starts back down.
-                    width = float(entity.extra.get("width") or 3.0) * TILE
-                    ridden = (
-                        not self.body.on_ladder
-                        and entity.x * TILE - 2 <= feet_x <= entity.x * TILE + width + 2
-                        and abs(feet_y - old_y * TILE) <= 3.5
-                    )
-                    if ridden:
+                    if standing:
                         entity.extra["hoist_hold"] = 10
                     else:
                         entity.extra["hoist_hold"] = max(0, int(entity.extra.get("hoist_hold") or 0) - 1)
@@ -3049,6 +3059,14 @@ class GameSim:
                         entity.y = max(crown, old_y - step)
                     else:
                         entity.y = min(rest, old_y + step)
+                    if standing and overlapping_tiles(
+                        self.tiles, self.body.x,
+                        self.body.y + (entity.y - old_y) * TILE,
+                        self.body.width, self.body.height, SOLID,
+                    ):
+                        # Workshops can add ceilings after generation. Wait
+                        # under them instead of carrying the rider into rock.
+                        entity.y = old_y
                 else:
                     phase = float(entity.extra.get("phase") or 0.0)
                     travel = float(entity.extra.get("range") or 3.0)
@@ -3059,12 +3077,6 @@ class GameSim:
                         entity.x, entity.y = base_x + offset, base_y
                     else:
                         entity.x, entity.y = base_x, base_y + offset
-                    width = float(entity.extra.get("width") or 4.0) * TILE
-                standing = (
-                    not self.body.on_ladder
-                    and old_x * TILE - 2 <= feet_x <= old_x * TILE + width + 2
-                    and abs(feet_y - old_y * TILE) <= 3.5
-                )
                 if standing:
                     self.body = replace(
                         self.body,

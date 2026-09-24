@@ -63,16 +63,20 @@ def _scatter_floating_blocks(
     canvas: list[list[str]],
     floor: int,
     stream: Any,
+    *,
+    reserved_columns: set[int] | None = None,
 ) -> int:
     """Add optional Mario-like reward blocks without touching route geometry."""
 
     width = len(canvas[0])
     target = max(8, width // 24)
+    reserved = reserved_columns or set()
     candidates = [
         (x, y)
         for y in range(max(3, floor - 18), floor - 2)
         for x in range(20, width - 20)
-        if canvas[y][x] == "."
+        if x not in reserved
+        and canvas[y][x] == "."
         and canvas[y - 1][x] == "."
         and canvas[y + 1][x] == "."
         and canvas[y + 2][x] == "."
@@ -453,7 +457,10 @@ def _traversal_features(
     """Place optional physical toys in open, reachable parts of the route."""
 
     width = len(tiles[0])
-    active = [section for section in sections or [] if section["beat"] in {"discovery", "traversal", "climax"}]
+    # Spires already own a complete ride-and-return route. Ambient lifts and
+    # wind must not intersect their cab, boarding jump, or landing.
+    active = [section for section in sections or []
+              if section["beat"] in {"discovery", "traversal", "climax"} and section["route"] != "spire"]
 
     def allowed(x: int, span: int) -> bool:
         return not sections or any(
@@ -887,13 +894,17 @@ def _paint_macro_level(
     if chapter_id == "distro-front":
         network_links = _install_hardware_network_links(canvas, floor, streams["narrative"])
 
-    floating_blocks = _scatter_floating_blocks(canvas, floor, loot)
+    hoist_columns = {
+        x for section in route_plan if section["route"] == "spire"
+        for x in range(int(section["x"]) + 2, int(section["x"]) + int(section["width"]) - 2)
+    }
+    floating_blocks = _scatter_floating_blocks(canvas, floor, loot, reserved_columns=hoist_columns)
     seams = {
         x for section in route_plan
         for edge in (int(section["x"]), int(section["x"]) + int(section["width"]))
         for x in range(edge - 2, edge + 3)
     }
-    ground_relief = _install_ground_relief(canvas, floor, layout, reserved_columns=seams)
+    ground_relief = _install_ground_relief(canvas, floor, layout, reserved_columns=seams | hoist_columns)
 
     normalized = normalize_ladder_tiles(_render(canvas))
     normalized = _normalize_block_clearance(normalized)

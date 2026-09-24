@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         "--warp",
         help=(
             "developer warp: "
-            "[chapter-id:]start|boss|edit|portal|pit|cow|stage-map|prologue|map-N"
+            "[chapter-id:]start|boss|edit|hoist|portal|pit|cow|stage-map|prologue|map-N"
         ),
     )
     parser.add_argument("--inspect-dir", type=Path)

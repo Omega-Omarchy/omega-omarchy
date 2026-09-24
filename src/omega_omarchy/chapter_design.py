@@ -28,7 +28,9 @@ def spire_layout(section: dict[str, Any], floor: int) -> dict[str, Any]:
     """
 
     x0, width = int(section["x"]), int(section["width"])
-    steps = min(SPIRE_MAX_STEPS, max(2, int(section["rise"])))
+    # Keep a full landing even in a 24-tile section; tall stairs previously
+    # consumed its space and left some lifts with nowhere to disembark.
+    steps = min(SPIRE_MAX_STEPS, max(2, int(section["rise"])), max(2, (width - 15) // SPIRE_TREAD))
     stairs = []
     for step in range(steps):
         left = x0 + 3 + step * SPIRE_TREAD
@@ -37,14 +39,15 @@ def spire_layout(section: dict[str, Any], floor: int) -> dict[str, Any]:
     hoist = None
     hoist_x = stairs[-1][1] + 2
     span = 3
-    rest, crown = floor - 5, floor - 11
+    rest = floor - steps - 1
+    crown = rest - (8 if section.get("beat") == "climax" else 6)
     if hoist_x + span <= limit and crown >= 3:
         hoist = {"x": hoist_x, "span": span, "rest": rest, "crown": crown}
     shelf = None
     if hoist is not None:
         shelf_left = hoist_x + span
         shelf_right = shelf_left + 5
-        shelf_y = floor - 12
+        shelf_y = crown - 1
         if shelf_right < x0 + width - 1 and shelf_y >= 3:
             shelf = {
                 "left": shelf_left,
@@ -105,9 +108,14 @@ def plan_chapter_one(
     family_history: list[str] = []
     motif_history: list[str] = []
     sections: list[dict[str, Any]] = []
+    introduced_hoist = False
     x = 20
     for i, (size, beat) in enumerate(zip(sizes, beats)):
         route = _pick_fresh(routes[beat], route_history, stream)
+        first_hoist = beat == "traversal" and not introduced_hoist
+        if first_hoist:
+            route = "spire"
+            introduced_hoist = True
         route_history.append(route)
         motif = _pick_fresh(motifs, motif_history, stream)
         motif_history.append(motif)
@@ -118,9 +126,11 @@ def plan_chapter_one(
                 "switchback": "switchback", "archive-stacks": "switchback",
             }
             fresh = tuple(recipe for recipe in recipes if families.get(recipe, "chain") not in family_history[-1:])
-            branch = _pick_fresh(fresh or recipes, recipe_history, stream)
+            # A spire owns its upper route. Stacking a generic switchback on
+            # it can seal the shaft and make the lift silently disappear.
+            branch = "hoist-loft" if route == "spire" else _pick_fresh(fresh or recipes, recipe_history, stream)
             recipe_history.append(branch)
-            family_history.append(families.get(branch, "chain"))
+            family_history.append("hoist" if branch == "hoist-loft" else families.get(branch, "chain"))
         sections.append({
             "x": x,
             "width": size,
@@ -130,7 +140,7 @@ def plan_chapter_one(
             "branchRecipe": branch,
             "motif": motif,
             "mirrored": stream.chance(0.5) if beat != "arrival" else False,
-            "rise": 1 if beat == "arrival" else stream.randint(2, 4),
+            "rise": 1 if beat == "arrival" else (3 if first_hoist else stream.randint(2, 4)),
         })
         x += size
     return sections
@@ -239,44 +249,57 @@ def paint_chapter_one_section(
                 if 0 <= x < len(canvas[0]):
                     canvas[int(shelf["y"])][x] = "="
             ladder_x = int(shelf["ladder"])
-            for y in range(int(shelf["y"]) - 1, floor):
+            for y in range(int(shelf["y"]), floor):
                 if 0 <= ladder_x < len(canvas[0]) and 0 < y < len(canvas):
                     canvas[y][ladder_x] = "L"
-            reward_x = int(shelf["left"]) + 2
+            reward_x = int(shelf["left"]) + 1
             reward_y = int(shelf["y"]) - 1
             if 0 <= reward_x < len(canvas[0]) and 0 < reward_y < len(canvas):
-                canvas[reward_y][reward_x] = "C"
+                canvas[reward_y][reward_x] = "O" if section["beat"] == "climax" else "C"
                 rewards.append((reward_x, reward_y))
+            if section["beat"] == "climax":
+                # A breakaway perch on the descent remixes the ride with a
+                # kick/drop decision. The floor and return ladder stay safe.
+                for x in range(int(shelf["left"]), int(shelf["right"]) - 1):
+                    canvas[floor - 7][x] = "D"
 
     recipe = section["branchRecipe"]
-    if recipe:
+    if recipe and recipe != "hoist-loft":
+        # Ridges can rise four tiles. Measuring their low branch decks from
+        # the valley floor put a ceiling less than one jump above a step,
+        # forcing a retreat to a ladder. Keep the ground route walk/jumpable.
+        branch_floor = floor - rise if route == "ridge" else floor
         # Keep early discoveries in view; reserve the tall silhouette for the
         # late remix. Three distinct shapes replace a tower in every sector.
         high = 22 if section["beat"] == "climax" else 14
-        high = min(high, floor - 4)
+        high = min(high, branch_floor - 4)
         if recipe in {"sky-well", "twin-towers"}:
-            top = floor - high
+            top = branch_floor - high
             deck(4, width - 4, top)
             ladder(5, top - 1, floor - 1)
             ladder(width - 6, top - 1, floor - 1)
-            deck(5, center - 2, floor - 5)
+            deck(5, center - 2, branch_floor - 5)
             reward(center + 2, top - 1, "O")
         elif recipe in {"switchback", "archive-stacks"}:
-            deck(3, center + 1, floor - 4)
-            deck(center - 2, width - 3, floor - 7)
-            deck(4, center + 2, floor - high)
-            ladder(5, floor - high - 1, floor - 1)
-            ladder(width - 5, floor - 8, floor - 1)
-            reward(center - 2, floor - high - 1, "O")
+            deck(3, center + 1, branch_floor - 4)
+            deck(center - 2, width - 3, branch_floor - 7)
+            deck(4, center + 2, branch_floor - high)
+            ladder(5, branch_floor - high - 1, floor - 1)
+            ladder(width - 5, branch_floor - 8, floor - 1)
+            reward(center - 2, branch_floor - high - 1, "O")
         else:
             # Short spans and a safe floor below make a horizontal reward
             # route. The bumper is a shortcut, never a completion dependency.
-            for left, top in ((3, floor - 3), (center - 3, floor - 6), (width - 9, floor - 9)):
+            for left, top in ((3, branch_floor - 3), (center - 3, branch_floor - 6), (width - 9, branch_floor - 9)):
                 deck(left, left + 6, top)
                 ladder(left + 1, top - 1, floor - 1)
             if recipe == "bumper-gallery":
-                put(9, floor - 1, "^")
-            reward(width - 4, floor - 10, "O")
+                # Keep the bumper on top of the ridge, not buried in it.
+                bumper_y = floor - 1
+                while canvas[bumper_y][world_x(9)] == "#":
+                    bumper_y -= 1
+                put(9, bumper_y, "^")
+            reward(width - 4, branch_floor - 10, "O")
         if section["beat"] == "climax" and floor >= 10:
             for x in range(center - 1, center + 2):
                 wx = world_x(x)

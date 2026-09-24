@@ -11,6 +11,7 @@ scripts/omega run --skip-installer --warp boss
 scripts/omega run --skip-installer --warp boss-15
 scripts/omega run --skip-installer --warp goliath-amalgam:boss-15
 scripts/omega run --skip-installer --warp corrupted-install:edit
+scripts/omega run --skip-installer --warp corrupted-install:hoist
 scripts/omega run --skip-installer --warp distro-front:portal
 scripts/omega run --skip-installer --warp singularity-core:pit
 scripts/omega run --skip-installer --warp distro-front:map-4
@@ -20,7 +21,7 @@ scripts/omega run --skip-installer --warp cow
 ```
 
 The grammar is
-`[chapter-id:]start|boss|boss-15|edit|portal|pit|cow|stage-map|prologue|map-N`. A chapter ID
+`[chapter-id:]start|boss|boss-15|edit|hoist|portal|pit|cow|stage-map|prologue|map-N`. A chapter ID
 alone opens its starting map. A numeric chapter selector is one-based. `boss`
 stages David immediately before the still-open encounter gate so gate closure
 can be tested rather than skipped. `boss-15` uses the boss entity's generated
@@ -28,6 +29,10 @@ arena position to place David exactly 15 tiles to its left while retaining the
 gate. `prologue` opens the title-story sequence,
 `stage-map` opens the active campaign route, and `cow` mounts the secret map
 with O-M-E-G-A already resolved.
+
+`hoist` stages the player on the final stair before the first rider-triggered
+lift. Jump right onto the cab, let it ascend, then jump right onto its reward
+shelf. Walk off or take the far-side ladder to return to the main route.
 
 While side-scrolling, the keyboard shortcuts are:
 

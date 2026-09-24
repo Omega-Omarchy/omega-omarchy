@@ -1,5 +1,77 @@
 # Chapter 1 procedural level design
 
+## Wider maps and rider hoists — September 22, 2026
+
+Generator `3.14.0` builds on `dev/wider-vertical-chapter`. Chapter 1's base
+widths remain 352 / 384 / 416 tiles for casual / standard / precise, plus the
+existing seeded width variation. Seven main-route shapes now include spires.
+The first traversal section introduces a three-step spire, a short boarding
+jump, and a rider-operated lift. Other traversal choices still vary by seed.
+
+A spire is planned as a complete route: stairs, cab, clear shaft, reward
+landing, and a return ladder over safe ground. The cab always rests one tile
+above the final stair, so boarding requires an ordinary jump. It rises six
+tiles while ridden, waits briefly when the player leaves, and returns empty.
+A climax spire travels eight tiles and offers a workshop pickup plus a
+breakable lower perch. That dedicated loft replaces the overlapping generic
+upper recipe; the floor route remains available throughout.
+
+This pass found that only 7 of 14 planned spires in nine baseline seeds
+received their hoist. Random reward blocks, ambient lifts, and branch decks
+could occupy the shaft. Spire interiors now reserve their space before those
+passes, and narrow sections reduce the stair count to preserve a landing.
+The rider contact check also now matches body overlap at the platform edges,
+ignores upward passage through the underside, and stops under ceilings added
+in the workshop instead of pushing the player into a solid tile.
+
+Ordinary-input playthroughs exposed another clearance problem: a four-tile
+ridge beneath a low switchback deck required retreating to its ladder. Ridge
+branches now measure their overhead clearance from the ridge crest rather
+than the valley floor. A physics regression traverses all seven branch recipes
+in both orientations without climbing a ladder; the three full Chapter 1
+installer-to-boss playthroughs also pass. Gallery bumpers sit on the actual
+ridge surface rather than being buried in the mound.
+
+The atlas and tile editor show each cab at its resting height with its travel
+path. A native playtest can start on the boarding stair:
+
+```sh
+./scripts/omega run --skip-installer --warp corrupted-install:hoist
+```
+
+Local evidence is in `.local/chapter-one-dev/`: baseline and revised map
+records, the route atlas, a 90-map sweep, physics regression logs, and a browser
+preview at `play/`. `route-review.html` shows boarding, ascent, dismount and
+collection frames rendered in 16-bit, High and Ultra. The preview deliberately
+skips installation and starts at the hoist; this is development-only packaging.
+The sweep covers 30 seeds at each difficulty: all 90 generated on the first
+attempt, with all 145 planned
+hoists present and clear. Five additional small/large profile combinations
+passed static traversal, including 512×96 base dimensions and optional routes
+disabled. The simulation tests exercise boarding, riding, collecting the
+reward and returning, alongside edge contacts, underside jumps and edited
+ceilings. These establish mechanical behavior; player sessions still need to
+judge whether the longer chapter earns its running time.
+
+An additional ordinary-input action sweep completed the boss in all 18 runs
+(six seeds × three difficulties). The browser build loaded the hoist scene,
+accepted jump and pause controls, and emitted no console errors; continuous
+ride/landing qualification comes from the simulation replay, not a claim of a
+full manual browser playthrough. The editor's live checker also passed the
+408×82 fixture map with zero issues.
+
+Final regression run: 656 Python tests passed, one skipped, using
+`pytest --ignore=tests/test_assets.py -o addopts='' -q`. The 31 unchanged asset
+checks had already passed in the preceding full run; generated assets remain
+identical to Git. The final focused generation/gameplay run passed 136 tests,
+and all six editor state tests passed. Both content packs validate, the web
+bundle builds, and JavaScript/shell syntax plus `git diff --check` are clean.
+
+The generator version and both bundled/example content seals advance together
+so older worlds cannot silently share an identity with the new layouts.
+
+## Original paced-route pass — September 8, 2026
+
 The Chapter 1 generator plans a sequence of player decisions before placing
 terrain. Generator `3.9.0` replaces the old independent, equally sized sector
 rolls with a paced route grammar. The aim is to make the main path interesting

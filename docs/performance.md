@@ -282,6 +282,87 @@ the first scrub took 2.8 ms. Release resumed from the selected time, rewinding
 out of the silent tail restarted playback, and the cast fade/roll transition
 completed successfully. Normal playback performs no additional seeking.
 
+## September 22, 2026: Chapter 1 boss combat
+
+The wider-map development branch exposed a gap in the earlier static boss-area
+benchmark. A live Chapter 1 replay now activates the arena gate, dodges the
+Package Bureaucrat's paperwork, throws items, and exercises an RPG turn. The
+fixture uses the current 408×82 map and generator 3.14.0. Both renderers receive
+the same simulation state; their order alternates on successive frames.
+
+Browser profiling put the sustained Ultra field fight at about 21–22 ms of
+rendering, versus 0.6–0.7 ms of simulation. Warm audio updates were usually below
+0.1 ms. Scenery alone took about 11.4 ms, terrain 4.2 ms, and all entity drawing
+1.7 ms. The projectile/particle drawing section was generally below 0.1 ms.
+This points to scenery blending rather than projectile physics as the main
+bottleneck in this Chapter 1 replay.
+
+The browser now uses SDL2's faster per-pixel blitter for parallax layers. Native
+rendering retains its previous blend path. A single settled background can be
+reused when the actual layer surfaces, source bounds, raster positions, sky,
+format, and canvas size match. A snapshot is only made after a repeated key;
+continuous scrolling does not allocate one every frame. The additional cached
+canvas costs approximately 2 MiB at Ultra. Actors, attacks, portals, particles,
+corruption, terrain, HUD, and camera updates remain outside this cache.
+
+Fully opaque fitted tiles use display-format copies; any partial alpha, surface
+alpha, or color key keeps the existing path. Gate drawing only visits visible
+segments of the tall gate column. Gate and player-projectile fits reuse the
+existing bounded image cache. Simulation, attack cadence, projectile counts,
+collision rules, sound, resolution, and animation cadence are unchanged.
+
+Paired Chromium/WebAssembly results against the renderer at `4879fdc`:
+
+| Scenario | Detail | Before median | After median | Less render time |
+| --- | --- | ---: | ---: | ---: |
+| Field combat, dodging | 16-bit | 2.4 ms | 2.0 ms | 17% |
+| Field combat, dodging | High | 6.2 ms | 4.0 ms | 36% |
+| Field combat, dodging | Ultra | 20.5 ms | 11.4 ms | 44% |
+| Field combat, throwing items | High | 6.4 ms | 4.1 ms | 36% |
+| Field combat, throwing items | Ultra | 21.1 ms | 11.5 ms | 45% |
+| RPG turn | Ultra | 34.0 ms | 22.4 ms | 34% |
+
+Ultra field-combat p95 improves from 21.9–22.2 ms to 12.4–12.5 ms. All nine
+cases improve both median and p95. Measurements exclude simulation, audio,
+presentation, and validation overhead. Each field case runs 360 ticks; each
+RPG case runs 180, with the first 24 frames excluded from timing. Cold frame
+costs are reported separately and remain order-sensitive. These are rendering
+measurements on one machine, not end-to-end FPS guarantees. Ultra RPG rendering
+still exceeds a 16.7 ms budget and remains a useful future target.
+
+All 2,700 combat frame pairs preserve camera output and gameplay state in each
+runtime. Native pixels match exactly. The browser blend has a deliberate
+rounding exception: at most two intensity steps per RGB channel (out of 255),
+limited to scenery and its subsequent compositing. No art or effects are
+removed. A further 504 pairs per runtime cover all seven scenery palettes,
+all three detail levels, four horizontal positions, two camera heights, and
+settled-cache hits. They meet the same bounds. The browser scenery check
+explicitly includes the later-chapter artwork omitted from the playable web
+bundle. The 100 focused rendering/web tests and the 24-case native gameplay
+comparison also pass.
+
+Evidence: [browser combat](evidence/boss-combat-browser-2026-09-22.json),
+[native combat](evidence/boss-combat-native-2026-09-22.json),
+[browser scenery](evidence/boss-scenery-browser-2026-09-22.json), and
+[native scenery](evidence/boss-scenery-native-2026-09-22.json).
+
+Reproduce the combat comparison using an ordinary current game build:
+
+```sh
+git show 4879fdc:src/omega_omarchy/render.py > .local/boss-reference.py
+.venv/bin/python tools/benchmark_boss_combat.py \
+  --reference .local/boss-reference.py --output .local/boss-native.json
+.venv/bin/python tools/build_render_benchmark.py \
+  --game-build .local/perf-game --reference .local/boss-reference.py \
+  --suite boss --output .local/boss-comparison
+```
+
+Serve the separate comparison directory locally as described below. The boss
+suite defaults to 360 frames; it requires at least 120 to cover an ability
+cycle. `benchmark_boss_combat.py --scenery` runs the broader native palette
+check. Its async `check_scenery()` also runs in WebAssembly when the diagnostic
+archive contains all seven palettes. Never deploy either diagnostic entry point.
+
 ## Repeat locally
 
 Save the reference renderer before changing it. Use a revision compatible with

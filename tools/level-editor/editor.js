@@ -165,7 +165,15 @@
     // Dynamic objects remain visible for context; this draft edits the tile layer.
     for (const [kind, color] of [["movingPlatforms", "#dd93ff"], ["tiltingPlatforms", "#ffa974"], ["windColumns", "#63cddd"]]) {
       ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
-      for (const feature of active.record.chapter[kind] || []) ctx.strokeRect(feature.x * 16, feature.y * 16, feature.width * 16, (feature.height || .4) * 16);
+      for (const feature of active.record.chapter[kind] || []) {
+        const y = feature.motion === "hoist" ? feature.restY : feature.y;
+        ctx.strokeRect(feature.x * 16, y * 16, feature.width * 16, (feature.height || .4) * 16);
+        if (feature.motion === "hoist") {
+          const center = (feature.x + feature.width / 2) * 16, top = feature.crownY * 16;
+          ctx.beginPath(); ctx.moveTo(center, y * 16); ctx.lineTo(center, top);
+          ctx.moveTo(center - 7, top + 7); ctx.lineTo(center, top); ctx.lineTo(center + 7, top + 7); ctx.stroke();
+        }
+      }
     }
     ctx.setLineDash([]); ctx.strokeStyle = locked ? "#ffffff" : "#b4e77a"; ctx.lineWidth = 2;
     ctx.strokeRect(cursor[0] * 16 + 1, cursor[1] * 16 + 1, 14, 14);

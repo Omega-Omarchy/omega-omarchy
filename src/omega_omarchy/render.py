@@ -149,6 +149,14 @@ class Renderer:
         self._actor_transform_cache: dict[tuple[Any, ...], Surface] = {}
         self._tile_blit_cache: dict[tuple[Any, ...], Surface] = {}
         self._parallax_scale_cache: dict[tuple[Any, ...], tuple[Surface, pygame.Rect]] = {}
+        self._world_backdrop: Surface | None = None
+        self._world_backdrop_key: tuple[Any, ...] | None = None
+        self._world_backdrop_previous_key: tuple[Any, ...] | None = None
+        # The browser's default per-pixel blitter is costly on large scenery.
+        # SDL2 preserves coverage and colors, with at most two RGB units of
+        # rounding difference in the scenery comparison. Native SDL stays on
+        # its existing path, where this change does not provide the same gain.
+        self._parallax_blit_flags = pygame.BLEND_ALPHA_SDL2 if sys.platform == "emscripten" else 0
         self._image_metadata: dict[str, dict] = {}
         self._scene_background_cache: dict[tuple[Any, ...], tuple[Surface, bool]] = {}
         self._scene_art_cache: dict[tuple[Any, ...], Surface] = {}
@@ -334,6 +342,39 @@ class Renderer:
                 self._solid_overlay_cache.clear()
             self._solid_overlay_cache[key] = overlay
         return overlay
+
+    @staticmethod
+    def _opaque_tile(image: Surface) -> Surface:
+        """Avoid alpha blending only when every fitted pixel is fully opaque."""
+        if (image.get_flags() & pygame.SRCALPHA and image.get_colorkey() is None
+                and image.get_alpha() in (None, 255)
+                and pygame.mask.from_surface(image, 254).count() == image.get_width() * image.get_height()):
+            return image.convert()
+        return image
+
+    def _world_background(
+        self, surf: Surface, sky: tuple[int, int, int],
+        layers: list[tuple[Surface, tuple[int, int], pygame.Rect]],
+    ) -> None:
+        """Reuse one settled backdrop; all actors and effects stay outside it.
+
+        Key the actual raster positions, including parallax rounding. Wait for
+        a repeated key before making a copy so continuous camera motion does
+        not pay for a full-screen snapshot on every frame.
+        """
+        key = (surf.get_size(), surf.get_masks(), sky, self._parallax_blit_flags,
+               tuple((image, xy, tuple(bounds)) for image, xy, bounds in layers))
+        full_clip = surf.get_clip() == surf.get_rect()
+        if full_clip and key == self._world_backdrop_key and self._world_backdrop is not None:
+            surf.blit(self._world_backdrop, (0, 0))
+        else:
+            surf.fill(sky)
+            for image, xy, bounds in layers:
+                surf.blit(image, xy, bounds, special_flags=self._parallax_blit_flags)
+            if full_clip and key == self._world_backdrop_previous_key:
+                self._world_backdrop = surf.copy()
+                self._world_backdrop_key = key
+        self._world_backdrop_previous_key = key if full_clip else None
 
     def _image_entry(self, layer: Surface, rel: str, manifest: str = "parallax-bounds.json") -> dict:
         """Read size-checked offline metadata for the resolved fidelity asset."""
@@ -2013,7 +2054,6 @@ class Renderer:
             "high": (18, 16, 36),
             "ultra": (10, 12, 28),
         }
-        surf.fill(skies.get(fid, PALETTE["dark"]))
         target_x, target_y = sim.camera_target()
         max_x = max(0, len(sim.tiles[0]) * TILE - INTERNAL[0])
         max_y = max(0, len(sim.tiles) * TILE - INTERNAL[1])
@@ -2024,6 +2064,7 @@ class Renderer:
         vs = self._vs
         tw = TILE * vs
         layers = {"sixteen-bit": 2, "high": 3, "ultra": 4}.get(fid, 2)
+        backdrop_layers = []
         for i in range(layers):
             rel = f"bg/{pal}/parallax-{i}.png"
             try:
@@ -2062,7 +2103,8 @@ class Renderer:
             depth = 0.40 + i * 0.18
             ox = parallax_offset(layer.get_width(), self._iw, sim.cam_x, max_x, depth)
             oy = 0 if i == 0 else background_parallax_y(sim.cam_y, max_y, depth, vs)
-            surf.blit(layer, (ox + bounds.x, oy + bounds.y), bounds)
+            backdrop_layers.append((layer, (ox + bounds.x, oy + bounds.y), bounds))
+        self._world_background(surf, skies.get(fid, PALETTE["dark"]), backdrop_layers)
         if pal == "goliath":
             self._goliath_arena_story_layer(surf, sim, cam_x, cam_y)
         try:
@@ -2139,6 +2181,7 @@ class Renderer:
                             fitted = pygame.transform.flip(
                                 fitted, variant in {1, 3}, variant == 2 and cell == "#"
                             )
+                        fitted = self._opaque_tile(fitted)
                         if len(self._tile_blit_cache) >= 256:
                             self._tile_blit_cache.clear()
                         self._tile_blit_cache[blit_key] = fitted
@@ -2407,8 +2450,10 @@ class Renderer:
                 top_y = (entity.y - height_cells + 1) * tw - cam_y * vs
                 gate_y = round(top_y - (1.0 - closed) * height_cells * tw)
                 try:
-                    panel = self._fit(self._fid(sim, f"tiles/{pal}_G.png"), (tw, tw))
-                    for segment in range(height_cells):
+                    panel = self._fid_fit(sim, f"tiles/{pal}_G.png", (tw, tw))
+                    first_segment = max(0, -gate_y // tw)
+                    last_segment = min(height_cells, (self._ih - gate_y + tw - 1) // tw)
+                    for segment in range(first_segment, last_segment):
                         surf.blit(panel, (px, gate_y + segment * tw))
                 except Exception:
                     pygame.draw.rect(surf, BRONZE, (px, gate_y, tw, height_cells * tw))
@@ -2548,8 +2593,7 @@ class Renderer:
             item_name = str(shot.get("item") or "logic-bomb")
             sh = (12 if item_name == "penguin-flock" else 9) * vs
             try:
-                icon = self._fid(sim, f"items/{item_name}.png")
-                icon = self._fit(icon, (sh, sh))
+                icon = self._fid_fit(sim, f"items/{item_name}.png", (sh, sh))
                 sx = int((shot["x"] - cam_x) * vs - sh / 2)
                 sy = int((shot["y"] - cam_y) * vs - sh / 2)
                 surf.blit(icon, (sx, sy))
