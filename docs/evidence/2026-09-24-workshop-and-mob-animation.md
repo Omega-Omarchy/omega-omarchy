@@ -71,3 +71,26 @@ build/runtime and report divergence rather than declaring success.
 Player sessions should now evaluate the hoist introduction, the value and
 clarity of the workshop decision, chapter length, and the new animation rhythm
 in actual combat. The development build has not been deployed to production.
+
+## Animation review follow-up
+
+Garden Glitch revision 3 adds four distinct exhaust shapes while retaining
+articulated plant poses. Registration now uses the rigid jar cap, so changing
+flame lengths do not move the body. Justice Signaler revision 2 and its separate
+ally sheet integrate the lettering into the framed sign; the static portraits
+now match frame zero. These replace the mismatched rectangular sign overlays.
+
+The companion audit found that old enemy jump/shot data could pin recruited
+mobs to their attack frame. Recruits now ignore those stale fields and show a
+twelve-tick attack pose when actually assisting, including Detractabot's
+projectile redirection. RPG action gating remains unchanged.
+
+`test_mob_animation.py`, `test_rehearsal.py` and `test_gameplay_upgrade.py` passed
+**89 tests**. These include real assists for all four recruit types, redirection,
+pose expiry, distinct flame regions, stable jar height, unchanged cache bounds,
+and static/animated sign consistency. All **270 compiler outputs** (264 frames
+and six Justice Signaler static portraits) reproduced byte-for-byte from the
+recorded source sheets. Source hashes, Python compilation and diff checks passed.
+The refreshed browser gallery was inspected at Ultra, High and 16-bit, including
+the ally variant. The local WebAssembly draft player was rebuilt with the art
+and assist animation changes.

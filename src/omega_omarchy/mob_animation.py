@@ -12,6 +12,13 @@ def mob_pose(variant, tick, *, extra=None, acting=None):
     if acting is not None:
         return (3 if (tick // 6) % 2 == 0 else 1) if acting else 0
     extra = extra or {}
+    if extra.get("companion"):
+        # Recruits retain their old enemy offset/cooldown in saves. Those stale
+        # values must not pin a walking ally to its old jump or firing pose.
+        if int(extra.get("assist_animation_ticks") or 0) > 0:
+            return 3
+        phase = int(float(extra.get("home") or 0) * 7)
+        return (0, 1, 0, 2)[((tick + phase) // 10) % 4]
     behavior = str(extra.get("behavior") or "jump")
     cooldown = int(extra.get("cooldown") or 0)
     if (behavior == "shoot" and 68 < cooldown <= 82

@@ -6,15 +6,9 @@ from PIL import Image, ImageDraw
 
 from .mob_animation import MOBS
 
-# Placard face corners in each 627px source cell, clockwise from upper left.
-# Text remains deterministic, including the two distinct conversion messages.
+# Detractabot placard corners in each 627px cell, clockwise from upper left.
+# Justice Signaler now has integrated lettering in both authored source sheets.
 SIGN_QUADS = {
-    "justice-signaler": (
-        ((177,57),(589,163),(546,326),(138,219)),
-        ((160,54),(590,157),(547,320),(122,214)),
-        ((177,59),(588,172),(547,327),(140,218)),
-        ((160,62),(588,174),(541,334),(119,224)),
-    ),
     "detractabot": (
         ((225,118),(527,180),(500,272),(202,214)),
         ((194,118),(506,186),(478,271),(177,213)),
@@ -28,15 +22,9 @@ def _sign(cell, mob, index, converted, root):
     from .assets import _official_logo_strip, _sign_font
     panel = Image.new("RGBA", (420, 180), (18, 19, 24, 255))
     draw = ImageDraw.Draw(panel)
-    if mob == "justice-signaler":
-        draw.rectangle((0, 0, 420, 90), fill=(179, 228, 57))
-        draw.rectangle((0, 90, 420, 180), fill=(179, 228, 57) if converted else (53, 204, 223))
-        draw.text((210, 2), "LINUX", font=_sign_font(75), anchor="mt", fill=(16, 22, 23))
-        draw.text((210, 92), "FREEDOM" if converted else "JUSTICE", font=_sign_font(65), anchor="mt", fill=(16, 22, 23))
-    else:
-        logo = _official_logo_strip(root / "source/branding/omarchy-logo-official.png", (386, 68))
-        panel.alpha_composite(logo, (17, 7))
-        draw.text((210, 88), "4 LIFE" if converted else "SUCKS", font=_sign_font(67), anchor="mt", fill=(234, 242, 244))
+    logo = _official_logo_strip(root / "source/branding/omarchy-logo-official.png", (386, 68))
+    panel.alpha_composite(logo, (17, 7))
+    draw.text((210, 88), "4 LIFE" if converted else "SUCKS", font=_sign_font(67), anchor="mt", fill=(234, 242, 244))
     matrix, values = [], []
     for (x, y), (u, v) in zip(SIGN_QUADS[mob][index], ((0,0),(420,0),(420,180),(0,180))):
         matrix.extend(((x,y,1,0,0,0,-u*x,-u*y), (0,0,0,x,y,1,-v*x,-v*y)))
@@ -46,25 +34,56 @@ def _sign(cell, mob, index, converted, root):
     return Image.alpha_composite(cell, warped)
 
 
+def _sheet_cells(path):
+    with Image.open(path) as source:
+        sheet = source.convert("RGBA")
+    if sheet.width != sheet.height or sheet.width % 2:
+        raise ValueError(f"Expected a square 2x2 mob sheet: {path}")
+    size = sheet.width // 2
+    cells = [sheet.crop(((i % 2) * size, (i // 2) * size,
+                        (i % 2 + 1) * size, (i // 2 + 1) * size)) for i in range(4)]
+    bounds = [cell.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox() for cell in cells]
+    if any(box is None for box in bounds):
+        raise ValueError(f"Empty animation cell: {path}")
+    return cells, bounds
+
+
+def _garden_registration(cells, bounds):
+    # The jar's cap is rigid. Register that instead of the changing flame tips;
+    # otherwise a longer exhaust plume lifts the entire sprite between frames.
+    anchors = []
+    for cell, box in zip(cells, bounds):
+        cap = cell.getchannel("A").point(lambda a: 255 if a > 12 else 0)
+        cap_box = cap.crop((0, box[1], cell.width, box[1] + 20)).getbbox()
+        anchors.append(((cap_box[0] + cap_box[2]) / 2, box[1]))
+    union = (min(b[0] - a[0] for b, a in zip(bounds, anchors)),
+             min(b[1] - a[1] for b, a in zip(bounds, anchors)),
+             max(b[2] - a[0] for b, a in zip(bounds, anchors)),
+             max(b[3] - a[1] for b, a in zip(bounds, anchors)))
+    return anchors, union
+
+
 def compile_mobs(root: Path):
     from .assets import _fidelity_finish, _green_detractabot_hair
+    source_root = root if (root / "source/mob-animation").is_dir() else Path(__file__).resolve().parents[2] / "assets"
     for mob in sorted(MOBS):
-        source_root = root if (root / "source/mob-animation").is_dir() else Path(__file__).resolve().parents[2] / "assets"
-        version = 2 if mob == "detractabot" else 1
-        sheet = Image.open(source_root / "source/mob-animation" / f"{mob}-v{version}.png").convert("RGBA")
-        cell_size = sheet.width // 2
-        cells = [sheet.crop(((i % 2) * cell_size, (i // 2) * cell_size,
-                             (i % 2 + 1) * cell_size, (i // 2 + 1) * cell_size)) for i in range(4)]
-        bounds = [cell.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox() for cell in cells]
+        version = {"garden-glitch": 3, "justice-signaler": 2, "detractabot": 2}.get(mob, 1)
+        variants = [_sheet_cells(source_root / "source/mob-animation" / f"{mob}-v{version}.png")]
+        variants.append(_sheet_cells(source_root / "source/mob-animation/justice-signaler-converted-v2.png")
+                        if mob == "justice-signaler" else variants[0])
         # One scale for the complete set, never stretch individual poses to fit.
-        extent = max(max(b[2] - b[0], b[3] - b[1]) for b in bounds)
+        extent = max(max(b[2] - b[0], b[3] - b[1]) for _, bounds in variants for b in bounds)
+        if mob == "garden-glitch":
+            anchors, union = _garden_registration(*variants[0])
+            extent = max(union[2] - union[0], union[3] - union[1])
         for converted in (False, True):
+            cells, bounds = variants[int(converted)]
             for i, (cell, box) in enumerate(zip(cells, bounds)):
                 if mob in SIGN_QUADS:
                     cell = _sign(cell, mob, i, converted, source_root)
                     if mob == "detractabot" and converted:
                         cell = _green_detractabot_hair(cell)
-                elif converted and mob not in {"cow", "llama"}:
+                elif converted and mob not in {"cow", "llama", "justice-signaler"}:
                     arr = np.array(cell)
                     arr[:, :, 1] = np.minimum(255, arr[:, :, 1].astype(np.int16) + 70)
                     cell = Image.fromarray(arr)
@@ -74,6 +93,12 @@ def compile_mobs(root: Path):
                     cut = cut.resize((max(1, round(cut.width * scale)), max(1, round(cut.height * scale))), Image.Resampling.LANCZOS)
                     out = Image.new("RGBA", (size, size))
                     at = ((size - cut.width) // 2, size - 1 - cut.height)
+                    if mob == "garden-glitch":
+                        ax, ay = anchors[i]
+                        origin = ((size - (union[2] - union[0]) * scale) / 2 - union[0] * scale,
+                                  (size - (union[3] - union[1]) * scale) / 2 - union[1] * scale)
+                        at = (round(origin[0] + (box[0] - ax) * scale),
+                              round(origin[1] + (box[1] - ay) * scale))
                     if mob == "packet-wasp":
                         # Register the thorax, not the changing wing bounds.
                         px, py = ((325,350),(325,375),(325,355),(355,365))[i]
@@ -82,4 +107,9 @@ def compile_mobs(root: Path):
                     target = root / "fidelity" / fid / "enemies"
                     target.mkdir(parents=True, exist_ok=True)
                     suffix = "-converted" if converted else ""
-                    _fidelity_finish(out, fid).save(target / f"{mob}{suffix}-frame-{i}.png")
+                    finished = _fidelity_finish(out, fid)
+                    finished.save(target / f"{mob}{suffix}-frame-{i}.png")
+                    if mob == "justice-signaler" and i == 0:
+                        # Static cast portraits and non-animated consumers use
+                        # the same coherent sign as the gameplay frames.
+                        finished.save(target / f"{mob}{suffix}.png")

@@ -97,5 +97,41 @@
     "source": "goliath-fragment-v1.png",
     "sha256": "474c1227c0ed921dfa7881fd17ac03fea1c4c5c8e0bde11bf9eaa6f32d1d1f5e",
     "reference": "assets/fidelity/ultra/enemies/goliath-fragment.png"
+  },
+  {
+    "id": "garden-glitch",
+    "source": "garden-glitch-v2.png",
+    "reference": "assets/source/mob-animation/garden-glitch-v1.png",
+    "prompt": "Use case: precise-object-edit. Edit target is the attached accepted Garden Glitch 2x2 animation atlas. Preserve the plant poses, glass terrarium, bronze housings, cyan thruster nozzles, materials, camera and detailed rendered game art style. The ONLY animation improvement needed is real visibly different cyan flame shapes beneath ALL THREE thrusters in each frame. Create four clear exhaust beats: top left short tight jets; top right longer wavy jets sweeping slightly left with the center jet longest; bottom left jets sweep slightly right, side jets longer and central jet short; bottom right a strong flaring thrust with forked tapering cyan tongues. Shapes and internal bright streaks must visibly change, not merely opacity or tint. Flames attach seamlessly to the same fixed nozzles in each pose. No loose sparks away from thrusters. Keep the rigid jar and bronze thruster housing at identical scale and registration in all four cells so only the living plant and flames animate. This must remain one SQUARE 2x2 equal-cell transparent PNG atlas, same four plant poses in reading order. Pull all four characters back uniformly enough to leave a clear 8 percent transparent margin on EVERY side of EVERY cell, including below the longest flame. Nothing touches the outer boundary or crosses the midpoint grid. Transparent alpha background, no ground, shadows, labels or grid lines.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-18b5dbdf-1a10-4ff4-8a17-d76897c98423.png",
+    "sha256": "2d47873edcfa2fc6b3fe72319a040b0c27d5205270d99204fb2555b810e42a12"
+  },
+  {
+    "id": "justice-signaler",
+    "source": "justice-signaler-v2.png",
+    "reference": "assets/source/mob-animation/justice-signaler-v1.png",
+    "prompt": "Use case: precise-object-edit. Edit target is the accepted Justice Signaler 2x2 animation sprite atlas. Rebuild the held sign as ONE coherent rigid physical prop in each pose: weathered bronze rectangular frame, speakers attached at both ends, cyan lamps, lime green upper panel reading exactly LINUX, cyan lower panel reading exactly JUSTICE, both in bold black block lettering painted on the panel in the SAME perspective. Lettering stays fully inside its panel with generous inner margins. Absolutely no doubled edges, floating rectangles, disconnected sign parts or skewed overlay text. Retain its diagonal tilt downward toward the right, approximate existing proportions, its one visible support pole held securely in the purple creature's hands, and green/cyan side ribbons. Preserve the accepted purple furry creature, headset, badges, backpack, boots, colors, detailed fantasy game rendering and all four distinct poses: top left neutral ready, top right one walking stride, bottom left opposite walking stride, bottom right shouting and gripping the pole. The four figures must have identical scale, ground baseline and body registration in their own cells. Keep the sign rigid and coherent while hands/arms hold it. One square transparent PNG in an EXACT 2x2 grid of equal square cells. Pull the camera back uniformly for ALL four figures so the COMPLETE figure including boots, BOTH sign-end speakers and ribbons fits within the central 80 percent of EACH cell. Leave at least 8 percent blank margin around every cell. No part may touch image boundaries or cross the central grid. No grid lines, cell labels, other text, detached effects, ground or shadows. Genuine transparent alpha background.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-70828bc9-800c-4001-9445-11016c5052fa.png",
+    "sha256": "5792c2e2ba05f3108715afa2a2d9f9419ccf250ecb4a4041fbcc592f04fc27d0"
+  },
+  {
+    "id": "justice-signaler-converted",
+    "source": "justice-signaler-converted-v2.png",
+    "reference": "assets/source/mob-animation/justice-signaler-v2.png",
+    "prompt": "Use case: text-localization. Edit target is the attached Justice Signaler FOUR POSE sprite atlas. Change ONLY the sign copy and lower panel color IN ALL FOUR CELLS. Upper panel remains lime green and reads LINUX. Change the lower cyan panel to matching lime green, and replace JUSTICE with exactly FREEDOM in the same bold black block painted lettering, properly fit WITHIN the physical panel with comfortable margins and correct perspective. The sign should now read LINUX FREEDOM on two lines. The border and attachment must remain one coherent physical sign with no pasted-on rectangles or doubled edges. Do not recolor the purple creature or any other object. Preserve ALL four poses, every limb, boots, cameras, margins, sheet dimensions, alpha transparency, metal frame, speakers, side ribbons, details and exact silhouette positioning. Make the smallest possible edit limited to the painted lower panel. This is an ally variant used as interchangeable animation frames, so the non-sign parts must stay registered perfectly.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-359d2e37-c5ef-4c8f-90c4-c856d5f0ee05.png",
+    "sha256": "e2289fc62d45575064f7d8230501f172ff702f6320fea1d8a67c9f6f5de88d63"
+  },
+  {
+    "id": "garden-glitch",
+    "source": "garden-glitch-v3.png",
+    "reference": "assets/source/mob-animation/garden-glitch-v2.png",
+    "prompt": "Use case: precise-object-edit. Attached edit target is a 2x2 Garden Glitch sprite atlas whose distinct animated flame shapes are NOW APPROVED. Keep all flames, thruster housings, glass dome, camera, scale, exact per-cell alignment and transparent margins UNCHANGED. Correct ONLY the living plant poses inside the jar: top-left stays the neutral closed-mouth pose already present; top-right snake plant raises and extends its neck HIGHER toward the upper-left INSIDE the jar with leaves flared; bottom-left snake plant lowers its head toward the lower-left INSIDE the jar and folds its leaves; bottom-right keeps its already-open snarling mouth attack exactly as it is. The top-right and bottom-left plant must be visibly different articulated poses from top-left, not the same head translated or scaled. Keep plant green, purple mouth, vine coil and its accepted identity. Do not change the four approved cyan flame shapes at all. Preserve the rest of this square 2x2 equal-cell sheet with genuinely transparent alpha background, no labels/grid/shadows.",
+    "tool": "built-in image_gen",
+    "generatedPath": "exec-4dcf8676-28c6-44c7-a025-29439d1de893.png",
+    "sha256": "027cb473f057d7c6e26b1f4e96535e8feb7f5fd5eabf4c458949a70d70109d30"
   }
 ]

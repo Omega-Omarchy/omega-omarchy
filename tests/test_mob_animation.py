@@ -35,6 +35,57 @@ def test_frame_selection_is_read_only_and_tracks_action():
     assert mob_rel("legacy-pack-mob", 10) == "enemies/legacy-pack-mob.png"
 
 
+@pytest.mark.parametrize("variant,redirect", [("justice-signaler", False), ("detractabot", False),
+                                             ("detractabot", True), ("cow", False), ("llama", False)])
+def test_companion_attack_pose_follows_an_actual_assist_then_releases(variant, redirect):
+    from omega_omarchy.physics import Body
+    from omega_omarchy.sim import Entity, GameSim
+    sim = GameSim.new("companion-animation")
+    sim.body = Body(32, 46, 0, 0, True, 7, 0, 1)
+    ally = Entity("enemy", 4, 3, extra={"variant": variant, "companion": True,
+                  "converted": True, "assist_cooldown": 1, "behavior": "jump",
+                  "offset_y": -8, "cooldown": 82})
+    target = Entity("enemy", 7, 3, extra={"variant": "cache-gremlin", "hp": 2})
+    sim.entities = [ally, target]
+    if redirect:
+        sim.enemy_projectiles = [{"x": 72, "y": 54, "vx": -2, "vy": 0, "life": 30}]
+    # A converted enemy's old jump and shot state cannot freeze its pose.
+    assert mob_pose(variant, 0, extra=ally.extra) != 3
+    sim._tick_companions()
+    assert len(sim.projectiles) == 1 and sim.projectiles[0]["ally"]
+    assert mob_pose(variant, 0, extra=ally.extra) == 3
+    assert mob_pose(variant, 0, extra=ally.extra, acting=False) == 0
+    if redirect:
+        assert not sim.enemy_projectiles
+    for _ in range(12):
+        sim._tick_companions()
+    assert mob_pose(variant, 0, extra=ally.extra) != 3
+    assert len(sim.projectiles) == 1
+
+
+def test_garden_flames_change_without_displacing_the_rigid_jar():
+    import numpy as np
+    root = Path(__file__).resolve().parents[1] / "assets/fidelity"
+    for fidelity, size in (("sixteen-bit", 28), ("high", 48), ("ultra", 80)):
+        frames = [np.array(Image.open(root / fidelity / f"enemies/garden-glitch-frame-{i}.png")) for i in range(4)]
+        # This region is below the bronze pods, so differences must be exhaust.
+        flames = [p[round(size * .76):] for p in frames]
+        assert len({p.tobytes() for p in flames}) == 4
+        cap_tops = []
+        for pixels in frames:
+            opaque = pixels[:, :, 3] > 128
+            cap_tops.append(np.where(opaque)[0].min())
+        assert max(cap_tops) - min(cap_tops) <= 1
+
+
+def test_justice_static_portraits_share_the_rebuilt_neutral_signs():
+    root = Path(__file__).resolve().parents[1] / "assets/fidelity"
+    for fidelity in ("sixteen-bit", "high", "ultra"):
+        for suffix in ("", "-converted"):
+            stem = root / fidelity / f"enemies/justice-signaler{suffix}"
+            assert stem.with_suffix(".png").read_bytes() == Path(f"{stem}-frame-0.png").read_bytes()
+
+
 def test_world_mob_frames_reuse_fits_without_morphing_or_mutating_actors(monkeypatch):
     import os
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")

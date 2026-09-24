@@ -2905,6 +2905,7 @@ class GameSim:
             if entity.alive and entity.extra.get("companion") and entity.extra.get("converted")
         ]
         for index, entity in enumerate(companions):
+            entity.extra["assist_animation_ticks"] = max(0, int(entity.extra.get("assist_animation_ticks") or 0) - 1)
             target_x = self.body.center[0] / TILE - self.body.facing * (1.45 + index * 0.72)
             target_y = self.body.feet[1] / TILE - 1.0
             entity.x += max(-0.16, min(0.16, target_x - entity.x))
@@ -2944,6 +2945,7 @@ class GameSim:
                             }
                         )
                         entity.extra["assist_cooldown"] = 90
+                        entity.extra["assist_animation_ticks"] = 12
                         self.messages.append("Detractabot redirects a talking point back at its source.")
                         self.note("hit")
                         continue
@@ -2970,6 +2972,7 @@ class GameSim:
                             int(target.extra.get("contact_grace") or 0),
                         )
                     cooldown = 78 + index * 14
+                    entity.extra["assist_animation_ticks"] = 12
                     self.messages.append(f"{variant.replace('-', ' ').title()} assists.")
                 else:
                     cooldown = 18
