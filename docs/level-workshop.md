@@ -7,11 +7,14 @@ with isolated state and deterministic input recordings. Build and serve it with:
 ./scripts/omega editor --play --seed omega-fixture-1 --port 8862
 ```
 
-Choose Spawn, First hoist, Workshop or Boss approach, select a detail tier, then
-**Play draft**. The toolbar can pause, restart, export a replay, or return to the
+Choose Spawn, First hoist, Workshop, Underpass or Boss approach, select a detail
+tier, then **Play draft**. The toolbar can pause, restart, export a replay, or return to the
 unchanged editor and its undo history. Normal game saves, character imports,
 Omega Code exports and Limitless are disabled in this disposable session.
 Keyboard and controller movement still use the game's normal input mapping.
+Route-specific starts are disabled if the selected map lacks that encounter.
+The underpass start faces a low cache lane (Down + direction to slide) and a
+guarded roof reachable with a normal jump.
 
 **Replay run** accepts an exported recording for the selected original map. A
 recording includes original chapter metadata (including moving objects), edited

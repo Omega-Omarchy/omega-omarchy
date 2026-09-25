@@ -115,6 +115,15 @@ class Rehearsal:
             x, y = workshop_layout(section, len(rows) - 4)["pickup"]
             self.sim.body = replace(self.sim.body, x=(x - 2) * 16, y=(y + 1) * 16 - self.sim.body.height)
             self.sim._snap_camera()
+        elif start == "underpass":
+            from .chapter_design import underpass_layout
+            section = next((s for s in chapter["placements"] if s["route"] == "underpass"), None)
+            if section is None:
+                raise ValueError("This map has no underpass encounter.")
+            plan = underpass_layout(section, len(rows) - 4)
+            self.sim.body = replace(self.sim.body, x=(plan["roof"][0] - 3) * 16,
+                                    y=plan["floor"] * 16 - self.sim.body.height)
+            self.sim._snap_camera()
         elif start != "spawn":
             raise ValueError("Unknown draft starting point.")
         self.frames = []

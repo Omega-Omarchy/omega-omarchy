@@ -8,7 +8,7 @@ from typing import Any
 from .campaign import CAMPAIGN_ROSTER
 from .canonical import sha256_json
 from .character import DEFAULT_CHARACTER_NAME
-from .chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout, workshop_layout
+from .chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout, underpass_layout, workshop_layout
 from .content import ContentIndex, load_content
 from .identity import GENERATOR_VERSION, SCHEMA_VERSION, WorldIdentity
 from .reachability import find_spawn, normalize_ladder_tiles, reachable_from, validate_level
@@ -894,17 +894,17 @@ def _paint_macro_level(
     if chapter_id == "distro-front":
         network_links = _install_hardware_network_links(canvas, floor, streams["narrative"])
 
-    hoist_columns = {
-        x for section in route_plan if section["route"] in {"spire", "workshop"}
+    route_columns = {
+        x for section in route_plan if section["route"] in {"spire", "workshop", "underpass"}
         for x in range(int(section["x"]) + 2, int(section["x"]) + int(section["width"]) - 2)
     }
-    floating_blocks = _scatter_floating_blocks(canvas, floor, loot, reserved_columns=hoist_columns)
+    floating_blocks = _scatter_floating_blocks(canvas, floor, loot, reserved_columns=route_columns)
     seams = {
         x for section in route_plan
         for edge in (int(section["x"]), int(section["x"]) + int(section["width"]))
         for x in range(edge - 2, edge + 3)
     }
-    ground_relief = _install_ground_relief(canvas, floor, layout, reserved_columns=seams | hoist_columns)
+    ground_relief = _install_ground_relief(canvas, floor, layout, reserved_columns=seams | route_columns)
 
     normalized = normalize_ladder_tiles(_render(canvas))
     normalized = _normalize_block_clearance(normalized)
@@ -961,9 +961,13 @@ def _paint_macro_level(
         "height": height,
         "upperTraversal": upper,
         "placements": placements,
-        "enemySpawns": [{"x": workshop_layout(s, floor)["sentry"][0],
-                         "y": workshop_layout(s, floor)["sentry"][1] + SKYWAY_HEIGHT,
-                         "variant": "lint-launcher"} for s in route_plan if s["route"] == "workshop"],
+        "enemySpawns": [{"x": design(s, floor)["sentry"][0],
+                         "y": design(s, floor)["sentry"][1] + SKYWAY_HEIGHT,
+                         "variant": variant}
+                        for s in route_plan
+                        for route, design, variant in (("workshop", workshop_layout, "lint-launcher"),
+                                                        ("underpass", underpass_layout, "cache-gremlin"))
+                        if s["route"] == route],
         "algorithm": ALGORITHM,
         "macroSectors": len(placements),
         "recipeCount": len({str(placement["recipe"]) for placement in placements}),

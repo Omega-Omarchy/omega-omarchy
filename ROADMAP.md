@@ -5,15 +5,18 @@ maintainer owns ordering, scope, canon, and release decisions.
 
 ## Current checkpoint
 
-The development branch uses generator `3.15.0`, with wider Chapter 1 maps,
-rider-operated hoists, a workshop crossing that rewards construction, and eight
-route shapes. The browser workshop can run disposable drafts through the real
-simulation and export/replay inputs. All eleven current mobs have authored pose
+The development branch uses generator `3.16.0`, with wider Chapter 1 maps,
+rider-operated hoists, a workshop crossing that rewards construction, and nine
+route shapes. The new underpass offers a low slide/cache lane beneath a guarded
+roof that can be reached by a normal jump. The browser workshop can run
+disposable drafts through the real simulation and export/replay inputs.
+All eleven current mobs have authored pose
 frames across the three detail tiers. Boss-rendering performance work has
 measured native/browser evidence in `docs/evidence`.
 
 The next qualification step is fresh-player feedback across the full chapter,
-including the hoist introduction, workshop decision, return paths and boss.
+including the hoist introduction, workshop and underpass choices, return paths
+and boss.
 Automated traversal and replay checks do not establish that the pacing is fun.
 This is still a technical alpha:
 preview feedback should concentrate on fun, clarity, pacing,

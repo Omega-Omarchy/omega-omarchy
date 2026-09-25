@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from omega_omarchy.chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout, workshop_layout
+from omega_omarchy.chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout, underpass_layout, workshop_layout
 from omega_omarchy.content import load_content
 from omega_omarchy.generation import _paint_macro_level, assemble_chapter
 from omega_omarchy.reachability import find_spawn, normalize_ladder_tiles, reachable_from, validate_level
@@ -196,7 +196,8 @@ def test_workshop_keeps_an_unedited_jump_and_a_three_tile_covered_bridge(chapter
     plan = workshop_layout(section, chapter["height"] - 4)
     floor, (a, b) = plan["floor"], plan["gap"]
     assert chapter["tiles"][plan["pickup"][1]][plan["pickup"][0]] == "O"
-    assert {spawn["variant"] for spawn in chapter["enemySpawns"]} == {"lint-launcher"}
+    assert next(spawn["variant"] for spawn in chapter["enemySpawns"]
+                if (spawn["x"], spawn["y"]) == plan["sentry"]) == "lint-launcher"
     edits = [{"op": "place", "x": x, "y": floor, "tile": "="} for x in range(a, b)]
     bridged = apply_operations(chapter["tiles"], edits)
     for tiles, jump in ((chapter["tiles"], True), (bridged, False)):
@@ -209,3 +210,55 @@ def test_workshop_keeps_an_unedited_jump_and_a_three_tile_covered_bridge(chapter
                 break
         assert body.x >= (b + 1) * TILE
         assert lowest <= floor * TILE + .1, "crossing must avoid the corrupt code"
+
+
+def test_later_encounter_offers_a_guarded_roof_and_low_cache(chapter):
+    encounters = [s for s in chapter["placements"] if s["beat"] == "encounter"]
+    assert [s["route"] for s in encounters[:2]] == ["workshop", "underpass"]
+    section = encounters[1]
+    plan = underpass_layout(section, chapter["height"] - 4)
+    floor, (a, b) = plan["floor"], plan["roof"]
+    assert all(chapter["tiles"][floor - 2][x] == "=" for x in range(a, b))
+    assert all(chapter["tiles"][floor][x] == "#" for x in range(a - 3, b + 3))
+    cx, cy = plan["cache"]
+    assert chapter["tiles"][cy][cx] == "C"
+    assert (cx, cy) in reachable_from(chapter["tiles"], find_spawn(chapter["tiles"]))
+    assert next(spawn["variant"] for spawn in chapter["enemySpawns"]
+                if (spawn["x"], spawn["y"]) == plan["sentry"]) == "cache-gremlin"
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+@pytest.mark.parametrize("release_inside", [False, True])
+def test_underpass_slide_clears_roof_and_restores_standing_body(chapter, direction, release_inside):
+    section = next(s for s in chapter["placements"] if s["route"] == "underpass")
+    plan = underpass_layout(section, chapter["height"] - 4)
+    floor, (a, b) = plan["floor"], plan["roof"]
+    body = Body(a * TILE - 10 if direction == 1 else b * TILE,
+                floor * TILE - 18, 0, 0, True, 7, 0, direction)
+    # Walking meets the low ceiling; this is a meaningful slide choice.
+    moving = {"left": direction == -1, "right": direction == 1}
+    wall = step_body(body, InputState(**moving), chapter["tiles"])
+    assert wall.x == pytest.approx(body.x, abs=1e-5)
+    for tick in range(100):
+        down = tick < 2 if release_inside else tick < 60
+        body = step_body(body, InputState(**moving, down=down, down_pressed=tick == 0), chapter["tiles"])
+        assert body.feet[1] == pytest.approx(floor * TILE)
+    assert body.height == 18 and not body.sliding
+    assert body.x >= b * TILE if direction == 1 else body.x + body.width <= a * TILE
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_underpass_roof_is_reachable_with_one_normal_jump(chapter, direction):
+    section = next(s for s in chapter["placements"] if s["route"] == "underpass")
+    plan = underpass_layout(section, chapter["height"] - 4)
+    floor, (a, b) = plan["floor"], plan["roof"]
+    body = Body((a - 3) * TILE if direction == 1 else (b + 2) * TILE,
+                floor * TILE - 18, 0, 0, True, 7, 0, direction)
+    landed = False
+    for tick in range(100):
+        body = step_body(body, InputState(left=direction == -1, right=direction == 1,
+                                         jump=tick < 25, jump_pressed=tick == 5), chapter["tiles"])
+        landed |= body.on_ground and abs(body.feet[1] - (floor - 2) * TILE) < .1
+        assert not body.air_jump_used
+    assert landed, "ordinary jump must land on the guarded roof"
+    assert body.x >= b * TILE if direction == 1 else body.x + body.width <= a * TILE

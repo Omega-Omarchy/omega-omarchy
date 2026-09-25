@@ -20,6 +20,15 @@ SPIRE_TREAD = 3
 SPIRE_MAX_STEPS = 4
 
 
+def underpass_layout(section: dict[str, Any], floor: int) -> dict[str, Any]:
+    """A low cache lane and a two-tile-high guarded roof, with clear runups."""
+    center = int(section["x"]) + int(section["width"]) // 2
+    # Seven tiles support the guard's existing three-tile patrol either side
+    # of home. The slide keeps its low body until it clears the whole tunnel.
+    return {"roof": (center - 3, center + 4), "floor": floor,
+            "cache": (center, floor - 1), "sentry": (center, floor - 3)}
+
+
 def workshop_layout(section, floor):
     # Keep both construction choices inside the pickup's 20-tile edit view,
     # even when generation gives this section a much wider exit/breather.
@@ -108,7 +117,7 @@ def plan_chapter_one(
         "arrival": ("terraces",),
         "discovery": ("overpass", "ridge"),
         "traversal": ("stepping-stones", "ridge", "overpass", "spire"),
-        "encounter": ("courtyard",),
+        "encounter": ("courtyard", "underpass"),
         "breather": ("cache-garden",),
         "climax": ("stepping-stones", "overpass", "spire"),
     }
@@ -119,6 +128,7 @@ def plan_chapter_one(
     sections: list[dict[str, Any]] = []
     introduced_hoist = False
     introduced_workshop = False
+    introduced_underpass = False
     x = 20
     for i, (size, beat) in enumerate(zip(sizes, beats)):
         route = _pick_fresh(routes[beat], route_history, stream)
@@ -129,6 +139,9 @@ def plan_chapter_one(
         if beat == "encounter" and not introduced_workshop:
             route = "workshop"
             introduced_workshop = True
+        elif beat == "encounter" and not introduced_underpass:
+            route = "underpass"
+            introduced_underpass = True
         route_history.append(route)
         motif = _pick_fresh(motifs, motif_history, stream)
         motif_history.append(motif)
@@ -145,6 +158,7 @@ def plan_chapter_one(
             recipe_history.append(branch)
             family_history.append("hoist" if branch == "hoist-loft" else families.get(branch, "chain"))
         actions = {"spire": "climb-ride-return", "workshop": "build-cover-or-jump",
+                   "underpass": "slide-cache-or-confront",
                    "stepping-stones": "time-jumps", "overpass": "choose-height",
                    "ridge": "climb-descend", "courtyard": "read-crossfire",
                    "cache-garden": "rest-explore", "terraces": "learn-movement"}
@@ -274,6 +288,16 @@ def paint_chapter_one_section(
             canvas[ey + 1][x] = "="
         canvas[ey][ex] = "E"
         canvas[ey][ex - 1] = "C"
+    elif route == "underpass":
+        plan = underpass_layout(section, floor)
+        left, right = plan["roof"]
+        for x in range(left, right):
+            canvas[floor - 2][x] = "="
+        cx, cy = plan["cache"]
+        canvas[cy][cx] = "C"
+        rewards.append((cx, cy))
+        ex, ey = plan["sentry"]
+        canvas[ey][ex] = "E"
     elif route == "cache-garden":
         deck(4, 11, floor - 3)
         reward(7, floor - 4, "P")

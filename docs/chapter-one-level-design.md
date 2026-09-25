@@ -1,5 +1,36 @@
 # Chapter 1 procedural level design
 
+## Underpass encounter — September 25, 2026
+
+Generator `3.16.0` adds a ninth route shape and gives the second encounter a
+different decision from the construction workshop. A cache gremlin patrols a
+seven-tile roof, two tiles above the floor. Jump onto the roof to confront it,
+or slide through the one-tile opening underneath to recover an item without
+starting combat. The cache sits far enough from either mouth that the upper
+route cannot collect it through the roof. Both approaches use ordinary movement;
+editing and rare abilities are optional.
+
+The first encounter remains the workshop; the second introduces the underpass.
+Further encounters choose between underpasses and courtyards using the existing
+least-used selection and repeat avoidance. Random blocks and floor relief stay
+out of the underpass and its runups. Its guard uses the existing cache-gremlin
+behavior and animation, and its seven-tile roof supports the full patrol.
+
+In the [local workshop](http://127.0.0.1:8862/editor.html), choose **Underpass**
+under **Start**, then **Play draft**. Move to the opening and press Down together
+with a direction to slide. A normal jump takes the upper route. The start menu
+disables route-specific choices when a small/custom map has no matching route.
+
+Physics regressions exercise entry from both ends, holding and releasing the
+controls inside the tunnel, standing up after clearing it, and reaching the roof
+with one normal jump. Real-simulation checks distinguish collecting the low
+cache without combat from confronting the guard above, and replay the slide
+route to verify its final state. These checks complement the ordinary-input
+Chapter 1 completion tests; they do not replace a fresh-player pacing review.
+
+Both content packs are resealed for the new generator identity. Existing
+3.15.0 draft recordings should be reviewed with their original build.
+
 ## Workshop decision and playable drafts — September 24, 2026
 
 Generator `3.15.0` adds an eighth route shape. The first encounter becomes a

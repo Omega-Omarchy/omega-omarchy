@@ -141,6 +141,11 @@
     const rows = active.history.tiles;
     canvas.width = rows[0].length * 16; canvas.height = rows.length * 16;
     $("map-info").textContent = `${rows[0].length} × ${rows.length} tiles · generator ${data.generatorVersion}`;
+    for (const option of $("play-start").options) {
+      const route = {hoist: "spire", workshop: "workshop", underpass: "underpass"}[option.value];
+      option.disabled = Boolean(route && !active.record.chapter.placements?.some(s => s.route === route));
+    }
+    if ($("play-start").selectedOptions[0]?.disabled) $("play-start").value = "spawn";
     // An in-flight response from a previous visit must not overwrite this view.
     active.revision++; active.checking = false;
     if (active.report) showReport(active.report);

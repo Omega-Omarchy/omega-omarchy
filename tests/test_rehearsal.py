@@ -45,6 +45,22 @@ def test_real_input_replay_matches_and_never_mutates_source(payload, monkeypatch
     assert payload == before
 
 
+def test_underpass_roof_route_meets_guard_and_leaves_low_cache(payload):
+    from omega_omarchy.chapter_design import underpass_layout
+    changed = deepcopy(payload)
+    changed["fixture"]["start"] = "underpass"
+    sim = Rehearsal(changed).sim
+    section = next(s for s in sim.chapter["placements"] if s["route"] == "underpass")
+    plan = underpass_layout(section, len(sim.tiles) - 4)
+    for tick in range(160):
+        sim.step(InputState(right=True, jump=tick < 25, jump_pressed=tick == 5))
+        if sim.scene == "turn":
+            break
+    assert sim.scene == "turn"
+    assert next(e for e in sim.entities if e.extra.get("in_combat")).extra["home"] == plan["sentry"][0]
+    assert next(e for e in sim.entities if e.kind == "item" and (e.x, e.y) == plan["cache"]).alive
+
+
 @pytest.mark.parametrize("mutation", ["version", "anchor", "digest", "mask", "seed"])
 def test_rejects_stale_or_malformed_runs(payload, mutation):
     changed = deepcopy(payload)
@@ -92,3 +108,36 @@ def test_workshop_pickup_build_and_skyway_payoff_use_real_simulation(payload):
     assert sim.scene == "flight"
     assert len([e for e in sim.entities if e.extra.get("skyway")]) == 2
     assert all(sim.tiles[plan["floor"]][x] == "=" for x in range(*plan["gap"]))
+
+
+def test_underpass_slide_collects_cache_without_triggering_roof_guard(payload):
+    from omega_omarchy.chapter_design import underpass_layout
+    changed = deepcopy(payload)
+    changed["fixture"]["start"] = "underpass"
+    session = Rehearsal(changed)
+    sim = session.sim
+    section = next(s for s in sim.chapter["placements"] if s["route"] == "underpass")
+    plan = underpass_layout(section, len(sim.tiles) - 4)
+    a, b = plan["roof"]
+    before = len(sim.inventory)
+    sliding = False
+    for _ in range(180):
+        start_slide = not sliding and sim.body.x + sim.body.width >= a * 16 - 1
+        sliding |= start_slide
+        inp = InputState(right=True, down=sliding and sim.body.x < b * 16,
+                         down_pressed=start_slide)
+        sim.step(session.input(inp))
+        assert sim.scene == "action"
+        if sim.body.x > (b + 1) * 16:
+            break
+    assert sim.body.x > (b + 1) * 16
+    assert len(sim.inventory) == before + 1
+    assert not next(e for e in sim.entities if e.kind == "item"
+                    and (e.x, e.y) == plan["cache"]).alive
+    assert next(e for e in sim.entities if e.kind == "enemy"
+                and e.extra.get("home") == plan["sentry"][0]).alive
+    exported = session.export()
+    replay = Rehearsal(exported)
+    while (inp := replay.input(InputState())) is not None:
+        replay.sim.step(inp)
+    assert state_digest(replay.sim) == exported["finalDigest"]
