@@ -11,6 +11,8 @@ SIGN_MOBS = frozenset({"justice-signaler", "detractabot"})
 
 
 def _firing(extra):
+    if "attack_state" in extra:
+        return extra["attack_state"] in {"windup", "active"}
     behavior = str(extra.get("behavior") or "jump")
     cooldown = int(extra.get("cooldown") or 0)
     return (behavior == "shoot" and 68 < cooldown <= 82
@@ -46,6 +48,16 @@ def mob_pose(variant, tick, *, extra=None, acting=None):
             return 3
         phase = int(float(extra.get("home") or 0) * 7)
         return (0, 1, 0, 2)[((tick + phase) // 10) % 4]
+    state = extra.get("attack_state")
+    if state == "windup":
+        elapsed = int(extra.get("attack_duration", 1)) - int(extra.get("attack_ticks", 0))
+        if variant in {"goliath-fragment", "void-orbiter"}:
+            return min(3, elapsed * 4 // max(1, int(extra.get("attack_duration", 1))))
+        return 2 if variant == "cache-gremlin" else 1
+    if state == "active":
+        return 3
+    if state == "recover":
+        return 0
     behavior = str(extra.get("behavior") or "jump")
     if (_firing(extra)
             or behavior == "jump" and float(extra.get("offset_y") or 0) < -1):

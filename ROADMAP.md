@@ -14,6 +14,12 @@ All eleven current mobs have authored pose
 frames across the three detail tiers. Boss-rendering performance work has
 measured native/browser evidence in `docs/evidence`.
 
+Mobs now turn with readable signs and have distinct field behaviors: aimed
+hops, thruster roaming, arcing stings, voice waves, ballistic cannonballs and
+charged lasers. The Bureaucrat drops a telegraphed rubber stamp. A disposable
+browser encounter lab supports review of each behavior, direction and cover;
+see [field encounters](docs/mob-behaviors.md).
+
 The next qualification step is fresh-player feedback across the full chapter,
 including the hoist introduction, workshop and underpass choices, return paths
 and boss.

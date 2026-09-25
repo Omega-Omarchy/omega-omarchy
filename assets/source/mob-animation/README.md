@@ -41,6 +41,12 @@ mirrored silhouette, body colors and foot baseline. No sign processing occurs
 during gameplay. The gallery's Facing control reviews either direction or turns
 automatically, including converted sprites at every tier.
 
+Field attack state now drives preparation, active and recovery poses. Laser
+carriers run through the four frames before firing; their emitters and other
+mob muzzles use registered per-pose points. See
+[`docs/mob-behaviors.md`](../../../docs/mob-behaviors.md) for movement, attacks
+and the interactive encounter lab. No additional source art is required.
+
 Run `./scripts/omega assets` for the complete deterministic asset build, or:
 
 ```sh

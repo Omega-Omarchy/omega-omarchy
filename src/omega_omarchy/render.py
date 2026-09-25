@@ -34,6 +34,7 @@ BAR_FILL = (164, 172, 214)
 BAR_DOT = (80, 86, 112)
 from .physics import TILE
 from .mob_animation import MOBS, mob_facing, mob_flip, mob_rel
+from .enemy_visuals import attack as draw_enemy_attack, warning as draw_enemy_warning
 from .invisible_platform import platform_alpha
 from .presentation import (
     CHAR_WORLD_HEIGHT,
@@ -2581,6 +2582,8 @@ class Renderer:
                     surf.blit(ghost, (draw_at[0] - spread, draw_at[1]))
                     surf.blit(ghost, (draw_at[0] + spread, draw_at[1]))
                 surf.blit(image, draw_at)
+                if entity.kind == "enemy" and sim.scene == "action":
+                    draw_enemy_warning(surf, entity, sim.tick, (cam_x, cam_y), vs)
         for p in getattr(sim, "particles", []):
             pygame.draw.rect(
                 surf,
@@ -2610,6 +2613,10 @@ class Renderer:
                     pygame.draw.circle(surf, LIME_MARK, (sx, sy), 3 * vs)
                     pygame.draw.circle(surf, SHIFT_CYAN, (sx, sy), max(1, vs))
         for shot in getattr(sim, "enemy_projectiles", []):
+            if shot.get("kind") == "beam" and sim.combat is not None:
+                continue
+            if draw_enemy_attack(surf, shot, (cam_x, cam_y), vs):
+                continue
             sx = int((float(shot["x"]) - cam_x) * vs)
             sy = int((float(shot["y"]) - cam_y) * vs)
             radius = max(2, 3 * vs)

@@ -179,6 +179,9 @@ def test_new_enemy_roster_replaces_boss_derivatives_and_supports_special_behavio
     )
     sim.entities = [shooter]
     sim._tick_enemy_behaviors()
+    assert shooter.extra["attack_state"] == "windup" and not sim.enemy_projectiles
+    for _ in range(26):
+        sim._tick_enemy_behaviors()
     assert sim.enemy_projectiles
 
 
@@ -611,6 +614,9 @@ def test_hostile_shots_wait_for_visible_mobs_then_ricochet_with_a_fixed_budget()
     shooter.y = 8
     shooter.extra["cooldown"] = 1
     sim._tick_enemy_behaviors()
+    assert shooter.extra["attack_state"] == "windup" and not sim.enemy_projectiles
+    for _ in range(26):
+        sim._tick_enemy_behaviors()
     assert sim.enemy_projectiles
 
     sim.entities = []

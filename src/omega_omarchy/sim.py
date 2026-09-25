@@ -46,6 +46,7 @@ from .accessibility import (
     gamepad_button_name,
 )
 from .physics import GRAVITY, SOLID, TILE, Body, InputState, overlapping_tiles, spawn_body, step_body
+from .enemy_behavior import DIRECTED_MOBS, ray_end, tick_mob, tick_shot
 from .save import (
     make_save,
     read_save,
@@ -252,7 +253,7 @@ ENEMY_BEHAVIORS: dict[str, tuple[str, int]] = {
 # Every boss visibly owns the arena before the RPG exchange begins. The values
 # are deterministic movement/attack profiles rather than generic patrol AI.
 BOSS_BEHAVIORS: dict[str, tuple[str, int, str]] = {
-    "package-bureaucrat": ("stamp-hop", 92, "forms"),
+    "package-bureaucrat": ("stamp-hop", 128, "rubber-stamp"),
     "dependency-hydra": ("hover", 68, "version-volley"),
     "distro-commander": ("charge", 76, "banner-wave"),
     "garden-gatekeeper": ("phase", 84, "lock-pulse"),
@@ -1175,6 +1176,8 @@ class GameSim:
                 continue
             if entity.extra.get("warden") or entity.extra.get("pit_trapped"):
                 continue
+            if entity.extra.get("variant") in DIRECTED_MOBS:
+                continue
             if int(entity.extra.get("knockback_ticks") or 0) > 0:
                 continue
             home = int(entity.extra.get("home", entity.x))
@@ -1216,6 +1219,8 @@ class GameSim:
             entity.extra["knockback_ticks"] = knockback_ticks
             offset_x = float(entity.extra.get("offset_x") or 0.0) * 0.62
             entity.extra["offset_x"] = 0.0 if abs(offset_x) < 0.2 else offset_x
+            if tick_mob(self, entity):
+                continue
             behavior = str(entity.extra.get("behavior") or "jump")
             phase = float(entity.extra.get("phase") or 0.0) + 0.11
             entity.extra["phase"] = phase
@@ -1268,6 +1273,8 @@ class GameSim:
             behavior = str(entity.extra.get("behavior") or default_behavior)
             base_cooldown = int(entity.extra.get("base_cooldown") or default_cooldown)
             ability = str(entity.extra.get("ability") or default_ability)
+            if boss_id == "package-bureaucrat" and ability == "forms":
+                ability = "rubber-stamp"  # Existing saved Bureaucrats use the new attack too.
             home_x = float(entity.extra.setdefault("home_x", entity.x))
             home_y = float(entity.extra.setdefault("home_y", entity.y))
             phase = float(entity.extra.get("phase") or 0.0) + 0.055
@@ -1333,12 +1340,16 @@ class GameSim:
                     )
 
                 aimed_x, aimed_y = dx / distance, dy / distance
-                if ability == "forms":
-                    # Paperwork descends in a staggered filing row around the
-                    # player's projected position rather than behaving like a
-                    # renamed ordinary bullet.
-                    for index, offset in enumerate((-24.0, 0.0, 24.0)):
-                        emit(player_x + offset, player_y - 72.0 - index * 7.0, offset * -0.006, 2.45 + index * 0.15, life=74)
+                if ability == "rubber-stamp":
+                    # Hang over a committed target before dropping. The warning
+                    # footprint and physical stamp share the same fixed column.
+                    top = max(12, player_y - 76)
+                    landing = ray_end(self.tiles, (player_x, top), (player_x, top + 240))
+                    self.enemy_projectiles.append(dict(
+                        kind="stamp", style=ability, boss=boss_id, penalty=penalty,
+                        x=player_x, y=top, vx=0.0, vy=.5, gravity=.32,
+                        radius=10, warning=36, life=90, distance_left=400,
+                        ground_y=landing[1], age=0))
                 elif ability == "version-volley":
                     for index in range(5):
                         spread = (index - 2) * 0.18
@@ -1383,6 +1394,11 @@ class GameSim:
         px, py = self.body.center
         live: list[dict[str, Any]] = []
         for shot in self.enemy_projectiles:
+            typed = tick_shot(self, shot)
+            if typed is not None:
+                if typed:
+                    live.append(shot)
+                continue
             initial_speed = math.hypot(float(shot["vx"]), float(shot["vy"]))
             shot.setdefault("distance_left", initial_speed * max(0, int(shot["life"])))
             if shot.get("homing"):
@@ -2926,7 +2942,8 @@ class GameSim:
                         (
                             shot
                             for shot in self.enemy_projectiles
-                            if abs(float(shot["x"]) - ex) < TILE * 2.2
+                            if shot.get("kind") not in {"beam", "stamp"}
+                            and abs(float(shot["x"]) - ex) < TILE * 2.2
                             and abs(float(shot["y"]) - ey) < TILE * 2.2
                         ),
                         None,

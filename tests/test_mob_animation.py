@@ -164,16 +164,16 @@ def test_patrol_turn_changes_the_displayed_direction_without_extra_movement():
     from omega_omarchy.sim import Entity, GameSim
     sim = GameSim.new("patrol-facing")
     sim.tiles = [".........." for _ in range(6)]
-    actor = Entity("enemy", 6, 3, extra={"home": 3, "dir": 1, "variant": "cache-gremlin"})
+    actor = Entity("enemy", 6, 3, extra={"home": 3, "dir": 1, "variant": "cow"})
     sim.entities = [actor]
     sim._patrol_enemies()
-    assert actor.x == 6 and mob_facing("cache-gremlin", actor.extra) == -1
+    assert actor.x == 6 and mob_facing("cow", actor.extra) == -1
     sim._patrol_enemies()
-    assert actor.x == 5 and mob_facing("cache-gremlin", actor.extra) == -1
+    assert actor.x == 5 and mob_facing("cow", actor.extra) == -1
 
 
 @pytest.mark.parametrize("direction", [-1, 1])
-@pytest.mark.parametrize("behavior,variant", [("shoot", "lint-launcher"), ("fly-shoot", "void-orbiter")])
+@pytest.mark.parametrize("behavior,variant", [("shoot", "detractabot")])
 def test_shooter_faces_its_shot_then_returns_to_patrol_direction(direction, behavior, variant):
     from omega_omarchy.physics import Body
     from omega_omarchy.sim import Entity, GameSim

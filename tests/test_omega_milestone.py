@@ -255,8 +255,9 @@ def test_goliath_field_encounter_runs_penguin_duel_minions_then_surrender():
     assert boss.extra["converted"] is True
     assert len(minions) == 2
     assert {entity.extra["behavior"] for entity in minions} == {"jump", "fly-shoot"}
+    positions = [(entity.x, entity.y) for entity in minions]
     sim._patrol_enemies()
-    assert all(isinstance(entity.x, int) for entity in minions)
+    assert [(entity.x, entity.y) for entity in minions] == positions, "authored movers must not be snapped by legacy patrol"
     assert "goliath" not in sim.converted
     assert sim.ending is False
 
@@ -634,7 +635,7 @@ def test_boss_field_profiles_move_and_emit_their_named_abilities():
 
 def test_every_boss_ability_has_a_distinct_field_pattern():
     expected_shots = {
-        "forms": 3,
+        "rubber-stamp": 1,
         "version-volley": 5,
         "banner-wave": 2,
         "lock-pulse": 8,
