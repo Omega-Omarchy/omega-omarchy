@@ -30,6 +30,17 @@ they assist in side-view combat, including Detractabot's projectile redirection.
 Stale pre-conversion jump/shot state no longer freezes an ally in an attack pose.
 RPG actors continue to animate only during their own action.
 
+Every mob has a reviewed source-facing direction. Side-view actors turn with
+their patrol, face their shot target while firing, and follow the player when
+recruited. RPG foes face left and companions face right. Non-text sprites reuse
+cached flips. Justice Signaler and Detractabot instead have baked reverse views:
+the actor and metal frame are mirrored, then each sign face is reprojected onto
+its reflected plane with readable lettering. This preserves the sign's tilt and
+authored ink without mirroring the words. Both directions share the exact
+mirrored silhouette, body colors and foot baseline. No sign processing occurs
+during gameplay. The gallery's Facing control reviews either direction or turns
+automatically, including converted sprites at every tier.
+
 Run `./scripts/omega assets` for the complete deterministic asset build, or:
 
 ```sh
@@ -37,8 +48,9 @@ Run `./scripts/omega assets` for the complete deterministic asset build, or:
 .venv/bin/python tools/review_mob_animation.py --out .local/mob-animation
 ```
 
-The compiler emits 264 PNGs (four poses × eleven mobs × two allegiances × three
-detail tiers), approximately 1.6 MB total. Only these small outputs ship in the
+The compiler emits 312 animation PNGs: 264 native views (four poses × eleven mobs
+× two allegiances × three detail tiers) plus 48 reverse sign views, approximately
+1.9 MB total. Reverse views add approximately 301 KB. Only these small outputs ship in the
 browser build. The source sheets remain authoring material. Existing project
 asset terms in `ASSET-LICENSE.md` apply; this file does not grant additional
 rights to third-party marks or likenesses.

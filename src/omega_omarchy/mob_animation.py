@@ -4,6 +4,33 @@ MOBS = frozenset({"cache-gremlin", "packet-wasp", "lint-launcher", "garden-glitc
                   "void-orbiter", "justice-signaler", "consensus-crier", "detractabot",
                   "cow", "llama", "goliath-fragment"})
 
+# Reviewed sheet orientations. Direction belongs to the actor, not the pose:
+# every frame in a sheet shares the same source-facing convention.
+SOURCE_FACING = {mob: (1 if mob in {"detractabot", "cow", "llama"} else -1) for mob in MOBS}
+SIGN_MOBS = frozenset({"justice-signaler", "detractabot"})
+
+
+def _firing(extra):
+    behavior = str(extra.get("behavior") or "jump")
+    cooldown = int(extra.get("cooldown") or 0)
+    return (behavior == "shoot" and 68 < cooldown <= 82
+            or behavior == "fly-shoot" and 54 < cooldown <= 68)
+
+
+def mob_facing(variant, extra=None):
+    """Face travel normally and the actual target during a shot or assist."""
+    extra = extra or {}
+    attacking = (int(extra.get("assist_animation_ticks") or 0) > 0
+                 if extra.get("companion") else _firing(extra))
+    direction = extra.get("attack_facing") if attacking else None
+    direction = direction or extra.get("dir") or SOURCE_FACING.get(variant, -1)
+    return 1 if direction > 0 else -1
+
+
+def mob_flip(variant, facing):
+    """Signs have baked reverse views; other mobs use a cached runtime flip."""
+    return variant not in SIGN_MOBS and facing != SOURCE_FACING.get(variant, -1)
+
 
 def mob_pose(variant, tick, *, extra=None, acting=None):
     """Four authored poses. RPG actors hold still outside their own action."""
@@ -20,16 +47,17 @@ def mob_pose(variant, tick, *, extra=None, acting=None):
         phase = int(float(extra.get("home") or 0) * 7)
         return (0, 1, 0, 2)[((tick + phase) // 10) % 4]
     behavior = str(extra.get("behavior") or "jump")
-    cooldown = int(extra.get("cooldown") or 0)
-    if (behavior == "shoot" and 68 < cooldown <= 82
-            or behavior == "fly-shoot" and 54 < cooldown <= 68
+    if (_firing(extra)
             or behavior == "jump" and float(extra.get("offset_y") or 0) < -1):
         return 3
     phase = int(float(extra.get("home") or 0) * 7)
     return (0, 1, 0, 2)[((tick + phase) // (5 if "fly" in behavior else 10)) % 4]
 
 
-def mob_rel(variant, tick, *, converted=False, extra=None, acting=None):
+def mob_rel(variant, tick, *, converted=False, extra=None, acting=None, facing=None):
     pose = mob_pose(variant, tick, extra=extra, acting=acting)
     suffix = "-converted" if converted else ""
-    return f"enemies/{variant}{suffix}{f'-frame-{pose}' if pose is not None else ''}.png"
+    facing = mob_facing(variant, extra) if facing is None else facing
+    reverse = (f"-{'right' if facing > 0 else 'left'}"
+               if variant in SIGN_MOBS and facing != SOURCE_FACING[variant] else "")
+    return f"enemies/{variant}{suffix}{f'-frame-{pose}' if pose is not None else ''}{reverse}.png"

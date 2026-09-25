@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from .mob_animation import MOBS
+from .mob_animation import MOBS, SIGN_MOBS, SOURCE_FACING
 
 # Detractabot placard corners in each 627px cell, clockwise from upper left.
 # Justice Signaler now has integrated lettering in both authored source sheets.
@@ -17,6 +17,46 @@ SIGN_QUADS = {
     ),
 }
 
+# The two colored sign faces, excluding the metal rim, clips and speakers.
+# Coordinates are in each 627px source cell. Reprojecting their authored ink
+# keeps Justice's integrated lettering instead of replacing it with a label.
+JUSTICE_FACES = (
+    (((282,122),(557,216),(536,280),(261,185)), ((257,196),(541,292),(523,357),(238,259))),
+    (((224,122),(498,216),(478,281),(203,185)), ((198,196),(483,294),(462,359),(178,261))),
+    (((282,75),(558,169),(538,235),(261,139)), ((257,149),(542,247),(523,313),(238,215))),
+    (((222,75),(501,169),(480,235),(201,139)), ((198,149),(486,248),(463,313),(177,215))),
+)
+
+
+def _projective_map(destination, source):
+    """Pillow's inverse mapping: destination pixel -> source texture pixel."""
+    matrix, values = [], []
+    for (x, y), (u, v) in zip(destination, source):
+        matrix.extend(((x,y,1,0,0,0,-u*x,-u*y), (0,0,0,x,y,1,-v*x,-v*y)))
+        values.extend((u,v))
+    return np.linalg.solve(np.array(matrix), np.array(values))
+
+
+def _readable_reverse(cell, mob, index):
+    """Mirror the actor and hardware while keeping sign texture left-to-right.
+
+    Each face stays on its reflected physical plane: its slope reverses with
+    the frame, while its UV orientation does not. Bake this at source scale,
+    before tier reduction; the runtime only selects another cached sprite.
+    """
+    reverse = cell.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    face_mask = Image.new("L", cell.size)
+    faces = JUSTICE_FACES[index] if mob == "justice-signaler" else (SIGN_QUADS[mob][index],)
+    for source in faces:
+        destination = tuple((cell.width - 1 - source[i][0], source[i][1]) for i in (1, 0, 3, 2))
+        texture = cell.transform(cell.size, Image.Transform.PERSPECTIVE,
+                                 _projective_map(destination, source), Image.Resampling.BICUBIC)
+        mask = Image.new("L", cell.size)
+        ImageDraw.Draw(mask).polygon(destination, fill=255)
+        ImageDraw.Draw(face_mask).polygon(destination, fill=255)
+        reverse.paste(texture, (0, 0), mask)
+    return reverse, face_mask
+
 
 def _sign(cell, mob, index, converted, root):
     from .assets import _official_logo_strip, _sign_font
@@ -25,11 +65,7 @@ def _sign(cell, mob, index, converted, root):
     logo = _official_logo_strip(root / "source/branding/omarchy-logo-official.png", (386, 68))
     panel.alpha_composite(logo, (17, 7))
     draw.text((210, 88), "4 LIFE" if converted else "SUCKS", font=_sign_font(67), anchor="mt", fill=(234, 242, 244))
-    matrix, values = [], []
-    for (x, y), (u, v) in zip(SIGN_QUADS[mob][index], ((0,0),(420,0),(420,180),(0,180))):
-        matrix.extend(((x,y,1,0,0,0,-u*x,-u*y), (0,0,0,x,y,1,-v*x,-v*y)))
-        values.extend((u,v))
-    coeffs = np.linalg.solve(np.array(matrix), np.array(values))
+    coeffs = _projective_map(SIGN_QUADS[mob][index], ((0,0),(420,0),(420,180),(0,180)))
     warped = panel.transform(cell.size, Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BICUBIC)
     return Image.alpha_composite(cell, warped)
 
@@ -87,6 +123,7 @@ def compile_mobs(root: Path):
                     arr = np.array(cell)
                     arr[:, :, 1] = np.minimum(255, arr[:, :, 1].astype(np.int16) + 70)
                     cell = Image.fromarray(arr)
+                reverse, face_mask = _readable_reverse(cell, mob, i) if mob in SIGN_MOBS else (None, None)
                 for fid, size in (("sixteen-bit", 28), ("high", 48), ("ultra", 80)):
                     scale = (size - 2) / extent
                     cut = cell.crop(box)
@@ -109,6 +146,22 @@ def compile_mobs(root: Path):
                     suffix = "-converted" if converted else ""
                     finished = _fidelity_finish(out, fid)
                     finished.save(target / f"{mob}{suffix}-frame-{i}.png")
+                    if reverse is not None:
+                        reverse_box = (cell.width - box[2], box[1], cell.width - box[0], box[3])
+                        reverse_cut = reverse.crop(reverse_box).resize(cut.size, Image.Resampling.LANCZOS)
+                        reverse_out = Image.new("RGBA", (size, size))
+                        reverse_at = (size - at[0] - cut.width, at[1])
+                        reverse_out.alpha_composite(reverse_cut, reverse_at)
+                        mask_out = Image.new("L", (size, size))
+                        mask_out.paste(face_mask.crop(reverse_box).resize(cut.size, Image.Resampling.LANCZOS), reverse_at)
+                        # Adaptive tier palettes must not change the body when
+                        # a sign turns. Replace only the face; retain the exact
+                        # mirrored body colors, silhouette and foot baseline.
+                        mirrored = finished.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                        readable = Image.composite(_fidelity_finish(reverse_out, fid), mirrored, mask_out)
+                        readable.putalpha(mirrored.getchannel("A"))
+                        direction = "left" if SOURCE_FACING[mob] > 0 else "right"
+                        readable.save(target / f"{mob}{suffix}-frame-{i}-{direction}.png")
                     if mob == "justice-signaler" and i == 0:
                         # Static cast portraits and non-animated consumers use
                         # the same coherent sign as the gameplay frames.

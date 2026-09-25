@@ -1234,6 +1234,7 @@ class GameSim:
                 dx, dy = player_x - ex, player_y - ey
                 distance = max(1.0, (dx * dx + dy * dy) ** 0.5)
                 if distance <= TILE * 12 and self._entity_in_viewport(entity):
+                    entity.extra["attack_facing"] = 1 if dx >= 0 else -1
                     speed = 2.2 if behavior == "shoot" else 2.65
                     self.enemy_projectiles.append(
                         {"x": ex, "y": ey, "vx": dx / distance * speed, "vy": dy / distance * speed, "life": 100}
@@ -2908,7 +2909,12 @@ class GameSim:
             entity.extra["assist_animation_ticks"] = max(0, int(entity.extra.get("assist_animation_ticks") or 0) - 1)
             target_x = self.body.center[0] / TILE - self.body.facing * (1.45 + index * 0.72)
             target_y = self.body.feet[1] / TILE - 1.0
-            entity.x += max(-0.16, min(0.16, target_x - entity.x))
+            follow_dx = max(-0.16, min(0.16, target_x - entity.x))
+            if abs(follow_dx) > 0.01:
+                entity.extra["dir"] = 1 if follow_dx > 0 else -1
+            else:
+                entity.extra["dir"] = self.body.facing
+            entity.x += follow_dx
             entity.y += max(-0.12, min(0.12, target_y - entity.y))
             cooldown = int(entity.extra.get("assist_cooldown") or 0) - 1
             if cooldown <= 0:
@@ -2946,6 +2952,7 @@ class GameSim:
                         )
                         entity.extra["assist_cooldown"] = 90
                         entity.extra["assist_animation_ticks"] = 12
+                        entity.extra["attack_facing"] = direction
                         self.messages.append("Detractabot redirects a talking point back at its source.")
                         self.note("hit")
                         continue
@@ -2973,6 +2980,7 @@ class GameSim:
                         )
                     cooldown = 78 + index * 14
                     entity.extra["assist_animation_ticks"] = 12
+                    entity.extra["attack_facing"] = direction
                     self.messages.append(f"{variant.replace('-', ' ').title()} assists.")
                 else:
                     cooldown = 18

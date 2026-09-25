@@ -33,7 +33,7 @@ GUM_PURPLE = (173, 142, 230)
 BAR_FILL = (164, 172, 214)
 BAR_DOT = (80, 86, 112)
 from .physics import TILE
-from .mob_animation import MOBS, mob_rel
+from .mob_animation import MOBS, mob_facing, mob_flip, mob_rel
 from .invisible_platform import platform_alpha
 from .presentation import (
     CHAR_WORLD_HEIGHT,
@@ -166,7 +166,7 @@ class Renderer:
         self._solid_overlay_cache: dict[tuple[Any, ...], Surface] = {}
         self._character_fit_cache: dict[tuple[Any, ...], Surface] = {}
         self._cannon_barrel_cache: dict[tuple[Any, ...], Surface] = {}
-        self._icon_fit_cache: dict[tuple[str, str, tuple[int, int]], Surface] = {}
+        self._icon_fit_cache: dict[tuple[str, str, tuple[int, int], bool], Surface] = {}
         self._fit_text_cache: dict[tuple[Any, ...], Surface] = {}
         self._blit_text_cache: dict[tuple[Any, ...], Surface] = {}
         self._flash_overlay: Surface | None = None
@@ -304,18 +304,20 @@ class Renderer:
             return pygame.transform.smoothscale(img, size)
         return pygame.transform.scale(img, size)
 
-    def _fid_fit(self, sim: GameSim, rel: str, size: tuple[int, int]) -> Surface:
-        """Fetch and scale a fidelity-tiered asset, cached by (fidelity, path, size).
+    def _fid_fit(self, sim: GameSim, rel: str, size: tuple[int, int], *, flip: bool = False) -> Surface:
+        """Fit an asset, cached by fidelity, path, size and orientation.
 
         Many world entities (items, the penguin pickup, the logo) reuse the
         same source art and the same on-screen size every frame; only their
         position changes. Re-running _fit for each instance every frame was
         pure waste at higher fidelity, where scaling cost the most.
         """
-        cache_key = (self._fid_cur, rel, size)
+        cache_key = (self._fid_cur, rel, size, flip)
         fitted = self._icon_fit_cache.get(cache_key)
         if fitted is None:
             fitted = self._fit(self._fid(sim, rel), size)
+            if flip:
+                fitted = pygame.transform.flip(fitted, True, False)
             if len(self._icon_fit_cache) >= 256:
                 self._icon_fit_cache.clear()
             self._icon_fit_cache[cache_key] = fitted
@@ -2497,7 +2499,7 @@ class Renderer:
                 ew = max(1, int(image.get_width() / max(1, image.get_height()) * eh))
                 # Every on-screen enemy/boss re-ran this base fit every frame
                 # before the wobble transform below even got to its own cache.
-                fit_key = (self._fid_cur, rel, ew, eh)
+                fit_key = (self._fid_cur, rel, (ew, eh), False)
                 fitted = self._icon_fit_cache.get(fit_key)
                 if fitted is None:
                     fitted = self._fit(image, (ew, eh))
@@ -2536,7 +2538,8 @@ class Renderer:
                 scale_y = round(scale_y * 50) / 50
                 angle = round(angle)
                 animated_size = (max(1, round(ew * scale_x)), max(1, round(eh * scale_y)))
-                flip = entity.kind == "boss" and int(entity.extra.get("dir") or -1) > 0
+                flip = (int(entity.extra.get("dir") or -1) > 0 if entity.kind == "boss"
+                        else mob_flip(variant, mob_facing(variant, entity.extra)))
                 transform_key = (fid, rel, animated_size, angle, flip)
                 transformed = self._actor_transform_cache.get(transform_key)
                 if transformed is None:
@@ -2951,11 +2954,11 @@ class Renderer:
             if battle.boss_id and foe.id == "goliath-cyborg-penguin":
                 foe_rel = self._boss_pose_rel(sim, "goliath-cyborg-penguin", active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False)
             else:
-                foe_rel = self._boss_pose_rel(sim, battle.boss_id, active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False) if battle.boss_id else mob_rel(foe.id, sim.tick, acting=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0)
+                foe_rel = self._boss_pose_rel(sim, battle.boss_id, active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False) if battle.boss_id else mob_rel(foe.id, sim.tick, acting=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, facing=-1)
             foe_img = self._fid(sim, foe_rel)
             fh = (82 if battle.boss_id else 58) * self._vs
             fw = max(1, round(foe_img.get_width() / max(1, foe_img.get_height()) * fh))
-            foe_img = self._fid_fit(sim, foe_rel, (fw, fh))
+            foe_img = self._fid_fit(sim, foe_rel, (fw, fh), flip=not battle.boss_id and mob_flip(foe.id, -1))
             self._battle_actor_blit(
                 surf,
                 sim,
@@ -2993,11 +2996,11 @@ class Renderer:
             )
         for index, companion_id in enumerate(companions):
             try:
-                ally_rel = mob_rel(companion_id, sim.tick, converted=True, acting=sim.battle_actor == companion_id and sim.battle_delay_ticks > 0)
+                ally_rel = mob_rel(companion_id, sim.tick, converted=True, acting=sim.battle_actor == companion_id and sim.battle_delay_ticks > 0, facing=1)
                 ally = self._fid(sim, ally_rel)
                 ah = 34 * self._vs
                 aw = max(1, round(ally.get_width() / max(1, ally.get_height()) * ah))
-                ally = self._fid_fit(sim, ally_rel, (aw, ah))
+                ally = self._fid_fit(sim, ally_rel, (aw, ah), flip=mob_flip(companion_id, 1))
                 anchor_x = anchors[index] * self._vs
                 anchor_y = (106 - (index % 2) * 5) * self._vs
                 self._battle_actor_blit(
