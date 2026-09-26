@@ -17,7 +17,7 @@ LASERS = frozenset({"goliath-fragment", "void-orbiter"})
 TIMING = {"consensus-crier": (26, 70), "justice-signaler": (22, 82),
           "lint-launcher": (32, 86), "goliath-fragment": (48, 105),
           "void-orbiter": (40, 96), "cache-gremlin": (18, 36),
-          "packet-wasp": (26, 70)}
+          "packet-wasp": (26, 70), "garden-glitch": (30, 100)}
 WASP_DIVE_TICKS = 32
 # Normalized points on the accepted 80px square frames, in SOURCE_FACING.
 # Lists are indexed by pose, including the articulated attack frame.
@@ -215,7 +215,7 @@ def tick_mob(sim, entity):
     if extra.get("knockback_ticks", 0):
         _recover(extra, 30)
         return True
-    target = sim.body.center
+    target = sim.player_hitbox().center
     distance = math.hypot(target[0] - (entity.x * TILE + 8), target[1] - entity.y * TILE)
     visible = sim._entity_in_viewport(entity)
     # No unseen windup, delayed ambush from an offscreen charge, or targeting
@@ -223,12 +223,12 @@ def tick_mob(sim, entity):
     if not visible and state == "windup":
         _recover(extra, 30)
         state = "recover"
-    if variant == "garden-glitch":
-        _roam(sim, entity)
-        return True
     if state in {"idle", "recover"}:
         ready = True
-        if variant == "packet-wasp":
+        if variant == "garden-glitch":
+            _roam(sim, entity)
+            distance = math.hypot(target[0] - (entity.x * TILE + 8), target[1] - (entity.y * TILE + 4))
+        elif variant == "packet-wasp":
             _roam(sim, entity, wasp=True)
             # A sting is a dive from above, never a ground-level leap. In a
             # low tunnel the wasp keeps flying until it has room to climb.
@@ -246,11 +246,12 @@ def tick_mob(sim, entity):
                 extra["dir"] = 1 if dx > 0 else -1
         remaining = int(extra.get("attack_ticks", extra.get("cooldown", 35 + int(entity.x * 7) % 40))) - 1
         extra["attack_ticks"] = remaining
-        if remaining <= 0 and ready and visible and distance < (160 if variant in {"cache-gremlin", "packet-wasp"} else 208):
+        reach = 320 / 3 if variant == "garden-glitch" else (160 if variant in {"cache-gremlin", "packet-wasp"} else 208)
+        if remaining <= 0 and ready and visible and distance < reach:
             extra["attack_facing"] = 1 if target[0] >= entity.x * TILE + 8 else -1
             extra["dir"] = extra["attack_facing"]
             _start(extra, variant, target)
-            if variant == "packet-wasp":
+            if variant in {"packet-wasp", "garden-glitch"}:
                 extra.update(flight_vx=0, flight_vy=0)
         return True
     extra["attack_ticks"] = int(extra.get("attack_ticks", 0)) - 1
@@ -261,7 +262,13 @@ def tick_mob(sim, entity):
         if extra["attack_ticks"] > 0:
             return True
         extra["attack_state"] = "active"
-        if variant == "cache-gremlin":
+        if variant == "garden-glitch":
+            dx = extra["aim_x"] - (entity.x * TILE + 8)
+            dy = extra["aim_y"] - (entity.y * TILE + 4)
+            distance = max(.001, math.hypot(dx, dy))
+            extra.update(charge_dx=dx / distance, charge_dy=dy / distance,
+                         charge_left=distance, attack_ticks=40)
+        elif variant == "cache-gremlin":
             # Commit to a supported landing on this ledge. The underpass guard
             # can threaten its roof without jumping into the safe slide lane.
             direction = extra["attack_facing"]
@@ -286,7 +293,17 @@ def tick_mob(sim, entity):
             _emit(sim, entity, variant)
         return True
     if state == "active":
-        if variant == "cache-gremlin":
+        if variant == "garden-glitch":
+            speed = min(3.8, .8 + (40 - extra["attack_ticks"]) * .3, extra["charge_left"])
+            hit_x, hit_y = _move(sim, entity, extra["charge_dx"] * speed, extra["charge_dy"] * speed)
+            extra["charge_left"] -= speed
+            if hit_x or hit_y or extra["charge_left"] <= .01:
+                extra["attack_ticks"] = 0
+            if not (hit_x or hit_y) and sim._entity_overlaps_player(entity, full_sprite=False, combat=True):
+                impact(sim, {"vx": extra["attack_facing"], "style": "thruster-charge", "penalty": 40})
+                extra["contact_grace"] = 50
+                extra["attack_ticks"] = 0
+        elif variant == "cache-gremlin":
             vx, vy = extra["move_vx"], extra["move_vy"]
             hit_x, hit_y = _move(sim, entity, vx, vy)
             extra["move_vx"] = 0 if hit_x else vx
@@ -306,7 +323,7 @@ def tick_mob(sim, entity):
             hit_x, hit_y = _move(sim, entity, (tx - entity.x) * TILE, (ty - entity.y) * TILE)
             if hit_x or hit_y:
                 extra["attack_ticks"] = 0
-            elif sim._entity_overlaps_player(entity, full_sprite=False):
+            elif sim._entity_overlaps_player(entity, full_sprite=False, combat=True):
                 impact(sim, {"vx": extra["attack_facing"], "style": "packet-sting", "penalty": 35})
                 extra["contact_grace"] = 40
                 extra["attack_ticks"] = 0
@@ -325,6 +342,7 @@ def tick_shot(sim, shot):
     if kind == "stamp" and shot.get("warning", 0) > 0:
         shot["warning"] -= 1
         return True
+    player_box = sim.player_hitbox()
     if kind == "beam":
         owner = int(shot.get("owner", -1))
         if not 0 <= owner < len(sim.entities):
@@ -337,7 +355,7 @@ def tick_shot(sim, shot):
         shot["x"], shot["y"] = start
         end = ray_end(sim.tiles, start, (start[0] + shot["vx"] * 240, start[1] + shot["vy"] * 240))
         shot["end_x"], shot["end_y"] = end
-        if not shot["hit"] and segment_hits(start, end, sim.body, shot["radius"]):
+        if not shot["hit"] and segment_hits(start, end, player_box, shot["radius"]):
             impact(sim, shot)
             # The Orbiter's two emitters form one attack, not two stacked hits.
             for sibling in sim.enemy_projectiles:
@@ -365,9 +383,9 @@ def tick_shot(sim, shot):
                 sim._spawn_particles(x / TILE, y / TILE, "combat")
                 return False
             if kind == "wave":
-                hit = segment_hits((x - nx, y - ny), (x + nx, y + ny), sim.body, 2)
+                hit = segment_hits((x - nx, y - ny), (x + nx, y + ny), player_box, 2)
             else:
-                hit = segment_hits(old, (x, y), sim.body, radius)
+                hit = segment_hits(old, (x, y), player_box, radius)
             if hit:
                 impact(sim, shot)
                 return False

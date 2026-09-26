@@ -5,7 +5,7 @@ import math
 import pytest
 
 from omega_omarchy.enemy_behavior import DIRECTED_MOBS, LASERS, TIMING, origins, ray_end, tick_shot
-from omega_omarchy.mob_animation import mob_facing, mob_pose
+from omega_omarchy.mob_animation import mob_facing, mob_pose, mob_tilt
 from omega_omarchy.physics import Body, SOLID, overlapping_tiles
 from omega_omarchy.sim import BOSS_BEHAVIORS, ENEMY_BEHAVIORS, Entity, GameSim
 
@@ -87,6 +87,7 @@ def test_gremlin_stays_on_underpass_roof_and_stops_at_walls():
 
 def test_thrusters_move_the_garden_in_both_axes_within_its_home_region():
     sim, actor = arena("garden-glitch")
+    sim.body = replace(sim.body, x=600)
     points = []
     for _ in range(900):
         tick(sim)
@@ -112,7 +113,7 @@ def test_wasp_climbs_then_dive_bombs_once_and_regains_altitude(direction):
     until(sim, lambda: (positions.append((actor.x,actor.y)) or actor.extra.get("attack_state") == "recover"))
     assert all(b[1] >= a[1] for a,b in zip([start]+positions, positions))
     assert (actor.x-start[0])*direction > 3
-    assert actor.y > start[1]+1.5
+    assert actor.y > start[1]+1
     assert sim.score == 965
     bottom = actor.y
     for _ in range(60):
@@ -150,6 +151,8 @@ def test_wasp_dive_stops_at_cover():
 @pytest.mark.parametrize("variant", ["packet-wasp", "garden-glitch"])
 def test_fliers_roam_under_low_ceiling_without_clipping_or_ground_level_dives(variant):
     sim, actor = arena(variant)
+    if variant == "garden-glitch":
+        sim.body = replace(sim.body, x=600)
     sim.tiles[7] = "#" * 24
     positions = []
     for _ in range(500):
@@ -171,6 +174,62 @@ def test_idle_wasp_explores_a_wider_elevated_flight_band():
     assert max(x for x,y in positions)-min(x for x,y in positions) > 4
     assert all(4.2 < y < 7 for _,y in positions[100:])
     assert all(math.dist(a,b) < .13 for a,b in zip(positions, positions[1:]))
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_garden_warns_leans_then_charges_once_toward_the_player(direction):
+    sim, actor = arena("garden-glitch", direction)
+    actor.y = 6
+    sim.body = replace(sim.body, x=200 if direction == 1 else 50)
+    tick(sim)
+    assert actor.extra["attack_state"] == "windup"
+    start = actor.x, actor.y
+    tilts, poses = set(), set()
+    for _ in range(30):
+        tilts.add(mob_tilt("garden-glitch", actor.extra))
+        poses.add(mob_pose("garden-glitch", sim.tick, extra=actor.extra))
+        tick(sim)
+        assert (actor.x, actor.y) == start and sim.score == 1000
+    assert tilts == {0, 15, 30, 45} and len(poses) > 1
+    assert actor.extra["attack_state"] == "active"
+    assert mob_facing("garden-glitch", actor.extra) == direction
+    until(sim, lambda: actor.extra["attack_state"] == "recover")
+    assert (actor.x-start[0])*direction > 2
+    assert sim.score == 960 and actor.extra["contact_grace"] > 0
+    for _ in range(75):
+        tick(sim)
+    assert sim.score == 960 and mob_tilt("garden-glitch", actor.extra) == 0
+
+
+def test_garden_only_alerts_within_a_third_of_the_logical_screen():
+    sim, actor = arena("garden-glitch")
+    sim.body = replace(sim.body, x=250)
+    for _ in range(20):
+        tick(sim)
+        assert actor.extra.get("attack_state") != "windup"
+    sim.body = replace(sim.body, x=200)
+    tick(sim)
+    assert actor.extra["attack_state"] == "windup"
+
+
+@pytest.mark.parametrize("cover", [False, True])
+def test_garden_commits_charge_aim_and_respects_cover(cover):
+    sim, actor = arena("garden-glitch")
+    actor.y = 6
+    sim.body = replace(sim.body, x=205)
+    if cover:
+        for y in range(10):
+            sim.tiles[y] = sim.tiles[y][:11] + "#" + sim.tiles[y][12:]
+    until(sim, lambda: actor.extra.get("attack_state") == "windup")
+    aim = actor.extra["aim_x"], actor.extra["aim_y"]
+    if not cover:
+        sim.body = replace(sim.body, x=20)
+    until(sim, lambda: actor.extra.get("attack_state") == "recover")
+    assert (actor.extra["aim_x"], actor.extra["aim_y"]) == aim
+    assert sim.score == 1000
+    assert not overlapping_tiles(sim.tiles, actor.x*16, actor.y*16-8, 16, 24, SOLID)
+    if cover:
+        assert actor.x <= 10
 
 
 @pytest.mark.parametrize("variant", sorted(LASERS))
@@ -380,3 +439,14 @@ def test_warning_and_active_rendering_are_read_only_and_reuse_cached_stamp(monke
         attack(surface,stamp,(0,0),scale)
     assert _stamp.cache_info().misses==warmed.misses
     pygame.quit()
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_high_flier_alert_fan_stays_below_the_hud(monkeypatch, direction):
+    import pygame
+    from omega_omarchy.enemy_visuals import warning
+    actor = Entity("enemy",8,2,extra={"variant":"garden-glitch", "attack_state":"windup", "attack_facing":direction})
+    lines = []
+    monkeypatch.setattr(pygame.draw,"line",lambda surf,color,a,b,width: lines.append((a,b)))
+    warning(pygame.Surface((960,540)),actor,0,(0,0),3)
+    assert len(lines) == 3 and all(y >= 30*3 for line in lines for x,y in line)

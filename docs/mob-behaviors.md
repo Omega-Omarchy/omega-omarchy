@@ -11,7 +11,7 @@ simulation state. RPG actors still animate only during their own turns.
 | Cache Gremlin | Shows three alert rays for 18 ticks, then jumps toward the player's committed position. It chooses a supported landing on its ledge, respects walls/ceilings, and recovers before another hop. The underpass's slide lane remains a safe alternative. |
 | Consensus Crier | Prepares for 26 ticks, then projects a focused, expanding sound wave from the megaphone at a slight upward angle in either facing. |
 | Cow / Llama | Keep their existing alternating patrol and frolicking hops. |
-| Garden Glitch | Climbs into an elevated roaming region, then uses its thrusters to explore varied waypoints across roughly eleven tiles horizontally. It turns gradually, stays above the spawn floor, and tries another direction when terrain blocks its path. |
+| Garden Glitch | Roams an elevated region across roughly eleven tiles. Within one third of the logical screen (about 107px), it shows three alert rays for 30 ticks and leans 45 degrees toward the player, then accelerates toward the committed position. Solid cover stops the charge. One impact is followed by 100 ticks of recovery and resumed roaming. |
 | Goliath Fragment | Runs through all four poses during a 48-tick charge, shows a dashed aim line, then fires an 18-tick solid beam from its chest core. |
 | Justice Signaler | Prepares for 22 ticks, then emits a smaller, shorter-range voice wave from its mouth. Its sign lettering remains correctly oriented. |
 | Lint Launcher | Prepares for 32 ticks, then lobs a cannonball from the barrel. Constant gravity produces a parabola toward the committed target; the ball does not home or ricochet. |
@@ -32,6 +32,12 @@ once. Physical shots substep their motion, so fast cannonballs and stamps cannot
 tunnel through a tile. Wave fronts also stop at cover. Projectile lifetimes and
 travel budgets are bounded. The legacy projectile path retains its existing
 ricochet rules for attacks that still use it.
+
+All incoming attacks and hostile contact use the player's current visible
+pose bounds, including head/neck hits and shorter slide poses. Bounds derive
+from the accepted Ultra artwork, including custom packs, and stay identical
+across detail settings. The movement box stays unchanged for terrain, ladders,
+and slide passages. F3 shows combat bounds in gold and movement bounds in green.
 
 ## Review locally
 

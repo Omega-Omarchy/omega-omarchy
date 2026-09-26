@@ -34,6 +34,25 @@ def mob_flip(variant, facing):
     return variant not in SIGN_MOBS and facing != SOURCE_FACING.get(variant, -1)
 
 
+def mob_tilt(variant, extra):
+    """Garden's charge lean, before the source-facing sprite is mirrored.
+
+    Four authored angles keep transformed-frame caching small. Rotation uses
+    the body center, so leaning does not lift the collision body off its art.
+    """
+    if variant != "garden-glitch" or extra.get("converted") or extra.get("in_combat"):
+        return 0
+    state = extra.get("attack_state")
+    if state == "windup":
+        elapsed = extra.get("attack_duration", 30) - extra.get("attack_ticks", 0)
+        return min(45, (elapsed // 6) * 15)
+    if state == "active":
+        return 45
+    if state == "recover":
+        return max(0, 45 - ((100 - extra.get("attack_ticks", 0)) // 4) * 15)
+    return 0
+
+
 def mob_pose(variant, tick, *, extra=None, acting=None):
     """Four authored poses. RPG actors hold still outside their own action."""
     if variant not in MOBS:
@@ -49,6 +68,8 @@ def mob_pose(variant, tick, *, extra=None, acting=None):
         phase = int(float(extra.get("home") or 0) * 7)
         return (0, 1, 0, 2)[((tick + phase) // 10) % 4]
     state = extra.get("attack_state")
+    if variant == "garden-glitch" and state in {"windup", "active", "recover"}:
+        return ((1, 3, 2, 3) if state == "active" else (0, 1, 0, 2))[(tick // 5) % 4]
     if state == "windup":
         elapsed = int(extra.get("attack_duration", 1)) - int(extra.get("attack_ticks", 0))
         if variant in {"goliath-fragment", "void-orbiter"}:

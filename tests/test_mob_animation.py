@@ -41,6 +41,46 @@ def test_recovering_wasp_keeps_beating_its_wings_as_it_climbs():
     assert mob_pose("packet-wasp", 10, extra=extra, acting=False) == 0
 
 
+def test_garden_charge_uses_cached_centered_rotations_in_both_facings(monkeypatch):
+    import os
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    import pygame
+    from copy import deepcopy
+    from omega_omarchy.generation import generate_world
+    from omega_omarchy.render import Renderer
+    from omega_omarchy.sim import Entity, GameSim
+    pygame.init(); pygame.display.set_mode((960,540))
+    sim = GameSim.new("garden-lean")
+    sim.world = generate_world("garden-lean", chapter_ids=("corrupted-install",))
+    sim._load_chapter(0); sim.scene = "action"
+    actor = Entity("enemy",sim.body.x/16+2,sim.body.y/16-1,
+                   extra={"variant":"garden-glitch", "behavior":"fly", "attack_state":"windup",
+                          "attack_duration":30, "attack_ticks":30, "attack_facing":1})
+    sim.entities = [actor]
+    renderer = Renderer(ensure_assets=False)
+    rotations = []
+    original = pygame.transform.rotate
+    def rotate(image,angle):
+        rotations.append(angle)
+        return original(image,angle)
+    monkeypatch.setattr(pygame.transform,"rotate",rotate)
+    for repeat in range(2):
+        for direction in (-1,1):
+            actor.extra["attack_facing"] = direction
+            for tick in range(31):
+                sim.tick = tick
+                actor.extra["attack_ticks"] = 30-tick
+                before = deepcopy(actor)
+                renderer.frame(sim)
+                assert actor == before
+        if repeat == 0:
+            count = len(rotations)
+    assert set(rotations) == {15,30,45} and len(rotations) == count
+    assert count <= 3*3*2
+    pygame.quit()
+
+
 @pytest.mark.parametrize("variant,redirect", [("justice-signaler", False), ("detractabot", False),
                                              ("detractabot", True), ("cow", False), ("llama", False)])
 def test_companion_attack_pose_follows_an_actual_assist_then_releases(variant, redirect):

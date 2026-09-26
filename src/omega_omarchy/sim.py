@@ -46,7 +46,8 @@ from .accessibility import (
     gamepad_button_name,
 )
 from .physics import GRAVITY, SOLID, TILE, Body, InputState, overlapping_tiles, spawn_body, step_body
-from .enemy_behavior import DIRECTED_MOBS, ray_end, tick_mob, tick_shot
+from .enemy_behavior import DIRECTED_MOBS, ray_end, segment_hits, tick_mob, tick_shot
+from .player_collision import character_profile, world_hitbox
 from .save import (
     make_save,
     read_save,
@@ -402,6 +403,8 @@ class GameSim:
     edit_hold_ticks: int = 0
     edit_last_move_tick: int = -1
     debug_hitboxes: bool = False
+    _player_profile_key: tuple | None = field(default=None, repr=False, compare=False)
+    _player_profile: dict = field(default_factory=dict, repr=False, compare=False)
     post_boss_ticks: int = 0
     reroll_confirm_yes: bool = False
     rerolls: int = 0
@@ -1439,7 +1442,7 @@ class GameSim:
             shot["x"] = next_x
             shot["y"] = next_y
             shot["life"] -= 1
-            if abs(float(shot["x"]) - px) < 7 and abs(float(shot["y"]) - py) < 10:
+            if segment_hits((old_x, old_y), (next_x, next_y), self.player_hitbox(), radius):
                 direction = 1 if float(shot["vx"]) >= 0 else -1
                 self.body = replace(self.body, vx=direction * 2.6, vy=min(self.body.vy, -2.2))
                 style = str(shot.get("style") or "talking-point")
@@ -2082,6 +2085,9 @@ class GameSim:
         self.enemy_projectiles = []
         self.attack_timer = 0
         self.action_reset_ticks = 0
+        # Preloaded alpha bounds are assembled during scene setup, never on
+        # the first projectile impact or when switching poses during combat.
+        self.player_hitbox()
         self.battle_queue = []
         self.battle_delay_ticks = 0
         self.battle_actor = ""
@@ -3009,18 +3015,22 @@ class GameSim:
         *,
         full_sprite: bool,
         body: Body | None = None,
+        combat: bool = False,
     ) -> bool:
         player = body or self.body
         if player is None:
             return False
-        ex = entity.x * TILE
+        ex = entity.x * TILE + float(entity.extra.get("offset_x") or 0.0)
         ey = entity.y * TILE + float(entity.extra.get("offset_y") or 0.0)
         ew = TILE
         eh = TILE
         if entity.kind == "enemy":
             ey -= 8
             eh = 24
-        if full_sprite:
+        if combat:
+            box = self.player_hitbox()
+            px, py, pw, ph = box.x, box.y, box.width, box.height
+        elif full_sprite:
             feet_x, feet_y = player.feet
             px, py, pw, ph = feet_x - 11, feet_y - CHAR_WORLD_HEIGHT, 22, CHAR_WORLD_HEIGHT
         else:
@@ -3703,8 +3713,8 @@ class GameSim:
                     vertical_hit = swept_top <= block_top + TILE + 1.0 and swept_bottom >= block_top - 1.0
                     if horizontal_hit and vertical_hit:
                         self._break_cracked_tile(tx, ty)
-        # Pickups use David's complete 36px visual footprint. Enemy contact
-        # intentionally remains on the smaller, stable gameplay hitbox.
+        # Pickups keep their forgiving visual footprint. Enemy contact uses
+        # the selected character's current silhouette; terrain stays stable.
         for entity in self.entities:
             if not entity.alive:
                 continue
@@ -3750,7 +3760,7 @@ class GameSim:
                 and not entity.extra.get("converted")
                 and not entity.extra.get("unrecruitable")
                 and int(entity.extra.get("contact_grace") or 0) <= 0
-                and self._entity_overlaps_player(entity, full_sprite=False)
+                and self._entity_overlaps_player(entity, full_sprite=False, combat=True)
             ):
                 if entity.extra.get("warden"):
                     if inp.item or inp.action_pressed:
@@ -4409,6 +4419,15 @@ class GameSim:
         else:
             self.pending_chapter = None
             self.scene = "action"
+
+    def player_hitbox(self):
+        """Cached, pose-aware bounds for damage and hostile body contact."""
+        record = self.world.character if self.world else self.installer.choices.character.to_record()
+        key = (record.get("assetPack", ""), record.get("assetDigest", ""), record.get("kind", "david"))
+        if key != self._player_profile_key:
+            self._player_profile = character_profile(record, self.installer.character_roots)
+            self._player_profile_key = key
+        return world_hitbox(self.body, self.side_sprite_frame(), self._player_profile)
 
     def side_sprite_frame(self) -> str:
         """Return the authored side-view pose represented by current physics."""

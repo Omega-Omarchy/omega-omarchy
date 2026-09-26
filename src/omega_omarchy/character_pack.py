@@ -19,6 +19,7 @@ import zlib
 from .canonical import sha256_json
 from .character import Character, DAVID
 from .presentation import FIDELITIES, SPRITE_SIZE, view_scale
+from .player_collision import pose_bounds, preload_david_bounds
 from .runtime_assets import asset_dir
 from .save import user_data_dir
 
@@ -198,6 +199,8 @@ def validate_pack_steps(root: Path):
         alpha = pixels[3::4]
         if max(alpha) < 200 or min(alpha) != 0:
             raise ValueError(f"Character pose needs an opaque subject and transparent background: {relative}")
+        if fid == "ultra" and filename.startswith("side-"):
+            pose_bounds(data)
         yield
     return record
 
@@ -221,6 +224,7 @@ def character_preload_steps(*, assets: Path | None = None, storage: Path | None 
     """Yield between files, then return each validated character and its root."""
     assets = assets or asset_dir()
     storage = storage or user_data_dir() / "characters"
+    yield from preload_david_bounds(assets)
     seen = set()
     candidates = [(assets / "character-packs" / key, True) for key in BUILTIN_NAMES]
     candidates += [(p.parent, False) for p in sorted((assets / "character-packs").glob("*/manifest.json")) if p.parent.name not in BUILTIN_NAMES]

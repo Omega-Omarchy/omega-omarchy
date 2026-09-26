@@ -34,8 +34,8 @@ def make_arena(record, variant, fidelity="ultra", direction=1, cover=False):
         for y in (7,8,9):
             rows[y] = rows[y][:11] + "#" + rows[y][12:]
     sim.tiles, sim.original_tiles = rows, list(rows)
-    sim.body = Body(253 if direction > 0 else 40, 142, 0, 0, True, 7, 0, -direction)
-    x = 7 if direction > 0 else 14
+    sim.body = Body(253 if direction > 0 else 57, 142, 0, 0, True, 7, 0, -direction)
+    x = 7 if direction > 0 else 12
     if variant == "package-bureaucrat":
         actor = Entity("boss", x, 9, extra={"boss":variant, "hp":20, "max_hp":20,
                          "home_x":x, "home_y":9, "ability_cooldown":45, "field_fight_ticks":99999})
@@ -85,6 +85,8 @@ async def run():
         for event in pygame.event.get():
             if event.type == pygame.KEYDOWN:
                 just.add(event.key)
+                if event.key == pygame.K_F3:
+                    sim.debug_hitboxes = not sim.debug_hitboxes
         if not bool(window.enemyPaused):
             inp = _map_keys(pygame.key.get_pressed(), just, {}, sim.accessibility)
             start = time.perf_counter()

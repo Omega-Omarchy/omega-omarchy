@@ -26,7 +26,8 @@ _QUALITY_TO_FIDELITY = {
 SPRITE_SIZE = {
     # Authored run/jump silhouettes use a wider source canvas at every tier.
     # Rendering remains foot-anchored at CHAR_WORLD_HEIGHT and collision stays
-    # on the unchanged 10x18 Body, so this adds art room rather than reach.
+    # on the unchanged 10x18 terrain Body. Combat bounds follow visible alpha
+    # in the canonical Ultra pose, consistently across all detail settings.
     "sixteen-bit": (40, 36),
     "high": (80, 72),
     "ultra": (120, 108),
@@ -53,6 +54,7 @@ VIEW_SCALE = {
 }
 
 CHAR_WORLD_HEIGHT = 36  # player sprite occupies this many world pixels vertically
+SLIDE_WORLD_DROP = 8  # shared sprite/combat registration for the low slide pose
 
 
 def view_scale(fidelity: str) -> int:

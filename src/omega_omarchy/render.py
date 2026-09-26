@@ -33,11 +33,12 @@ GUM_PURPLE = (173, 142, 230)
 BAR_FILL = (164, 172, 214)
 BAR_DOT = (80, 86, 112)
 from .physics import TILE
-from .mob_animation import MOBS, mob_facing, mob_flip, mob_rel
+from .mob_animation import MOBS, mob_facing, mob_flip, mob_rel, mob_tilt
 from .enemy_visuals import attack as draw_enemy_attack, warning as draw_enemy_warning
 from .invisible_platform import platform_alpha
 from .presentation import (
     CHAR_WORLD_HEIGHT,
+    SLIDE_WORLD_DROP,
     FIDELITIES,
     canvas_size,
     migrate_quality,
@@ -92,7 +93,6 @@ QUALITY_SCALE = {
 }
 BOSS_WORLD_HEIGHT = 52
 ENEMY_WORLD_HEIGHT = 24
-SLIDE_WORLD_DROP = 8
 PROLOGUE_MIND_HERO_X = 164
 PROLOGUE_MIND_HERO_FEET_Y = 122
 PROLOGUE_MIND_HERO_HEIGHT = 38
@@ -2512,6 +2512,8 @@ class Renderer:
                 angle = 0.0
                 scale_x = 1.0
                 scale_y = 1.0
+                if entity.kind == "enemy" and sim.scene == "action":
+                    angle = mob_tilt(variant, entity.extra)
                 if entity.kind == "enemy" and variant not in MOBS:
                     behavior = str(entity.extra.get("behavior") or "jump")
                     cadence = math.sin(phase * 2.2)
@@ -2571,6 +2573,9 @@ class Renderer:
                         max(5 * vs, ew // 3),
                     )
                 draw_at = (px + tw // 2 - ew // 2, py + tw - eh)
+                if variant == "garden-glitch" and angle:
+                    # Keep the original 24px body's center as the lean pivot.
+                    draw_at = (px + tw // 2 - ew // 2, py + tw - animal_height * vs // 2 - eh // 2)
                 if entity.kind == "boss" and int(entity.extra.get("ability_flash") or 0) > 0:
                     radius = max(12 * vs, ew // 2 + 4 * vs)
                     center = (px + tw // 2, py + tw - eh // 2)
@@ -2657,6 +2662,10 @@ class Renderer:
             py += SLIDE_WORLD_DROP * vs
         surf.blit(sprite, (px, py))
         if sim.debug_hitboxes:
+            combat_box = sim.player_hitbox()
+            pygame.draw.rect(surf, (255, 195, 80),
+                (round((combat_box.x - cam_x) * vs), round((combat_box.y - cam_y) * vs),
+                 round(combat_box.width * vs), round(combat_box.height * vs)), max(1, vs))
             pygame.draw.rect(
                 surf,
                 (80, 255, 120),
