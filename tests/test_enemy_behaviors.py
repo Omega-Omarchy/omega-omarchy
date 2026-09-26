@@ -88,30 +88,89 @@ def test_gremlin_stays_on_underpass_roof_and_stops_at_walls():
 def test_thrusters_move_the_garden_in_both_axes_within_its_home_region():
     sim, actor = arena("garden-glitch")
     points = []
-    for _ in range(500):
+    for _ in range(900):
         tick(sim)
         points.append((actor.x, actor.y))
         assert not overlapping_tiles(sim.tiles, actor.x*16+2, actor.y*16-5, 12, 21, SOLID)
-    assert max(x for x,y in points) - min(x for x,y in points) > 4
-    assert max(y for x,y in points) - min(y for x,y in points) > 2
-    assert all(abs(x-8)<3.1 and abs(y-9)<3 for x,y in points)
+    assert max(x for x,y in points) - min(x for x,y in points) > 7
+    assert max(y for x,y in points[100:]) - min(y for x,y in points[100:]) > 2
+    assert all(abs(x-8)<5.7 and 3.1<y<=9 for x,y in points)
+    # After gaining altitude it explores the upper region, not the floor.
+    assert all(y < 7 for _,y in points[100:])
+    assert all(math.dist(a,b) < .14 for a,b in zip(points, points[1:]))
     assert not sim.enemy_projectiles
 
 
-def test_wasp_stings_on_an_arc_once_then_returns_toward_home():
-    sim, actor = arena("packet-wasp")
-    sim.body = replace(sim.body, x=205)
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_wasp_climbs_then_dive_bombs_once_and_regains_altitude(direction):
+    sim, actor = arena("packet-wasp", direction)
+    sim.body = replace(sim.body, x=205 if direction == 1 else 50)
     until(sim, lambda: actor.extra.get("attack_state") == "active")
     start = actor.x, actor.y
+    assert start[1] <= 6.5
     positions = []
     until(sim, lambda: (positions.append((actor.x,actor.y)) or actor.extra.get("attack_state") == "recover"))
-    assert min(y for x,y in positions) < start[1]-1
-    assert actor.x > start[0]+3
+    assert all(b[1] >= a[1] for a,b in zip([start]+positions, positions))
+    assert (actor.x-start[0])*direction > 3
+    assert actor.y > start[1]+1.5
     assert sim.score == 965
-    away = abs(actor.x - 8)
-    for _ in range(45):
+    bottom = actor.y
+    for _ in range(60):
         tick(sim)
-    assert abs(actor.x - 8) < away and sim.score == 965
+    assert actor.y < bottom-2 and sim.score == 965
+    assert actor.extra["attack_state"] == "recover"
+
+
+def test_wasp_dive_commits_target_and_can_be_dodged():
+    sim, actor = arena("packet-wasp")
+    until(sim, lambda: actor.extra.get("attack_state") == "windup")
+    target = actor.extra["aim_x"], actor.extra["aim_y"]
+    sim.body = replace(sim.body, x=20)
+    until(sim, lambda: actor.extra.get("attack_state") == "recover")
+    assert (actor.extra["aim_x"], actor.extra["aim_y"]) == target
+    assert actor.x > 11 and sim.score == 1000
+
+
+def test_wasp_can_reach_a_player_near_the_edge_of_its_detection_range():
+    sim, actor = arena("packet-wasp")
+    actor.x = 7
+    sim.body = replace(sim.body, x=253)
+    until(sim, lambda: actor.extra.get("attack_state") == "recover")
+    assert sim.score == 965
+
+
+def test_wasp_dive_stops_at_cover():
+    sim, actor = arena("packet-wasp")
+    for y in range(10):
+        sim.tiles[y] = sim.tiles[y][:11] + "#" + sim.tiles[y][12:]
+    until(sim, lambda: actor.extra.get("attack_state") == "recover")
+    assert actor.x <= 10 and sim.score == 1000
+
+
+@pytest.mark.parametrize("variant", ["packet-wasp", "garden-glitch"])
+def test_fliers_roam_under_low_ceiling_without_clipping_or_ground_level_dives(variant):
+    sim, actor = arena(variant)
+    sim.tiles[7] = "#" * 24
+    positions = []
+    for _ in range(500):
+        tick(sim)
+        positions.append((actor.x,actor.y))
+        assert not overlapping_tiles(sim.tiles, actor.x*16, actor.y*16-8, 16, 24, SOLID)
+        assert actor.extra.get("attack_state") not in {"windup", "active"}
+    assert max(x for x,y in positions)-min(x for x,y in positions) > 2
+    assert sim.score == 1000
+
+
+def test_idle_wasp_explores_a_wider_elevated_flight_band():
+    sim, actor = arena("packet-wasp")
+    sim.body = replace(sim.body, x=600)
+    positions = []
+    for _ in range(700):
+        tick(sim)
+        positions.append((actor.x,actor.y))
+    assert max(x for x,y in positions)-min(x for x,y in positions) > 4
+    assert all(4.2 < y < 7 for _,y in positions[100:])
+    assert all(math.dist(a,b) < .13 for a,b in zip(positions, positions[1:]))
 
 
 @pytest.mark.parametrize("variant", sorted(LASERS))
@@ -181,6 +240,22 @@ def test_crier_wave_is_wider_and_travels_further_than_justice_voice():
     assert shots[0]["radius"] > shots[1]["radius"]
     assert shots[0]["distance_left"] > shots[1]["distance_left"]
     assert {s["style"] for s in shots} == {"megaphone-wave", "voice-wave"}
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_crier_projects_slightly_upward_in_both_directions(direction):
+    sim, _ = arena("consensus-crier", direction)
+    until(sim, lambda: bool(sim.enemy_projectiles), shots=False)
+    shot = sim.enemy_projectiles[0]
+    assert shot["vx"] * direction > 0 and shot["vy"] < 0
+    assert 2 < math.degrees(math.atan2(-shot["vy"], abs(shot["vx"]))) < 6
+    assert math.hypot(shot["vx"],shot["vy"]) == pytest.approx(3.1)
+    # The pitch is shallow enough that its wide front still threatens a player
+    # on the same floor at ordinary encounter distance.
+    sim.entities = []
+    for _ in range(60):
+        sim._tick_enemy_projectiles()
+    assert sim.score == 960
 
 
 def test_offscreen_windup_is_cancelled_and_conversion_prevents_emission():
@@ -280,14 +355,17 @@ def test_warning_and_active_rendering_are_read_only_and_reuse_cached_stamp(monke
     import pygame
     from omega_omarchy.enemy_visuals import attack, warning, _stamp
     pygame.init();pygame.display.set_mode((320,180))
-    for variant in ("consensus-crier", "justice-signaler", "lint-launcher", *sorted(LASERS)):
+    for variant in ("cache-gremlin", "packet-wasp", "consensus-crier", "justice-signaler", "lint-launcher", *sorted(LASERS)):
         sim, actor = arena(variant)
         until(sim, lambda: actor.extra.get("attack_state") == "windup")
         tick(sim,False)
         before=deepcopy(actor)
         surface=pygame.Surface((320,180))
-        warning(surface,actor,sim.tick,(0,0),1)
+        for scale in (1,2,3,4):
+            warning(surface,actor,sim.tick,(0,0),scale)
         assert actor==before
+        if variant in {"cache-gremlin", "packet-wasp"}:
+            continue
         until(sim, lambda: bool(sim.enemy_projectiles),shots=False)
         shots=deepcopy(sim.enemy_projectiles)
         for shot in sim.enemy_projectiles:

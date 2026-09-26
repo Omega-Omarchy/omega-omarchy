@@ -35,6 +35,12 @@ def test_frame_selection_is_read_only_and_tracks_action():
     assert mob_rel("legacy-pack-mob", 10) == "enemies/legacy-pack-mob.png"
 
 
+def test_recovering_wasp_keeps_beating_its_wings_as_it_climbs():
+    extra = {"behavior": "fly", "attack_state": "recover"}
+    assert {mob_pose("packet-wasp", t, extra=extra) for t in range(30)} == {0, 1, 2}
+    assert mob_pose("packet-wasp", 10, extra=extra, acting=False) == 0
+
+
 @pytest.mark.parametrize("variant,redirect", [("justice-signaler", False), ("detractabot", False),
                                              ("detractabot", True), ("cow", False), ("llama", False)])
 def test_companion_attack_pose_follows_an_actual_assist_then_releases(variant, redirect):

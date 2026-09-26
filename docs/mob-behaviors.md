@@ -8,14 +8,14 @@ simulation state. RPG actors still animate only during their own turns.
 
 | Actor | Field behavior |
 | --- | --- |
-| Cache Gremlin | Prepares for 18 ticks, then jumps toward the player's committed position. It chooses a supported landing on its ledge, respects walls/ceilings, and recovers before another hop. The underpass's slide lane remains a safe alternative. |
-| Consensus Crier | Prepares for 26 ticks, then projects a focused, expanding sound wave from the megaphone. |
+| Cache Gremlin | Shows three alert rays for 18 ticks, then jumps toward the player's committed position. It chooses a supported landing on its ledge, respects walls/ceilings, and recovers before another hop. The underpass's slide lane remains a safe alternative. |
+| Consensus Crier | Prepares for 26 ticks, then projects a focused, expanding sound wave from the megaphone at a slight upward angle in either facing. |
 | Cow / Llama | Keep their existing alternating patrol and frolicking hops. |
-| Garden Glitch | Uses its thrusters to roam horizontally and vertically within its local spawn region, sliding against terrain rather than passing through it. |
+| Garden Glitch | Climbs into an elevated roaming region, then uses its thrusters to explore varied waypoints across roughly eleven tiles horizontally. It turns gradually, stays above the spawn floor, and tries another direction when terrain blocks its path. |
 | Goliath Fragment | Runs through all four poses during a 48-tick charge, shows a dashed aim line, then fires an 18-tick solid beam from its chest core. |
 | Justice Signaler | Prepares for 22 ticks, then emits a smaller, shorter-range voice wave from its mouth. Its sign lettering remains correctly oriented. |
 | Lint Launcher | Prepares for 32 ticks, then lobs a cannonball from the barrel. Constant gravity produces a parabola toward the committed target; the ball does not home or ricochet. |
-| Packet Wasp | Prepares for 26 ticks, commits to an arcing dive, attempts one sting, and returns toward its home region. Cover interrupts the dive. |
+| Packet Wasp | Gains altitude and roams a seven-tile-wide region. Three alert rays precede a 32-tick accelerating dive toward the committed target. It attempts one sting, then climbs back to cruising height with its wings still beating. Cover interrupts the dive; a low ceiling prevents ground-level attack launches. |
 | Void Orbiter | Hovers locally, charges through its poses for 40 ticks, then fires separate eye and stalk beams for 18 ticks. The two rays bracket the committed target and count as one damaging volley. |
 | Detractabot | Retains its current talking-point attack and companion redirection. It can redirect waves and cannonballs, but cannot capture a sustained beam or a falling stamp. |
 | Package Bureaucrat | Replaces the three falling forms with one rubber stamp. A fixed column is marked for 36 ticks before the stamp falls under gravity. The player can dodge after the target is committed. |

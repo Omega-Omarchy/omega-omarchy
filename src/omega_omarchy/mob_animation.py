@@ -56,7 +56,7 @@ def mob_pose(variant, tick, *, extra=None, acting=None):
         return 2 if variant == "cache-gremlin" else 1
     if state == "active":
         return 3
-    if state == "recover":
+    if state == "recover" and variant != "packet-wasp":
         return 0
     behavior = str(extra.get("behavior") or "jump")
     if (_firing(extra)

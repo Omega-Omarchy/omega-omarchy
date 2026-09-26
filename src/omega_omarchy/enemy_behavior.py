@@ -18,6 +18,7 @@ TIMING = {"consensus-crier": (26, 70), "justice-signaler": (22, 82),
           "lint-launcher": (32, 86), "goliath-fragment": (48, 105),
           "void-orbiter": (40, 96), "cache-gremlin": (18, 36),
           "packet-wasp": (26, 70)}
+WASP_DIVE_TICKS = 32
 # Normalized points on the accepted 80px square frames, in SOURCE_FACING.
 # Lists are indexed by pose, including the articulated attack frame.
 MUZZLES = {
@@ -110,6 +111,43 @@ def _recover(extra, duration):
     extra.update(attack_state="recover", attack_ticks=duration)
 
 
+def _roam(sim, entity, *, wasp=False):
+    """Fly between elevated waypoints, with gentle turns and terrain contacts.
+
+    The first leg gains altitude. Later legs explore a broad local region with
+    a deterministic, non-repeating sequence rather than a ground-level bob.
+    Only one waypoint and a bounded movement step are evaluated each tick.
+    """
+    extra = entity.extra
+    height, spread, radius = (3.5, 1.0, 3.5) if wasp else (4.0, 1.7, 5.5)
+    if "flight_x" not in extra:
+        extra.update(flight_x=extra["home_x"] * TILE,
+                     flight_y=max(10, (extra["home_y"] - height) * TILE),
+                     flight_ticks=100, flight_leg=0)
+    dx, dy = extra["flight_x"] - entity.x * TILE, extra["flight_y"] - entity.y * TILE
+    extra["flight_ticks"] -= 1
+    if extra["flight_ticks"] <= 0 or math.hypot(dx, dy) < 6:
+        leg = extra["flight_leg"] + 1
+        angle = leg * 2.399963 + extra["home_x"] * .37 + extra["home_y"] * .19
+        tx = (extra["home_x"] + math.sin(angle) * radius) * TILE
+        ty = (extra["home_y"] - height + math.sin(angle * 1.618034) * spread) * TILE
+        extra.update(flight_x=max(0, min((len(sim.tiles[0]) - 1) * TILE, tx)),
+                     flight_y=max(10, min((len(sim.tiles) - 1) * TILE, ty)),
+                     flight_ticks=110, flight_leg=leg)
+        dx, dy = extra["flight_x"] - entity.x * TILE, extra["flight_y"] - entity.y * TILE
+    vx, vy = float(extra.get("flight_vx", 0)), float(extra.get("flight_vy", 0))
+    speed = 1.35 if wasp else 1.55
+    vx += max(-.1, min(.1, max(-speed, min(speed, dx * .08)) - vx))
+    vy += max(-.1, min(.1, max(-1.3, min(1.3, dy * .08)) - vy))
+    hit_x, hit_y = _move(sim, entity, vx, vy)
+    extra["flight_vx"], extra["flight_vy"] = (0 if hit_x else vx), (0 if hit_y else vy)
+    if hit_x or hit_y:
+        # Try another direction soon instead of repeatedly pushing into cover.
+        extra["flight_ticks"] = min(extra["flight_ticks"], 12)
+    if not hit_x and abs(vx) > .1:
+        extra["dir"] = 1 if vx > 0 else -1
+
+
 def _start(extra, variant, target):
     warning, _ = TIMING[variant]
     extra.update(attack_state="windup", attack_ticks=warning,
@@ -135,7 +173,12 @@ def _emit(sim, entity, variant):
                     radius=8 if variant == "consensus-crier" else 4,
                     max_radius=12 if variant == "consensus-crier" else 6,
                     distance_left=210 if variant == "consensus-crier" else 145)
-        if variant == "lint-launcher":
+        if variant == "consensus-crier":
+            # The raised megaphone projects four degrees above horizontal in
+            # either facing. A lower player must not tip the wave into the floor.
+            shot.update(vx=extra["attack_facing"] * math.cos(math.radians(4)) * 3.1,
+                        vy=-math.sin(math.radians(4)) * 3.1)
+        elif variant == "lint-launcher":
             flight = max(24, min(60, abs(dx) / 2.5))
             gravity = .18
             shot.update(kind="ball", style="cannonball", vx=dx / flight,
@@ -181,18 +224,18 @@ def tick_mob(sim, entity):
         _recover(extra, 30)
         state = "recover"
     if variant == "garden-glitch":
-        phase = float(extra.get("phase", 0)) + .022
-        extra["phase"] = phase
-        tx = extra["home_x"] * TILE + math.sin(phase) * 46
-        ty = extra["home_y"] * TILE - 15 + math.sin(phase * 1.7) * 25
-        dx = max(-1.15, min(1.15, tx - entity.x * TILE))
-        dy = max(-.85, min(.85, ty - entity.y * TILE))
-        _move(sim, entity, dx, dy)
-        if abs(dx) > .1:
-            extra["dir"] = 1 if dx > 0 else -1
+        _roam(sim, entity)
         return True
     if state in {"idle", "recover"}:
-        if variant in {"packet-wasp", "void-orbiter"}:
+        ready = True
+        if variant == "packet-wasp":
+            _roam(sim, entity, wasp=True)
+            # A sting is a dive from above, never a ground-level leap. In a
+            # low tunnel the wasp keeps flying until it has room to climb.
+            ready = (entity.y <= extra["home_y"] - 2.5
+                     and target[1] - (entity.y * TILE + 4) >= 32)
+            distance = math.hypot(target[0] - (entity.x * TILE + 8), target[1] - entity.y * TILE)
+        elif variant == "void-orbiter":
             phase = float(extra.get("phase", 0)) + .04
             extra["phase"] = phase
             tx = extra["home_x"] * TILE + math.sin(phase * .6) * 15
@@ -203,10 +246,12 @@ def tick_mob(sim, entity):
                 extra["dir"] = 1 if dx > 0 else -1
         remaining = int(extra.get("attack_ticks", extra.get("cooldown", 35 + int(entity.x * 7) % 40))) - 1
         extra["attack_ticks"] = remaining
-        if remaining <= 0 and visible and distance < (160 if variant in {"cache-gremlin", "packet-wasp"} else 208):
+        if remaining <= 0 and ready and visible and distance < (160 if variant in {"cache-gremlin", "packet-wasp"} else 208):
             extra["attack_facing"] = 1 if target[0] >= entity.x * TILE + 8 else -1
             extra["dir"] = extra["attack_facing"]
             _start(extra, variant, target)
+            if variant == "packet-wasp":
+                extra.update(flight_vx=0, flight_vy=0)
         return True
     extra["attack_ticks"] = int(extra.get("attack_ticks", 0)) - 1
     if state == "windup":
@@ -233,8 +278,8 @@ def tick_mob(sim, entity):
             # same-height landing occurs on tick 31 (including the apex).
             extra.update(move_vx=(landing - entity.x) * TILE / 31, move_vy=-3.6, attack_ticks=42, airborne=True)
         elif variant == "packet-wasp":
-            extra.update(arc_x=entity.x, arc_y=entity.y, attack_ticks=38,
-                         arc_end_x=max(extra["home_x"] - 6, min(extra["home_x"] + 6, extra["aim_x"] / TILE - .5)),
+            extra.update(arc_x=entity.x, arc_y=entity.y, attack_ticks=WASP_DIVE_TICKS,
+                         arc_end_x=max(extra["home_x"] - 10, min(extra["home_x"] + 10, extra["aim_x"] / TILE - .5)),
                          arc_end_y=max(extra["home_y"] - 4, min(extra["home_y"] + 3, extra["aim_y"] / TILE - .25)))
         else:
             extra["attack_ticks"] = 18 if variant in LASERS else 10
@@ -252,10 +297,12 @@ def tick_mob(sim, entity):
             if abs(vx) > .01:
                 extra["dir"] = 1 if vx > 0 else -1
         elif variant == "packet-wasp":
-            t = min(1, (38 - extra["attack_ticks"]) / 38)
+            t = min(1, (WASP_DIVE_TICKS - extra["attack_ticks"]) / WASP_DIVE_TICKS)
             x0, y0 = extra["arc_x"], extra["arc_y"]
             x1, y1 = extra["arc_end_x"], extra["arc_end_y"]
-            tx, ty = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - math.sin(t * math.pi) * 2.4
+            # Accelerate down into the committed target. Unlike the Gremlin's
+            # ballistic hop, this curve never rises before striking.
+            tx, ty = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t * t
             hit_x, hit_y = _move(sim, entity, (tx - entity.x) * TILE, (ty - entity.y) * TILE)
             if hit_x or hit_y:
                 extra["attack_ticks"] = 0

@@ -29,11 +29,13 @@ def warning(surf, entity, tick, camera, scale):
         for x, y in origins(entity, tick):
             pygame.draw.circle(surf, (236, 195, 100), point(x, y), radius, max(1, scale))
     elif variant in {"cache-gremlin", "packet-wasp"}:
-        x, y = point(entity.x * 16 + 8, entity.y * 16 - 9)
-        direction = extra.get("attack_facing", 1)
-        pygame.draw.lines(surf, (238, 191, 82), False,
-                          [(x - direction*3*scale, y-2*scale), (x, y),
-                           (x - direction*3*scale, y+2*scale)], max(1, scale))
+        x = entity.x * 16 + 8 + float(extra.get("offset_x", 0))
+        y = entity.y * 16 - 10
+        # Three separated alert rays stay legible in either facing and avoid
+        # mistaking the old chevron for a movement prompt. No flashing needed.
+        for a, b in (((-4, -1), (-7, -5)), ((0, -3), (0, -8)), ((4, -1), (7, -5))):
+            pygame.draw.line(surf, (238, 191, 82), point(x+a[0], y+a[1]),
+                             point(x+b[0], y+b[1]), max(1, scale))
 
 
 @lru_cache(maxsize=6)
