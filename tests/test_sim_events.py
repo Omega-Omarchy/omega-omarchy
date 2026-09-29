@@ -84,7 +84,7 @@ def test_logo_pickup_flies_backward_then_enters_edit():
     assert sim.flight_ticks == FLIGHT_TICKS - 1 or sim.flight_ticks == FLIGHT_TICKS
     assert not logo.alive
     guard = 0
-    while sim.scene == "flight" and guard < FLIGHT_TICKS + 5:
+    while sim.scene == "flight" and guard < 600:
         sim.step(InputState())
         guard += 1
     assert sim.scene == "edit"

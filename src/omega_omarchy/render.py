@@ -2058,11 +2058,8 @@ class Renderer:
             "high": (18, 16, 36),
             "ultra": (10, 12, 28),
         }
-        target_x, target_y = sim.camera_target()
         max_x = max(0, len(sim.tiles[0]) * TILE - INTERNAL[0])
         max_y = max(0, len(sim.tiles) * TILE - INTERNAL[1])
-        sim.cam_x += (target_x - sim.cam_x) * 0.14
-        sim.cam_y += (target_y - sim.cam_y) * 0.14
         cam_x, cam_y = int(sim.cam_x), int(sim.cam_y)
         pal = sim.active_palette if sim.world else CAMPAIGN_ROSTER[sim.chapter_index].palette
         vs = self._vs
@@ -3579,20 +3576,23 @@ class Renderer:
             seated.set_alpha(round(255 * settle))
             surf.blit(seated, (ots_x, ots_y))
         label = "flying back into play" if getattr(sim, "flight_direction", "out") == "in" else "flying into edit view"
+        if sim.flight_direction == "out" and sim.flight_ticks == 0 and sim.edit_preparation_job is not None:
+            label = "Opening the construction view" + "." * (1 + sim.tick // 20 % 3)
         self.blit_text(surf, label, (8, 164), PALETTE["bright_green"])
 
     def _ots(self, surf: Surface, sim: GameSim) -> None:
         fid = self._fid_cur
         ots, ots_x, ots_y = self._ots_layout(sim)
-        shade = Surface((self._iw, self._ih), pygame.SRCALPHA)
-        shade.fill((0, 0, 0, 50 if fid == "sixteen-bit" else 80))
+        shade = self._solid_overlay((self._iw, self._ih), (0, 0, 0, 50 if fid == "sixteen-bit" else 80))
         surf.blit(shade, (0, 0))
         cursor_rect = self._lr(round(sim.edit_cursor[0] * TILE - sim.cam_x), round(sim.edit_cursor[1] * TILE - sim.cam_y), TILE, TILE)
         if cursor_rect.colliderect(ots.get_rect(topleft=(ots_x, ots_y))):
             ots = ots.copy()
             ots.set_alpha(65)
         surf.blit(ots, (ots_x, ots_y))
-        controls_y = 6 if cursor_rect.bottom > 140 * self._vs else 146
+        controls_y = 30 if cursor_rect.bottom > 128 * self._vs else 126
+        panel = self._solid_overlay((230 * self._vs, 54 * self._vs), (8, 13, 20, 222))
+        surf.blit(panel, self._lp(86, controls_y - 2))
         tile = ("=", "L", "^")[getattr(sim, "edit_tile_index", 0) % 3]
         try:
             pal = str(sim.chapter.get("palette") or CAMPAIGN_ROSTER[sim.chapter_index].palette)
@@ -3605,7 +3605,7 @@ class Renderer:
         self.fit_text(
             surf,
             f"EDIT {tile}  {sim.prompt_binding('turn', compact=True)} tile · "
-            f"{sim.prompt_binding('action', compact=True)} place · "
+            f"{sim.prompt_binding('action', compact=True)} paint · "
             f"{sim.prompt_binding('item', compact=True)} erase · "
             f"{sim.prompt_binding('jump', compact=True)} seal",
             (108, controls_y + 3, 204, 13),
@@ -3616,12 +3616,35 @@ class Renderer:
         self.fit_text(
             surf,
             f"{sim.prompt_binding('interact', compact=True)} undo/cancel · "
-            f"{sim.prompt_binding('customize', compact=True)} reset · {sim.edit_budget_used}/24",
+            f"{sim.prompt_binding('turn', compact=True)}+{sim.prompt_binding('interact', compact=True)} redo · "
+            f"{sim.prompt_binding('customize', compact=True)} reset",
             (90, controls_y + 17, 222, 12),
             PALETTE["cyan"],
             max_size=7,
             min_size=6,
         )
+        self.fit_text(surf, f"{sim.edit_placed_used}/16 tiles · {sim.edit_budget_used}/24 changes · hold to paint",
+                      (90, controls_y + 29, 222, 11), PALETTE["cyan"], max_size=7, min_size=6)
+        if sim.edit_reward is not None:
+            gx, gy = sim.edit_reward
+            px, py = gx * TILE - sim.cam_x + 8, gy * TILE - sim.cam_y + 8
+            color = PALETTE["bright_green"] if sim.edit_goal_ready else PALETTE["yellow"]
+            marker_x, marker_y = max(8, min(312, px)), max(40, min(114, py))
+            pygame.draw.circle(surf, color, self._lp(marker_x, marker_y), 7 * self._vs, self._vs)
+            if py < 40 or py > 114:
+                dy = -1 if py < 40 else 1
+                pygame.draw.lines(surf, color, False,
+                                  [self._lp(marker_x - 3, marker_y), self._lp(marker_x, marker_y + 4 * dy),
+                                   self._lp(marker_x + 3, marker_y)], self._vs)
+            status = "Cache connected · seal and climb" if sim.edit_goal_ready else "Build a route to the gold cache · +300"
+            if sim.edit_forecast_job is not None:
+                status = "Checking the route · keep building"
+            if sim.edit_seal_job is not None:
+                status = f"Checking safe passage · {sim.prompt_binding('interact', compact=True)} cancel"
+            self.fit_text(surf, status, (90, controls_y + 40, 222, 11), color, max_size=7, min_size=6)
+        elif sim.edit_seal_job is not None:
+            self.fit_text(surf, f"Checking safe passage · {sim.prompt_binding('interact', compact=True)} cancel",
+                          (90, controls_y + 40, 222, 11), PALETTE["cyan"], max_size=7, min_size=6)
         cx, cy = sim.edit_cursor
         if sim.body:
             cam_x = int(sim.cam_x)
@@ -3634,8 +3657,7 @@ class Renderer:
             cursor_color = PALETTE["red"] if blocked else PALETTE["bright_green"]
             pygame.draw.rect(surf, cursor_color, (rx, ry, tw, tw), vs)
             if fid != "sixteen-bit":
-                overlay = Surface((tw, tw), pygame.SRCALPHA)
-                overlay.fill((247, 118, 142, 82) if blocked else (158, 206, 106, 60))
+                overlay = self._solid_overlay((tw, tw), (247, 118, 142, 82) if blocked else (158, 206, 106, 60))
                 surf.blit(overlay, (rx, ry))
             if blocked:
                 pygame.draw.line(surf, cursor_color, (rx + 3 * vs, ry + 3 * vs), (rx + tw - 3 * vs, ry + tw - 3 * vs), max(1, vs))

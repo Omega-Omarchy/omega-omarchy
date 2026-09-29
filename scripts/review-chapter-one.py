@@ -115,6 +115,7 @@ def main() -> None:
     records = [{"seed": seed if chapter_id == "corrupted-install" else f"{seed} / {chapter_id}",
                 "worldIdentity": worlds[seed].identity.to_record(), "settings": worlds[seed].settings,
                 "character": worlds[seed].character,
+                "worldChapters": worlds[seed].chapters,
                 "chapter": next(chapter for chapter in worlds[seed].chapters if chapter["chapterId"] == chapter_id)}
                for chapter_id in args.chapter or ("corrupted-install",)
                for seed in seeds]

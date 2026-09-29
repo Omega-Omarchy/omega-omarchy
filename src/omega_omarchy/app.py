@@ -404,8 +404,7 @@ async def run_game_async(
         sim.sfx.clear()
         if sim.scene == "installer":
             renderer.preload_character_portraits(sim.installer)
-        # A paused rehearsal must not advance the renderer-owned camera: mob
-        # activation uses that camera, so extra paused frames would alter a replay.
+        # A paused rehearsal can reuse its last image without redrawing the world.
         frame = last_frame if rehearsal is not None and inp is None and last_frame is not None else renderer.frame(sim)
         last_frame = frame
         if sys.platform == "emscripten":

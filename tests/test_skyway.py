@@ -1,4 +1,5 @@
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
@@ -6,7 +7,7 @@ from omega_omarchy.generation import generate_world
 from omega_omarchy.physics import Body, InputState, TILE, step_body
 from omega_omarchy.reachability import find_spawn, reachable_from
 from omega_omarchy.sim import GameSim, NETWORK_TICKS
-from omega_omarchy.skyway import SKYWAY_BARRIER, arena_descent_clearance, upper_route_report
+from omega_omarchy.skyway import add_skyway, SKYWAY_BARRIER, arena_descent_clearance, upper_route_report
 
 
 @pytest.fixture(scope="module", params=["omega-fixture-1", "skyway-b", "skyway-c"])
@@ -18,7 +19,8 @@ def test_every_chapter_and_island_has_a_locked_connected_upper_route(world):
     for chapter in world.chapters:
         for spec in [chapter, *chapter["maps"]]:
             tiles, upper = spec["tiles"], spec["upperTraversal"]
-            assert set(tiles[SKYWAY_BARRIER]) == {"K"}
+            assert upper["mode"] == "construction"
+            assert not any("K" in row for row in tiles)
             assert not upper["unlocked"] and not upper["lifts"]
             assert upper_route_report(tiles, upper)["ok"]
             assert len(upper["entries"]) >= (4 if upper["endX"] >= 50 else 1)
@@ -77,6 +79,15 @@ def test_skyway_deck_gaps_cross_with_ordinary_physics(world):
                 assert landed, (chapter["chapterId"], left, right, body)
 
 
+def legacy_sim():
+    # Old worlds keep their sealed-ceiling/portal contract when loaded.
+    def legacy(*args, **kwargs):
+        kwargs["construction"] = False
+        return add_skyway(*args, **kwargs)
+    with patch("omega_omarchy.generation.add_skyway", side_effect=legacy):
+        return GameSim.from_play_now()
+
+
 def enter_workshop(sim):
     sim._begin_flight(); sim._enter_edit()
     x, y = sim.edit_start
@@ -87,7 +98,7 @@ def enter_workshop(sim):
 
 
 def test_only_a_sealed_connected_edit_builds_a_two_way_lift_and_it_survives_reload(tmp_path):
-    sim = GameSim.from_play_now()
+    sim = legacy_sim()
     column = enter_workshop(sim)
     assert not sim.active_upper_route["unlocked"]
     sim._step_edit(InputState(customize=True))
@@ -129,7 +140,7 @@ def test_only_a_sealed_connected_edit_builds_a_two_way_lift_and_it_survives_relo
 
 
 def test_disconnected_edits_and_cannon_launches_cannot_open_the_seal():
-    sim = GameSim.from_play_now()
+    sim = legacy_sim()
     sim._begin_flight(); sim._enter_edit()
     x, y = sim.edit_start
     sim.edit_ops = [{"op": "place", "x": x + 8, "y": y - 8, "tile": "="}]
@@ -152,7 +163,7 @@ def test_disconnected_edits_and_cannon_launches_cannot_open_the_seal():
 
 
 def test_secret_map_has_a_workshop_and_recoverable_upper_tier(tmp_path):
-    sim = GameSim.from_play_now()
+    sim = legacy_sim()
     sim.dev_warp("cow")
     assert sim.active_upper_route
     assert upper_route_report(sim.tiles, sim.active_upper_route)["ok"]

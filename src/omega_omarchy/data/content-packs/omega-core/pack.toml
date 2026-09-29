@@ -2,7 +2,7 @@ id = "omega-core-1"
 version = "1.0.0"
 schemaVersion = "1.0.0"
 gameSchemaVersion = "1.0.0"
-generatorVersion = "3.16.0"
+generatorVersion = "3.17.0"
 license = "LicenseRef-Omega-Private-Alpha"
 authors = ["Omega Omarchy contributors"]
 entryPoints = ["chapters/corrupted-install.json"]
@@ -11,7 +11,7 @@ loadAfter = []
 loadBefore = []
 loadOrder = 0
 capabilities = ["chapter-profile"]
-contentDigest = "sha256:f919267d29d78fd8e2700df9203f34459dd108f330ac37ffc9068b241cc9e7ea"
+contentDigest = "sha256:f83d34f0445a85513e92a5c6e037a0710653d1f253d4c505ae61d29d0ec0bc4d"
 
 [[files]]
 path = "ATTRIBUTION.md"

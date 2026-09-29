@@ -40,6 +40,8 @@ toolchain produced the same SHA-256 during the 2026-08-29 engineering probe.
 architecture, and runtime-asset
 digest. `DEPENDENCIES.json` records resolved direct runtime versions and copied
 license files.
+The archive name and application-version receipt follow the checked-out game's
+version, so stale editable-install metadata cannot mislabel a development build.
 
 The v2 archive format preserves PyInstaller's relative internal shared-library
 links instead of duplicating their targets. The writer resolves every link

@@ -5,11 +5,15 @@ maintainer owns ordering, scope, canon, and release decisions.
 
 ## Current checkpoint
 
-The development branch uses generator `3.16.0`, with wider Chapter 1 maps,
+The development branch uses generator `3.17.0`, with wider Chapter 1 maps,
 rider-operated hoists, a workshop crossing that rewards construction, and nine
 route shapes. The new underpass offers a low slide/cache lane beneath a guarded
-roof that can be reached by a normal jump. The browser workshop can run
-disposable drafts through the real simulation and export/replay inputs.
+roof that can be reached by a normal jump. The Walled Garden now has a dedicated
+hanging-garden grammar with suspended courts, vine climbs, split canopies and
+hidden glass bridges. Construction opens physical ascents with rewards and
+rest landings; new worlds no longer award a portal for each useful edit.
+The browser workshop can run disposable single-map campaign drafts through the
+real simulation and export/replay inputs, including construction walkthroughs.
 All eleven current mobs have authored pose
 frames across the three detail tiers. Boss-rendering performance work has
 measured native/browser evidence in `docs/evidence`.

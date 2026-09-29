@@ -1,0 +1,124 @@
+# Physical construction and hanging gardens — September 29, 2026
+
+Development branch: `dev/wider-vertical-chapter`. Generator: `3.17.0`.
+This is a development checkpoint, not a production deployment or a claim that
+all six chapters have passed human playtesting.
+
+## Player-facing changes
+
+- The Walled Garden has its own suspended-route grammar: vine stairs, courts,
+  split canopies and hidden bridges. Primary terraces rise up to 28 tiles above
+  the roots; side climbs and return ladders make the vertical space playable.
+- New campaign maps, hardware islands and the Cow Level offer physical upper
+  ascents. A nine-cell ladder break fits the construction budget. Building,
+  climbing and collecting the cache earns its item and a 300-point bonus.
+  Rest landings contain further tools. New edits do not manufacture portals.
+- The editor supports held painting, accelerating cursor movement, undo/redo,
+  distinct placement/change budgets, and a cache marker. Route forecasting,
+  preparation and sealing run cooperatively. Sealing can be cancelled before
+  terrain, score or rewards are committed.
+- Hardware terminals have stable landing aprons. Island validation no longer
+  invents a local shortcut between terminals that actually lead to other maps.
+- The browser workshop supports disposable single-map campaign drafts and
+  construction starts. Linked hardware islands remain a native review task.
+
+The generator/content update requires a fresh world for these layouts. Saves
+retain their original content identity; no silent migration is performed. The
+legacy ring-portal traversal code remains available for legacy-format worlds.
+
+## Determinism and correctness
+
+Camera easing now advances with simulation ticks, never drawing calls. A test
+compares otherwise identical runs with zero, one and two renders per tick.
+Cooperative checks retain the same tick schedule with cold and warm caches.
+
+The browser importer preserves the recording's original JSON representation.
+Transient replay hashes round floats to nine decimal places: Chromium/native
+math produced an animated angle of `0.009405790379377013` versus
+`0.00940579037937701`. Fixture, content and world hashes remain exact. A new test
+checks that a 0.001-pixel motion still changes the state hash. Final-state
+snapshots make mismatches diagnosable instead of returning only a failed hash.
+
+The ordinary-input Garden recording builds its ladder, returns to action,
+climbs and collects its bonus. Native cold/warm replay and Chromium/WebAssembly
+playback have returned matching final-state hashes. This qualifies that route;
+it does not establish whole-chapter pacing or controller-hardware feel.
+
+A second ordinary-input recording completed Goliath's chapter from its spawn,
+including the cyborg penguin, duel, two proxies and cinematic transition.
+Its 9,177 ticks also finished with a verified native/WebAssembly final state.
+This is one seed with an automated controller, not full later-campaign playtest
+coverage. Package Wilderness completed under the simpler probe. Other probes
+stalled on route choices or exhausted the BS meter and remain unqualified.
+A Garden probe climbed all thirteen main terraces with ordinary movement, but
+exhausted its BS meter in the boss fight. These chapter-start probes begin with
+fresh progress rather than a full campaign's accumulated helpers and inventory;
+they do not justify a combat rebalance by themselves.
+
+## Performance observations
+
+Native measurements on this host, with rendering and audio excluded:
+
+| Work | Before | After |
+| --- | ---: | ---: |
+| Largest construction-entry simulation step, cold | 689 ms | 21 ms |
+| Largest construction-seal simulation step, cold | 1,797 ms | 31 ms |
+| Paint step median | 2.16 ms | 2.15 ms |
+| Seal-check median, cold | One blocking call | 3.39 ms per step |
+
+These are observations from the same route and host, not browser FPS guarantees.
+Sealing deliberately finishes over several frames; the player can cancel it.
+The cold path includes warming jump geometry. The warm run's entry maximum was
+17 ms and sealing maximum 32 ms. Timing varies with host load; painting remains
+roughly the same cost in the cold comparison.
+
+Landing indexing and row-packed collision masks retain the original swept jump
+cells, including one-way ceilings and ladder crossings. Six original/repaired
+Chapter 1, Garden and Singularity maps returned identical reachable-node sets;
+their native graph checks were about 3–4.6 times faster. Randomized boundary,
+solid, ceiling and crossing cases also compare packed sweeps with the original
+cell-wise implementation.
+
+## Reproduction and remaining qualification
+
+```sh
+./scripts/omega editor --play --seed omega-fixture-1 \
+  --chapter corrupted-install --chapter walled-garden --port 8863
+.venv/bin/python tools/review_construction_routes.py \
+  .local/chapter-one-atlas/chapters.json --out .local/garden-replay.json
+.venv/bin/python tools/benchmark_construction.py .local/garden-replay.json
+.venv/bin/python tools/check_campaign_routes.py --count 12
+```
+
+The final seed sweep checked 120 chapter/island maps over twelve seeds and all
+three difficulties: required generation checks passed; upper entrances stayed
+locked initially; each authored repair reached its cache and upper landings.
+Moving-object timing and combat pressure are not proven by that static graph.
+
+Current raw receipts, replay, timing samples and qualification logs are in
+`.local/closeout-review/`. The development coordination packet is
+`develish packet -s game-closeout -i campaign-play`.
+
+The local portable Linux development archive passed checksum, packaged-asset,
+version and content-pack lifecycle verification. It also completed a 120-tick
+headless launch with networking, the source checkout and system Python
+executables unavailable, and its assets mounted read-only. Its world identity
+matched the source build. The archive uses the checked-out application version;
+the builder previously read stale editable-install metadata on this host.
+
+This package has a dirty-tree development receipt. The isolated run still uses
+the host's kernel and shared libraries, so it is not an independent clean-machine
+qualification. Generic UI font discovery fell back to pygame's default without
+`fc-list`; credit fonts are bundled separately. Check UI font consistency during
+the independent-machine review.
+
+The full release gate passed: **951 tests passed, one skipped**, both content
+packs validated, identity and campaign receipts matched, the headless game
+launched and the public web bundle built successfully. The skipped integration
+test requires an external Limitless example catalog. Six editor JavaScript
+checks also passed.
+After a final fix preventing held painting from repeating feedback at the map
+edge, all **83 focused construction, editing and gameplay checks** passed.
+Fresh-player pacing, full later-chapter ordinary-input runs, physical controller
+review, clean-machine native packaging and the independent public-cutover gates
+remain separate qualification work.

@@ -25,12 +25,14 @@
       chapterId: active.record.chapter.chapterId, baseDigest: active.record.baseDigest, tiles: active.history.tiles,
       changeCount: active.history.changes().length };
   }
-  async function play(payload) {
+  async function play(payload, recordedText = null) {
     if (location.protocol === "file:") throw Error("Serve this workshop over HTTP to play drafts.");
-    if (active.record.chapter.chapterId !== "corrupted-install") throw Error("Play draft currently supports Chapter 1.");
+    if (active.record.chapter.maps?.length) throw Error("This chapter uses linked maps; review it in the native campaign.");
     const response = await fetch("rehearsal/index.html", {method: "HEAD"});
     if (!response.ok) throw Error("Build the draft player: scripts/review-chapter-one.py --play --serve");
-    sessionStorage.setItem("omega-workshop-play", JSON.stringify(payload));
+    // Preserve Python's exact number representation in hashed recordings
+    // (for example 1.0). Parsing and re-stringifying through JS changes it.
+    sessionStorage.setItem("omega-workshop-play", recordedText ?? JSON.stringify(payload));
     $("play-dialog").showModal();
     $("draft-player").src = "rehearsal/";
   }
@@ -48,9 +50,10 @@
     try {
       const file = event.target.files[0]; if (!file) return;
       if (file.size > 8 * 1024 * 1024) throw Error("Replay exceeds 8 MiB.");
-      const payload = JSON.parse(await file.text());
+      const recordedText = await file.text();
+      const payload = JSON.parse(recordedText);
       checkedDraftTiles(payload.fixture?.draft, active.record);
-      await play(payload);
+      await play(payload, recordedText);
     } catch (error) { status(error.message); }
     event.target.value = "";
   };
@@ -143,7 +146,8 @@
     $("map-info").textContent = `${rows[0].length} × ${rows.length} tiles · generator ${data.generatorVersion}`;
     for (const option of $("play-start").options) {
       const route = {hoist: "spire", workshop: "workshop", underpass: "underpass"}[option.value];
-      option.disabled = Boolean(route && !active.record.chapter.placements?.some(s => s.route === route));
+      option.disabled = Boolean(route && !active.record.chapter.placements?.some(s => s.route === route)) ||
+        (option.value === "construction" && !active.record.chapter.upperTraversal?.ascents?.length);
     }
     if ($("play-start").selectedOptions[0]?.disabled) $("play-start").value = "spawn";
     // An in-flight response from a previous visit must not overwrite this view.
@@ -283,7 +287,8 @@
 
   async function request(path, rows) {
     if (location.protocol === "file:") throw Error("Live checks need the local server. Run ./scripts/omega editor and open its editor link.");
-    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tiles: rows }) });
+    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tiles: rows, upperMode: active.record.chapter.upperTraversal?.mode }) });
     if (!response.headers.get("content-type")?.includes("application/json")) throw Error("This server has no traversal checker. Run ./scripts/omega editor and open its editor link.");
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "The traversal checker could not read this map.");

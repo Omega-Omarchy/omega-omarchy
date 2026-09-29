@@ -62,7 +62,9 @@ def test_web_stage_contains_authoritative_runtime_and_bounded_art(tmp_path, rehe
     for fidelity in ("sixteen-bit", "high", "ultra"):
         assert (stage / "assets/fidelity" / fidelity / "enemies/cache-gremlin-frame-3.png").is_file()
         backgrounds = stage / "assets" / "fidelity" / fidelity / "bg"
-        assert {path.name for path in backgrounds.iterdir()} == set(WEB_BACKGROUNDS)
+        assert {path.name for path in backgrounds.iterdir()} == (
+            {"corrupted", "cow", "wilderness", "front", "garden", "singularity", "goliath"}
+            if rehearsal else set(WEB_BACKGROUNDS))
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is a web-build prerequisite")

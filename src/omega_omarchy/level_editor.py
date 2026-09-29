@@ -42,7 +42,8 @@ def validate_draft(payload: Any) -> dict[str, Any]:
     reached = reachable_from(tiles, find_spawn(tiles))
     upper = None
     upper_reached = set()
-    if len(tiles) > SKYWAY_BARRIER and set(tiles[SKYWAY_BARRIER]) == {"K"}:
+    if len(tiles) > SKYWAY_BARRIER and (set(tiles[SKYWAY_BARRIER]) == {"K"}
+                                       or payload.get("upperMode") == "construction"):
         # Drafts carry tile geometry, so infer landing cells rather than
         # trusting stale generation metadata after the author edits a deck.
         entries = [[x, y - 1] for y, row in enumerate(tiles[:SKYWAY_BARRIER]) for x, cell in enumerate(row)

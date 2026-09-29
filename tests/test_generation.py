@@ -62,7 +62,7 @@ def test_chapter_one_is_large_procedural_with_optional_logo_and_secret():
     tiles = chapter["tiles"]
     assert chapter["height"] >= 18
     assert chapter["width"] >= 256
-    assert chapter["algorithm"] == "macro-route-v13-descent-skyways"
+    assert chapter["algorithm"] == "macro-route-v14-built-ascents"
     assert chapter["height"] >= 60
     assert chapter["macroSectors"] >= 6
     assert chapter["recipeCount"] >= 4
@@ -94,7 +94,7 @@ def test_procedural_seeds_change_geometry_but_reproduce_exactly():
     assert first.chapters[0]["tiles"] == repeat.chapters[0]["tiles"]
     assert first.chapters[0]["tiles"] != other.chapters[0]["tiles"]
     assert all(chapter["width"] >= 256 for chapter in first.chapters)
-    assert first.receipt["generatorAlgorithm"] == "macro-route-v13-descent-skyways"
+    assert first.receipt["generatorAlgorithm"] == "macro-route-v14-built-ascents"
 
 
 def test_macro_levels_include_sparse_steps_and_low_ground_without_touching_anchors():
@@ -102,6 +102,12 @@ def test_macro_levels_include_sparse_steps_and_low_ground_without_touching_ancho
     for chapter in world.chapters:
         contours = chapter["groundContours"]
         assert chapter["groundContourCount"] == len(contours)
+        if chapter["chapterId"] == "walled-garden":
+            # Hanging routes own their root beds and ladder landings instead
+            # of scattering generic ground obstacles underneath them.
+            assert not contours
+            assert max(section["rise"] for section in chapter["placements"]) >= 24
+            continue
         assert {entry["kind"] for entry in contours} == {"step", "low"}
         floor = chapter["height"] - 4
         tiles = chapter["tiles"]
@@ -141,6 +147,17 @@ def test_hardware_chapter_is_split_by_unique_ethernet_and_wifi_edges():
     assert len(operations) == len(set(operations)) == 6
     assert sum(row.count("N") for row in chapter["tiles"]) == 6
     assert chapter["reachability"]["bossReachableWithoutRare"]
+
+    for spec in chapter["maps"]:
+        rows = spec["tiles"]
+        for portal in spec["portals"]:
+            x, y = portal["x"], portal["y"]
+            direction = 1 if x == 0 else -1
+            for offset in range(5):
+                column = x + offset * direction
+                assert rows[y + 1][column] in "#="
+                if offset < 2:  # Enough room to leave the trigger completely and turn around.
+                    assert rows[y][column] not in "#=IBDM" and rows[y - 1][column] not in "#=IBD"
 
 
 def test_edit_pickups_have_a_two_tile_ladder_moat_and_pits_contain_corrupt_code():

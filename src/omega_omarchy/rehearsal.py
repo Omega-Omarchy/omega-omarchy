@@ -9,6 +9,7 @@ from dataclasses import asdict, fields, replace
 import json
 
 from .canonical import sha256_json
+from .campaign import CAMPAIGN_ROSTER
 from .generation import SealedWorld
 from .identity import GENERATOR_VERSION, WorldIdentity
 from .physics import InputState
@@ -17,6 +18,7 @@ from .sim import GameSim
 FORMAT = "omega-rehearsal-v1"
 MAX_TICKS = 60 * 60 * 15
 INPUTS = tuple(field.name for field in fields(InputState))
+STATE_DECIMALS = 9
 
 
 class DraftGameSim(GameSim):
@@ -45,8 +47,8 @@ def checked_draft(record, draft):
             or draft.get("seed") != record.get("seed")
             or draft.get("chapterId") != chapter.get("chapterId")):
         raise ValueError("Draft identity differs from this map or generator.")
-    if chapter.get("chapterId") != "corrupted-install" or chapter.get("maps"):
-        raise ValueError("Play draft currently supports Chapter 1's single playfield.")
+    if chapter.get("chapterId") not in {spec.id for spec in CAMPAIGN_ROSTER} or chapter.get("maps"):
+        raise ValueError("Play draft supports campaign chapters with a single playfield.")
     if (not isinstance(rows, list) or len(rows) != len(base)
             or not 5 <= len(rows) <= 160 or not 8 <= len(base[0]) <= 640
             or any(not isinstance(row, str) or len(row) != len(base[0])
@@ -59,8 +61,8 @@ def checked_draft(record, draft):
     return list(rows)
 
 
-def state_digest(sim):
-    return sha256_json({"tick": sim.tick, "scene": sim.scene,
+def state_record(sim):
+    return {"tick": sim.tick, "scene": sim.scene,
                         "body": asdict(sim.body) if sim.body else None,
                         "tiles": sim.tiles, "entities": [asdict(e) for e in sim.entities],
                         "camera": [sim.cam_x, sim.cam_y],
@@ -68,7 +70,44 @@ def state_digest(sim):
                         "battleQueue": sim.battle_queue, "battleDelay": sim.battle_delay_ticks,
                         "projectiles": sim.projectiles, "enemyProjectiles": sim.enemy_projectiles,
                         "editOps": sim.edit_ops,
-                        "progress": sim.progress_record()})
+                        "progress": sim.progress_record()}
+
+
+def state_digest(sim):
+    return sha256_json(normalized_state(state_record(sim)))
+
+
+def normalized_state(value):
+    """Ignore sub-nanopixel native/wasm libm noise, not gameplay differences.
+
+    This applies only to transient replay state. World/fixture/content identity
+    remains byte-exact and uses the normal canonical serializer unchanged.
+    """
+    if isinstance(value, float):
+        rounded = round(value, STATE_DECIMALS)
+        return 0.0 if rounded == 0 else rounded
+    if isinstance(value, dict):
+        return {key: normalized_state(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [normalized_state(item) for item in value]
+    return value
+
+
+def first_state_difference(expected, actual, path=""):
+    """Small, local diagnostic for a failed workshop replay."""
+    if expected == actual:
+        return ""
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        for key in sorted(set(expected) | set(actual)):
+            result = first_state_difference(expected.get(key), actual.get(key), f"{path}.{key}".lstrip("."))
+            if result:
+                return result
+    elif isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual):
+        for index, (left, right) in enumerate(zip(expected, actual)):
+            result = first_state_difference(left, right, f"{path}[{index}]")
+            if result:
+                return result
+    return f"{path}: expected {str(expected)[:60]}, got {str(actual)[:60]}"
 
 
 class Rehearsal:
@@ -86,6 +125,12 @@ class Rehearsal:
             raise ValueError("Rebuild the workshop for this generator version.")
         chapter = deepcopy(record["chapter"])
         chapter["tiles"] = rows
+        chapter_index = next(i for i, spec in enumerate(CAMPAIGN_ROSTER) if spec.id == chapter["chapterId"])
+        chapters = deepcopy(record.get("worldChapters") or [record["chapter"]])
+        if (chapter_index >= len(chapters) or chapters[chapter_index].get("chapterId") != chapter["chapterId"]
+                or chapters[chapter_index].get("tiles") != record["chapter"]["tiles"]):
+            raise ValueError("This campaign draft needs its original world context.")
+        chapters[chapter_index] = chapter
         settings = deepcopy(record.get("settings") or {})
         settings.update(limitlessEnabled=False)
         quality = self.fixture.get("quality", settings.get("quality") or "high")
@@ -93,7 +138,7 @@ class Rehearsal:
             raise ValueError("Unknown draft detail setting.")
         settings["quality"] = quality
         self.sim = DraftGameSim.new(identity.seed)
-        self.sim.world = SealedWorld(identity, [chapter], {}, deepcopy(record.get("character") or {}), settings)
+        self.sim.world = SealedWorld(identity, chapters, {}, deepcopy(record.get("character") or {}), settings)
         self.sim.settings = settings
         from .presentation import apply_presentation, migrate_quality
         self.sim.quality = str(settings.get("quality") or "high")
@@ -102,11 +147,18 @@ class Rehearsal:
         self.sim._restore_audio()
         self.sim._restore_accessibility()
         self.sim.web_chapter_one = True
-        self.sim._load_chapter(0)
+        self.sim._load_chapter(chapter_index)
         self.sim.scene = "action"
         start = self.fixture.get("start", "spawn")
         if start in {"hoist", "boss"}:
             self.sim.dev_warp(start)
+        elif start == "construction":
+            ascents = chapter.get("upperTraversal", {}).get("ascents", [])
+            if not ascents:
+                raise ValueError("This map has no construction ascent.")
+            x, y = ascents[0]["trigger"]
+            self.sim.body = replace(self.sim.body, x=x * 16 + 3, y=(y + 1) * 16 - self.sim.body.height)
+            self.sim._snap_camera()
         elif start == "workshop":
             from .chapter_design import workshop_layout
             section = next((s for s in chapter["placements"] if s["route"] == "workshop"), None)
@@ -133,6 +185,7 @@ class Rehearsal:
                 or any(type(mask) is not int or not 0 <= mask < (1 << len(INPUTS)) for mask in self.replay)):
             raise ValueError("Invalid replay input stream (15 minute limit).")
         self.expected = payload.get("finalDigest")
+        self.expected_state = payload.get("finalState")
         self.finished = False
 
     def input(self, inp):
@@ -155,7 +208,8 @@ class Rehearsal:
 
     def export(self):
         return {"format": FORMAT, "fixture": self.fixture, "fixtureDigest": self.identity,
-                "inputs": self.frames, "finalDigest": state_digest(self.sim)}
+                "inputs": self.frames, "finalDigest": state_digest(self.sim),
+                "stateDecimals": STATE_DECIMALS, "finalState": normalized_state(state_record(self.sim))}
 
     def browser_input(self, inp):
         from platform import window
@@ -174,6 +228,8 @@ class Rehearsal:
             status = f"{'Replay' if self.replay is not None else 'Recording'} - {len(self.frames) / 60:.1f}s - {self.sim.scene}"
             if self.finished:
                 verdict = "no reference state" if self.expected is None else ("state verified" if self.expected == state_digest(self.sim) else "STATE MISMATCH")
+                if verdict == "STATE MISMATCH" and isinstance(self.expected_state, dict):
+                    verdict += " - " + first_state_difference(normalized_state(self.expected_state), normalized_state(state_record(self.sim)))
                 status = ("Replay complete - " + verdict) if self.replay is not None else "Recording complete - export replay or return to editor"
             window.omegaDraftStatus = status
         return result

@@ -32,7 +32,10 @@ from .combat import (
 )
 from .generation import SealedWorld, generate_world
 from .edit_challenge import cache_goal
-from .reachability import normalize_ladder_tiles, reachable_from
+from .reachability import (
+    ROUTE_CHECK_NODES, finish_search, normalize_ladder_tiles, prepare_jump_geometry_steps,
+    reachable_from, reachability_steps,
+)
 from .skyway import add_skyway
 from pathlib import Path
 
@@ -57,7 +60,7 @@ from .save import (
     validate_save,
     write_save,
 )
-from .zone_delta import MAX_OPS, MAX_PLACED, apply_delta, apply_operations, make_delta, revert_delta
+from .zone_delta import MAX_OPS, MAX_PLACED, apply_operations, make_delta_steps, revert_delta
 from .limitless_adapter import adopt_decision, build_request, contribute, query_before_work, LimitlessDecisionError, limitless_available
 from .omega_codes import encode_text, decode_text, seed_payload, OmegaCodeError
 from .omarchy_adapter import load_omarchy_theme, theme_to_game_palette
@@ -344,6 +347,8 @@ class GameSim:
     combat: CombatState | None = None
     editing: bool = False
     edit_ops: list[dict[str, Any]] = field(default_factory=list)
+    edit_redo: list[dict[str, Any]] = field(default_factory=list)
+    _edit_effective_cache: tuple | None = field(default=None, repr=False)
     edit_cursor: tuple[int, int] = (0, 0)
     messages: list[str] = field(default_factory=list)
     oligarchy: bool = False
@@ -398,6 +403,11 @@ class GameSim:
     edit_reachable: set[tuple[int, int]] = field(default_factory=set)
     edit_new_reachable: set[tuple[int, int]] = field(default_factory=set)
     edit_goal_ready: bool = False
+    edit_forecast_job: Any = field(default=None, repr=False)
+    edit_forecast_delay: int = 0
+    edit_preparation_job: Any = field(default=None, repr=False)
+    edit_preparation_result: Any = field(default=None, repr=False)
+    edit_seal_job: Any = field(default=None, repr=False)
     edit_move_cooldown: int = 0
     edit_move_direction: tuple[int, int] = (0, 0)
     edit_hold_ticks: int = 0
@@ -1780,7 +1790,6 @@ class GameSim:
         if 0 <= self.secret_map_index < len(self.chapter_map_tiles):
             return self.secret_map_index
         spec = self._cow_level_spec()
-        spec["tiles"], spec["upperTraversal"] = add_skyway(list(spec["tiles"]), self.world.identity.seed + ":cow", "cow", pad=False)
         # An optional workshop shelf by the far exit keeps the cannon's
         # launch lane clear while giving this independently mounted map access.
         rows = list(spec["tiles"])
@@ -1788,7 +1797,9 @@ class GameSim:
         for x in range(ex - 2, ex + 3):
             rows[ey + 1] = rows[ey + 1][:x] + "=" + rows[ey + 1][x + 1:]
         rows[ey] = rows[ey][:ex] + "O" + rows[ey][ex + 1:]
-        spec["tiles"] = rows
+        construction = bool(self.chapter_map_upper and self.chapter_map_upper[0].get("mode") == "construction")
+        spec["tiles"], spec["upperTraversal"] = add_skyway(rows, self.world.identity.seed + ":cow", "cow",
+                                                         pad=False, construction=construction)
         tiles = list(spec["tiles"])
         entities = self._entities_for_map(tiles, self.chapter, spec, self.chapter_index)
         floor = COW_LEVEL_FLOOR
@@ -1997,6 +2008,20 @@ class GameSim:
     def _snap_camera(self) -> None:
         self.cam_x, self.cam_y = self.camera_target()
 
+    def _tick_camera(self) -> None:
+        """Advance once per simulation frame, independent of drawing/pausing."""
+        if self.body is None or not self.tiles:
+            return
+        if self.scene in {"installer", "prologue", "stage-map", "chapter-credits", "oligarchy", "ending", "credits"}:
+            return
+        if self.scene == "network" and self.network_protocol != "skyway":
+            return
+        if self.scene == "level-intro" and self.level_intro_ticks < LEVEL_INTRO_WORLD_REVEAL_TICK:
+            return
+        target_x, target_y = self.camera_target()
+        self.cam_x += (target_x - self.cam_x) * 0.14
+        self.cam_y += (target_y - self.cam_y) * 0.14
+
     def _activate_map(
         self,
         index: int,
@@ -2074,6 +2099,10 @@ class GameSim:
             self._spawn_omega_door()
         self.editing = False
         self.edit_ops = []
+        self.edit_redo = []
+        self.edit_forecast_job = None
+        self.edit_preparation_job = self.edit_preparation_result = self.edit_seal_job = None
+        self._edit_effective_cache = None
         self.edit_player_ghost = None
         self.edit_reward = None
         self.edit_baseline_reachable = set()
@@ -2334,6 +2363,10 @@ class GameSim:
         return copy.format(character_name=self.character_name)
 
     def step(self, inp: InputState, *, frame_seconds: float = 1 / 60) -> None:
+        self._step_state(inp, frame_seconds=frame_seconds)
+        self._tick_camera()
+
+    def _step_state(self, inp: InputState, *, frame_seconds: float = 1 / 60) -> None:
         self.tick += 1
         if self.audio_caption_ticks > 0:
             self.audio_caption_ticks -= 1
@@ -4467,16 +4500,34 @@ class GameSim:
         self.flight_ticks = FLIGHT_TICKS
         self.flight_direction = "out"
         self.editing = False
+        self.edit_preparation_result = None
+        rows, start, map_index = list(self.tiles), self._tile_under_player(), self.map_index
+        def prepare():
+            yield from prepare_jump_geometry_steps()
+            baseline = yield from reachability_steps(rows, start, nodes_per_yield=ROUTE_CHECK_NODES,
+                                                     stable_yields=True, network_pairs=self.edit_network_pairs)
+            preview = normalize_ladder_tiles(rows)
+            reached = baseline if preview == rows else (yield from reachability_steps(
+                preview, start, nodes_per_yield=ROUTE_CHECK_NODES, stable_yields=True,
+                network_pairs=self.edit_network_pairs))
+            return (tuple(rows), start, map_index), baseline, preview, reached
+        self.edit_preparation_job = prepare()
         self.messages.append(f"{self.character_name} flies out of the playfield toward the edit view.")
 
     def _step_flight(self, inp: InputState) -> None:
+        if self.flight_direction == "out" and self.edit_preparation_job is not None:
+            try:
+                next(self.edit_preparation_job)
+            except StopIteration as done:
+                self.edit_preparation_result = done.value
+                self.edit_preparation_job = None
         self.flight_ticks = max(0, self.flight_ticks - 1)
         if self.flight_ticks <= 0:
             if self.flight_direction == "in":
                 self.scene = "action"
                 self.edit_player_ghost = None
                 self.messages.append(f"{self.character_name} lands back in the playfield.")
-            else:
+            elif self.edit_preparation_job is None:
                 self._enter_edit()
 
     def _begin_network_transition(self, entity: Entity) -> None:
@@ -4564,6 +4615,12 @@ class GameSim:
         max_y = len(self.tiles) - 1
         return min_x, min_y, max_x, max_y
 
+    @property
+    def edit_network_pairs(self) -> bool:
+        # On a mounted hardware island, both terminals lead to other maps.
+        # Pairing those local N glyphs would invent a shortcut across it.
+        return not bool(self.chapter.get("maps"))
+
     @staticmethod
     def _rect_cells(x: float, y: float, width: float, height: float) -> set[tuple[int, int]]:
         right = x + width - 1e-6
@@ -4617,6 +4674,8 @@ class GameSim:
                 for offset in (-2, -1, 0, 1)}
 
     def _begin_return_flight(self) -> None:
+        self.edit_forecast_job = None
+        self.edit_preparation_job = self.edit_preparation_result = self.edit_seal_job = None
         self.editing = False
         self.scene = "flight"
         self.flight_direction = "in"
@@ -4630,6 +4689,7 @@ class GameSim:
         min_x, min_y, max_x, max_y = self._edit_bounds()
         self.edit_cursor = (max(min_x, min(max_x, tx)), max(min_y, min(max_y, ty - 4)))
         self.edit_ops = []
+        self.edit_redo = []
         self.edit_tile_index = 0
         self.edit_move_cooldown = 0
         self.edit_move_direction = (0, 0)
@@ -4642,15 +4702,37 @@ class GameSim:
         self.zone_history = [list(self.tiles)]
         self.edit_start = (tx, ty)
         self.edit_goal_ready = False
-        self.edit_baseline_reachable = reachable_from(self.tiles, self.edit_start)
+        prepared = self.edit_preparation_result
+        if prepared is not None and prepared[0] != (tuple(self.tiles), self.edit_start, self.map_index):
+            prepared = None
+        self.edit_preparation_job = self.edit_preparation_result = None
+        self.edit_baseline_reachable = set(prepared[1]) if prepared else reachable_from(
+            self.tiles, self.edit_start, network_pairs=self.edit_network_pairs)
         occupied = self.edit_reserved_cells() | {(e.x, e.y) for e in self.entities if e.alive}
         upper = self.active_upper_route
-        self.edit_reward = None if upper else cache_goal(self.tiles, self.edit_start, self._edit_bounds(), occupied, self.edit_baseline_reachable)
-        if self.edit_reward:
+        self.edit_reward = None
+        if upper.get("mode") == "construction":
+            goals = {tuple(ascent["goal"]) for ascent in upper.get("ascents", [])}
+            targets = [e for e in self.entities if e.alive and e.kind == "item"
+                       and (e.x, e.y) in goals and (e.x, e.y) not in self.edit_baseline_reachable
+                       and min_x <= e.x <= max_x]
+            if targets:
+                target = min(targets, key=lambda e: abs(e.x - tx) + abs(e.y - ty))
+                self.edit_reward = (int(target.x), int(target.y))
+                target.extra.update(edit_reward=True, edit_pending=True, edit_existing=True)
+        if not self.edit_reward and (not upper or upper.get("mode") == "construction"):
+            self.edit_reward = cache_goal(self.tiles, self.edit_start, self._edit_bounds(), occupied, self.edit_baseline_reachable)
+            new_reward = self.edit_reward is not None
+        else:
+            new_reward = False
+        if new_reward:
             reward_x, reward_y = self.edit_reward
             item = COMMON_ITEMS[(self.chapter_index + reward_x) % len(COMMON_ITEMS)]
             self.entities.append(Entity("item", reward_x, reward_y, extra={"item": item, "edit_reward": True, "edit_pending": True}))
-        self._refresh_edit_routes()
+        if prepared:
+            self._finish_edit_forecast(prepared[2], prepared[3])
+        else:
+            self._refresh_edit_routes()
         self.messages.append(
             f"Edit view: {self.prompt_binding('action')} place · "
             f"{self.prompt_binding('item')} erase · {self.prompt_binding('turn')} tile type · "
@@ -4692,6 +4774,12 @@ class GameSim:
         upper = self.active_upper_route
         if not upper or not self.edit_goal_ready:
             return
+        if upper.get("mode") == "construction":
+            # New worlds gain access through the player's actual terrain.
+            # Old sealed worlds retain their authored ring portals.
+            upper["unlocked"] = any(tuple(point) in self.edit_reachable for point in upper["entries"])
+            self._store_upper_route(upper)
+            return
         candidates = self._new_edit_landings(self.tiles)
         if not candidates:
             return
@@ -4701,6 +4789,10 @@ class GameSim:
         upper["lifts"] = [*upper.get("lifts", []), lift]
         upper["unlocked"] = True
         self.entities.extend(self._skyway_lift_pair(lift))
+        self._store_upper_route(upper)
+        self.note("collect")
+
+    def _store_upper_route(self, upper: dict[str, Any]) -> None:
         # Keep runtime-map metadata with the sealed chapter. Cow's ephemeral
         # map is persisted separately in progress along with its tile edits.
         chapter = dict(self.chapter)
@@ -4711,13 +4803,16 @@ class GameSim:
         elif self.map_index == 0:
             chapter["upperTraversal"] = dict(upper)
         self.world.chapters[self.chapter_index] = chapter
-        self.note("collect")
 
     def _refresh_edit_routes(self) -> None:
         # Sealing normalizes ladder ends. Forecast that same arrangement, and
         # recompute only after edits/undo/reset rather than on every frame.
         preview = normalize_ladder_tiles(self.tiles)
-        self.edit_reachable = reachable_from(preview, self.edit_start)
+        self._finish_edit_forecast(preview, reachable_from(preview, self.edit_start, network_pairs=self.edit_network_pairs))
+
+    def _finish_edit_forecast(self, preview, reached) -> None:
+        self.edit_forecast_job = None
+        self.edit_reachable = set(reached)
         self.edit_new_reachable = self.edit_reachable - self.edit_baseline_reachable
         was_ready = self.edit_goal_ready
         if self.edit_reward is not None:
@@ -4728,6 +4823,35 @@ class GameSim:
             self.messages.append("Route connected in the forecast. Seal, then try it in play.")
             self.note("ui")
 
+    def _queue_edit_forecast(self) -> None:
+        rows, start = list(self.tiles), self.edit_start
+        left, _, right, _ = self._edit_bounds()
+        left, right = max(0, left - 8), min(len(rows[0]), right + 9)
+        def forecast():
+            preview = normalize_ladder_tiles(rows)
+            yield
+            # An interactive forecast needs only this construction site plus
+            # one jump's margin. This proves local routes; a creative detour
+            # outside the view is checked against the entire map on sealing.
+            reached = yield from reachability_steps([row[left:right] for row in preview], (start[0] - left, start[1]),
+                                                    stable_yields=True, network_pairs=self.edit_network_pairs)
+            return preview, {(x + left, y) for x, y in reached}
+        self.edit_forecast_job = forecast()
+        self.edit_forecast_delay = 6
+        self.edit_goal_ready = False
+        self.edit_new_reachable = set()
+
+    def _tick_edit_forecast(self) -> None:
+        if self.edit_forecast_job is None:
+            return
+        if self.edit_forecast_delay:
+            self.edit_forecast_delay -= 1
+            return
+        try:
+            next(self.edit_forecast_job)
+        except StopIteration as done:
+            self._finish_edit_forecast(*done.value)
+
     def _finish_edit_reward(self, *, sealed: bool) -> None:
         for entity in self.entities:
             if not entity.extra.get("edit_pending"):
@@ -4737,12 +4861,25 @@ class GameSim:
                 # Collection is the proof and earns the bonus, even when the
                 # static forecast could not recognize a creative solution.
                 entity.extra["edit_route_bonus"] = True
-            else:
+            elif not entity.extra.pop("edit_existing", False):
                 entity.alive = False
+            else:
+                entity.extra.pop("edit_reward", None)
         if not sealed:
             self.edit_reward = None
 
     def _step_edit(self, inp: InputState) -> None:
+        if self.edit_seal_job is not None:
+            if inp.interact:
+                self.edit_seal_job = None
+                self.messages.append("Check cancelled. Continue building.")
+            else:
+                try:
+                    next(self.edit_seal_job)
+                except StopIteration:
+                    self.edit_seal_job = None
+            return
+        self._tick_edit_forecast()
         cx, cy = self.edit_cursor
         min_x, min_y, max_x, max_y = self._edit_bounds()
         direction = (int(inp.right or inp.right_pressed) - int(inp.left or inp.left_pressed),
@@ -4766,12 +4903,13 @@ class GameSim:
         if move_now:
             cx = max(min_x, min(max_x, cx + direction[0]))
             cy = max(min_y, min(max_y, cy + direction[1]))
+        cursor_moved = (cx, cy) != self.edit_cursor
         self.edit_cursor = (cx, cy)
         palette = ("=", "L", "^")
-        if inp.turn_pressed:
+        if inp.turn_pressed and not inp.interact:
             self.edit_tile_index = (self.edit_tile_index + 1) % len(palette)
             self.messages.append(f"Edit tile: {palette[self.edit_tile_index]}")
-        if inp.action_pressed:
+        if inp.action_pressed or (inp.action and cursor_moved):
             tile = palette[self.edit_tile_index]
             if (cx, cy) in self.edit_reserved_cells():
                 self.messages.append("Edit blocked: player and helper positions are protected.")
@@ -4781,7 +4919,8 @@ class GameSim:
             else:
                 op = {"op": "place", "x": cx, "y": cy, "tile": tile}
                 self.edit_ops.append(op)
-                if self._refresh_edit_preview():
+                if self._refresh_edit_preview(defer_routes=True):
+                    self.edit_redo.clear()
                     self.messages.append(f"Placed {tile} (unsealed).")
                 else:
                     self.edit_ops.pop()
@@ -4793,19 +4932,28 @@ class GameSim:
                 self.messages.append("Tile is already empty; budget unchanged.")
             else:
                 self.edit_ops.append({"op": "remove", "x": cx, "y": cy})
-                if self._refresh_edit_preview():
+                if self._refresh_edit_preview(defer_routes=True):
+                    self.edit_redo.clear()
                     self.messages.append("Removed tile (unsealed).")
                 else:
                     self.edit_ops.pop()
         if inp.customize:
             self.edit_ops = []
-            self._refresh_edit_preview()
+            self.edit_redo = []
+            self._refresh_edit_preview(defer_routes=True)
             self.messages.append("Edit reset to the untouched zone.")
             return
         if inp.interact and not inp.jump_pressed:
-            if self.edit_ops:
-                self.edit_ops.pop()
-                self._refresh_edit_preview()
+            if inp.turn and self.edit_redo:
+                op = self.edit_redo.pop()
+                self.edit_ops.append(op)
+                self._refresh_edit_preview(defer_routes=True)
+                self.messages.append("Last edit restored.")
+            elif inp.turn:
+                self.messages.append("Nothing to redo.")
+            elif self.edit_ops:
+                self.edit_redo.append(self.edit_ops.pop())
+                self._refresh_edit_preview(defer_routes=True)
                 self.messages.append("Last edit undone.")
             else:
                 self.tiles = list(self.original_tiles)
@@ -4815,7 +4963,9 @@ class GameSim:
                 self._begin_return_flight()
             return
         if inp.jump_pressed:
-            self._seal_edit()
+            self.edit_forecast_job = None
+            self.edit_seal_job = self._seal_edit_steps()
+            self.messages.append("Checking safe passage before sealing…")
 
     def effective_edit_ops(self) -> list[dict[str, Any]]:
         """Collapse edit history to one budgeted final mutation per cell.
@@ -4826,6 +4976,9 @@ class GameSim:
         placed during this event restores its budget point.
         """
 
+        key = (tuple(self.original_tiles), tuple(tuple(sorted(op.items())) for op in self.edit_ops))
+        if self._edit_effective_cache is not None and self._edit_effective_cache[0] == key:
+            return self._edit_effective_cache[1]
         edited = apply_operations(list(self.original_tiles), self.edit_ops)
         operations: list[dict[str, Any]] = []
         for y, (before_row, after_row) in enumerate(zip(self.original_tiles, edited)):
@@ -4836,7 +4989,12 @@ class GameSim:
                     operations.append({"op": "remove", "x": x, "y": y})
                 else:
                     operations.append({"op": "place", "x": x, "y": y, "tile": after})
+        self._edit_effective_cache = (key, operations)
         return operations
+
+    @property
+    def edit_placed_used(self) -> int:
+        return sum(op["op"] == "place" for op in self.effective_edit_ops())
 
     @property
     def edit_budget_used(self) -> int:
@@ -4845,7 +5003,7 @@ class GameSim:
         except (IndexError, KeyError, TypeError, ValueError):
             return MAX_OPS + 1
 
-    def _refresh_edit_preview(self) -> bool:
+    def _refresh_edit_preview(self, *, defer_routes: bool = False) -> bool:
         reserved = self.edit_reserved_cells()
         if any((int(op["x"]), int(op["y"])) in reserved for op in self.edit_ops):
             self.messages.append("Edit rejected: player and helper positions are protected.")
@@ -4864,11 +5022,20 @@ class GameSim:
             return False
         self.tiles = preview
         self.chapter_map_tiles[self.map_index] = self.tiles
-        self.zone_history.append(list(self.tiles))
-        self._refresh_edit_routes()
+        # Undo is operation-based; retaining a full campaign map for every
+        # cursor brush stroke needlessly grows browser memory.
+        self.zone_history[:] = [list(self.original_tiles), list(self.tiles)]
+        if defer_routes and effective:
+            self._queue_edit_forecast()
+        else:
+            self._refresh_edit_routes()
         return True
 
     def _seal_edit(self) -> None:
+        """Synchronous entry for headless callers; interactive play yields."""
+        finish_search(self._seal_edit_steps())
+
+    def _seal_edit_steps(self):
         assert self.world is not None
         operations = self.effective_edit_ops()
         if not operations:
@@ -4876,9 +5043,21 @@ class GameSim:
             self.messages.append("No changes to seal. Returning to play.")
             self._begin_return_flight()
             return
+        preview = normalize_ladder_tiles(self.tiles)
+        reached = yield from reachability_steps(preview, self.edit_start, nodes_per_yield=ROUTE_CHECK_NODES,
+                                                stable_yields=True, network_pairs=self.edit_network_pairs)
+        self._finish_edit_forecast(preview, reached)
+        anchors = {(x, y) for y, row in enumerate(self.original_tiles) for x, glyph in enumerate(row)
+                   if glyph in "SPHONX" and (x, y) in self.edit_baseline_reachable}
+        anchors.update((int(e.x), int(e.y)) for e in self.entities if e.alive and e.kind == "network"
+                       and (int(e.x), int(e.y)) in self.edit_baseline_reachable)
+        if not anchors <= reached:
+            self.messages.append("Keep a route to the pickups and exits. Undo or adjust the blocking tiles.")
+            self.error = "invalid-zone-delta"
+            return
         chapter = dict(self.chapter)
         if len(self.chapter_map_tiles) > 1:
-            self.tiles = normalize_ladder_tiles(self.tiles)
+            self.tiles = preview
             maps = [dict(spec) for spec in chapter.get("maps") or ()]
             if self.map_index < len(maps):
                 maps[self.map_index]["tiles"] = list(self.tiles)
@@ -4896,7 +5075,7 @@ class GameSim:
             self._begin_return_flight()
             return
         chapter["tiles"] = list(self.original_tiles)
-        delta, report = make_delta(
+        delta, report = yield from make_delta_steps(
             chapter,
             operations,
             world_digest=self.world.identity.digest(),
@@ -4907,7 +5086,9 @@ class GameSim:
             self.messages.append("Invalid arrangement: " + ",".join(report["errors"]))
             self.error = "invalid-zone-delta"
             return
-        updated = apply_delta(chapter, delta)
+        # Validation already produced these normalized tiles. Reapplying and
+        # renormalizing the same delta would repeat a whole-map scan here.
+        updated = {**chapter, "tiles": list(report["tiles"]), "activeDelta": delta.to_record()}
         self.tiles = list(updated["tiles"])
         self.chapter_map_tiles[self.map_index] = self.tiles
         self.world.chapters[self.chapter_index] = updated
@@ -5455,7 +5636,14 @@ class GameSim:
             if not 0 <= map_index < len(self.chapter_map_tiles):
                 continue
             rows = self.chapter_map_tiles[map_index]
-            if not (0 <= y < len(rows) and 0 <= x < len(rows[0])) or cache.get("item") not in COMMON_ITEMS:
+            if not (0 <= y < len(rows) and 0 <= x < len(rows[0])) or cache.get("item") not in ITEMS:
+                continue
+            # Authored construction caches already exist as ordinary items.
+            # Restore their bonus on that entity instead of duplicating it.
+            matching = next((e for e in self.chapter_map_entities[map_index]
+                             if e.alive and e.kind == "item" and (e.x, e.y) == (x, y)), None)
+            if matching is not None:
+                matching.extra.update(edit_reward=True, edit_route_bonus=True)
                 continue
             self.chapter_map_entities[map_index].append(Entity("item", x, y, extra={
                 "item": cache["item"], "edit_reward": True, "edit_route_bonus": True,
@@ -5562,7 +5750,8 @@ class GameSim:
             "inventory": list(self.inventory),
             "itemStrength": self.item_strength,
             "mapIndex": self.map_index,
-            "workshopSecret": ({"tiles": self.chapter_map_tiles[self.secret_map_index], "upperTraversal": self.chapter_map_upper[self.secret_map_index],
+            "workshopSecret": ({"tiles": (self.original_tiles if self.editing and self.map_index == self.secret_map_index
+                                           else self.chapter_map_tiles[self.secret_map_index]), "upperTraversal": self.chapter_map_upper[self.secret_map_index],
                                  "returnMap": self.secret_return_map, "returnPosition": list(self.secret_return_position)}
                                if 0 <= self.secret_map_index < len(self.chapter_map_upper) else None),
             "selectedItem": self.selected_item,

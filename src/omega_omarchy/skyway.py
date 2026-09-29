@@ -6,7 +6,7 @@ from math import ceil
 
 from .physics import AIR_JUMP_VEL, GRAVITY, JUMP_VEL, MAX_FALL, MAX_RUN, TILE
 from .rng import Streams
-from .reachability import reachable_from
+from .reachability import WALK_ON, normalize_ladder_tiles, reachable_from
 
 SKYWAY_HEIGHT = 20
 SKYWAY_BARRIER = 17
@@ -23,7 +23,8 @@ def arena_descent_clearance(height: int) -> int:
     return ceil(airborne_ticks * MAX_RUN / TILE) + 3
 
 
-def add_skyway(tiles: list[str], seed: str, chapter_id: str, *, pad: bool = True) -> tuple[list[str], dict]:
+def add_skyway(tiles: list[str], seed: str, chapter_id: str, *, pad: bool = True,
+               construction: bool = False, network_pairs: bool = True) -> tuple[list[str], dict]:
     """Reserve the top screen for an optional connected route.
 
     K is a one-way ceiling with no visible terrain or support from above.
@@ -35,7 +36,8 @@ def add_skyway(tiles: list[str], seed: str, chapter_id: str, *, pad: bool = True
     if not pad and any(cell != "." for row in canvas[:SKYWAY_HEIGHT] for cell in row):
         raise ValueError("Skyway requires an empty upper screen.")
     rng = Streams(f"{seed}:skyway:{chapter_id}:{width}")["layout"]
-    canvas[SKYWAY_BARRIER] = ["K"] * width
+    if not construction:
+        canvas[SKYWAY_BARRIER] = ["K"] * width
     boss_columns = [xx for row in tiles for xx, cell in enumerate(row) if cell == "X"]
     gate_x = max(2, min(boss_columns) - 12) if boss_columns else width
     # Leave a clear descent before the arena. Tiny editor fixtures still get
@@ -72,25 +74,157 @@ def add_skyway(tiles: list[str], seed: str, chapter_id: str, *, pad: bool = True
     # Each module begins on a solid visible pad. Lifts always arrive here,
     # including when the module's middle is an invisible platform.
     entries = [[deck["x"], deck["y"] - 1] for deck in decks]
-    return ["".join(row) for row in canvas], {
-        "version": 3, "barrierY": SKYWAY_BARRIER, "height": SKYWAY_HEIGHT,
+    spec = {
+        "version": 4 if construction else 3,
+        "mode": "construction" if construction else "portal",
+        "networkPairs": network_pairs,
+        "barrierY": SKYWAY_BARRIER, "height": SKYWAY_HEIGHT,
         "approachClearanceTiles": clearance,
         "endX": end_x, "bossGateX": gate_x if boss_columns else None,
         "decks": decks, "branches": branches, "entries": entries, "lifts": [],
         "unlocked": False,
     }
+    rows = ["".join(row) for row in canvas]
+    if construction:
+        rows, spec["ascents"] = construction_ascents(rows, spec)
+    return rows, spec
+
+
+def construction_ascents(tiles: list[str], spec: dict, *, _reached=None, _relocate=True,
+                         _bridge=False) -> tuple[list[str], list[dict]]:
+    """Hang physical access routes over workshops, leaving a buildable gap.
+
+    A nine-tile break is beyond a normal double jump but costs at most ten
+    ladder tiles to repair. Higher rest landings and tools reward the climb.
+    Required pickups and existing terrain are never moved or erased.
+    """
+    logos = [(x, y) for y, row in enumerate(tiles) for x, cell in enumerate(row) if cell == "O"]
+    if not logos:
+        return tiles, []
+    # All workshop triggers are already certified reachable by generation.
+    reached = reachable_from(tiles, logos[0], network_pairs=spec.get("networkPairs", True)) if _reached is None else _reached
+    canvas = [list(row) for row in tiles]
+    ascents = []
+    for trigger in logos:
+        tx, ty = trigger
+        candidates = []
+        for deck in spec["decks"]:
+            for x in range(deck["x"] + 1, deck["x"] + deck["width"] - 1):
+                if abs(x - tx) > 7 or abs(x - tx) < 3 or canvas[deck["y"]][x] != "=":
+                    continue
+                feet = [y for xx, y in reached if xx == x and y >= SKYWAY_HEIGHT + 3
+                        and tiles[y][x] in ".L+" and tiles[y + 1][x] in WALK_ON]
+                if not feet:
+                    continue
+                base = min(feet)
+                neighbors = [(yy, abs(xx - x), xx) for xx, yy in reached
+                             if abs(xx - x) <= 10 and yy + 1 < len(tiles) and tiles[yy + 1][xx] in WALK_ON]
+                high, _, anchor_x = min(neighbors)
+                bridge = []
+                if high < base - 1:
+                    if not _bridge:
+                        continue
+                    base = high
+                    bridge = list(range(min(x, anchor_x), max(x, anchor_x) + 1))
+                    if (not all(canvas[base][xx] in ".COPE" and canvas[base - 1][xx] == "."
+                                and canvas[base + 1][xx] in ".=+#L" for xx in bridge)
+                            or any(canvas[base + 2][xx] in "OPHCNSX" for xx in bridge)):
+                        continue
+                landing = base - 9
+                if landing <= deck["y"] + 2 or base > ty + 3:
+                    continue
+                if not all(canvas[y][xx] == "." for y in range(landing - 2, landing + 1)
+                           for xx in range(x - 2, x + 3)):
+                    continue
+                # Keep every existing entity and authored feature intact.
+                if any(canvas[y][x] not in ".=I+L" for y in range(deck["y"], landing + 1)):
+                    continue
+                if any(abs(x - a["column"]) < 14 for a in ascents):
+                    continue
+                candidates.append((abs(x - tx) + abs(base - ty), x, base, landing, deck["y"], bridge))
+        if not candidates:
+            continue
+        _, x, base, landing, top, bridge = min(candidates)
+        for xx in bridge:
+            if canvas[base + 1][xx] == ".":
+                canvas[base + 1][xx] = "="
+            elif canvas[base + 1][xx] == "L":
+                canvas[base + 1][xx] = "+"
+        if bridge and base < ty - 8:
+            nearby = [xx for xx in bridge if 3 <= abs(xx - x) <= 7 and canvas[base][xx] == "."
+                      and canvas[base + 1][xx] == "="
+                      and not any(canvas[yy][xxx] in "L+OPH" for yy in range(base - 2, base + 1)
+                                  for xxx in range(max(0, xx - 2), min(len(canvas[0]), xx + 3)))]
+            if nearby:
+                nx = min(nearby, key=lambda xx: abs(xx - tx))
+                canvas[ty][tx], canvas[base][nx] = ".", "O"
+                trigger = (nx, base)
+        for y in range(top, landing + 1):
+            canvas[y][x] = "L"
+        rests = []
+        for y in range(landing, top + 3, -8):
+            if all(canvas[y][xx] in ".L" for xx in range(x - 2, x + 3)):
+                for xx in range(x - 2, x + 3):
+                    canvas[y][xx] = "L" if xx == x else "="
+                if canvas[y - 1][x + 2] == ".":
+                    canvas[y - 1][x + 2] = "C"
+                rests.append([x + 2, y - 1])
+        ascents.append({"trigger": list(trigger), "column": x, "base": [x, base],
+                        "goal": [x + 2, landing - 1], "landings": rests,
+                        "repair": [[x, y] for y in range(landing + 1, base + 1)]})
+    if not ascents and _relocate:
+        rows, routes = construction_ascents(tiles, spec, _reached=reached, _relocate=False, _bridge=True)
+        if routes:
+            return rows, routes
+        # Small hardware islands can put their only workshop under a taller
+        # neighboring tower. Relocate that trigger onto an existing reachable
+        # terrace instead of supplying an entrance that a jump can bypass.
+        old_x, old_y = logos[0]
+        options = sorted((abs(x - old_x) + abs(y - old_y), x, y)
+                         for x, y in reached if 5 <= x < spec["endX"] - 5 and y > SKYWAY_HEIGHT + 3
+                         and tiles[y][x] == "." and tiles[y + 1][x] in "=+#"
+                         and not any(tiles[yy][xx] in "L+OPH" for yy in range(y - 2, y + 1)
+                                     for xx in range(x - 2, x + 3)))
+        tried = []
+        for _, x, y in options:
+            if any(abs(x - px) < 5 and abs(y - py) < 4 for px, py in tried):
+                continue
+            tried.append((x, y))
+            trial = [list(row) for row in tiles]
+            trial[old_y][old_x], trial[y][x] = ".", "O"
+            if trial[y + 1][x] == "#":
+                trial[y + 1][x] = "="
+            rows, routes = construction_ascents(["".join(row) for row in trial], spec,
+                                                _reached=reached, _relocate=False, _bridge=True)
+            if routes:
+                return rows, routes
+            if len(tried) >= 12:
+                break
+    return normalize_ladder_tiles(["".join(row) for row in canvas]), ascents
 
 
 def upper_route_report(tiles: list[str], spec: dict) -> dict:
     entries = [tuple(point) for point in spec.get("entries", [])]
     if not entries:
         return {"ok": False, "errors": ["upper-route-missing-landing"]}
-    reached = reachable_from(tiles, entries[0])
+    reached = reachable_from(tiles, entries[0], network_pairs=spec.get("networkPairs", True))
     missing = [list(point) for point in entries if point not in reached]
     rewards = [(x, y) for y, row in enumerate(tiles[:int(spec["barrierY"])]) for x, cell in enumerate(row) if cell == "C"]
-    return {"ok": not missing and all(point in reached for point in rewards),
-            "errors": [f"upper-landing-unreachable:{x}:{y}" for x, y in missing]
-                      + [f"upper-reward-unreachable:{x}:{y}" for x, y in rewards if (x, y) not in reached],
+    errors = [f"upper-landing-unreachable:{x}:{y}" for x, y in missing]
+    errors += [f"upper-reward-unreachable:{x}:{y}" for x, y in rewards if (x, y) not in reached]
+    if spec.get("mode") == "construction" and not spec.get("unlocked"):
+        ascents = spec.get("ascents", [])
+        if not ascents:
+            errors.append("upper-construction-missing-ascent")
+        else:
+            spawn = next(((x, y) for y, row in enumerate(tiles) for x, tile in enumerate(row) if tile == "S"),
+                         tuple(ascents[0]["trigger"]))
+            lower = reachable_from(tiles, spawn, network_pairs=spec.get("networkPairs", True))
+            if any(point in lower for point in entries):
+                errors.append("upper-route-already-reachable")
+            errors += [f"construction-base-unreachable:{a['column']}" for a in ascents if tuple(a["base"]) not in lower]
+    return {"ok": not errors,
+            "errors": errors,
             "reachableCount": len(reached), "landings": len(entries)}
 
 

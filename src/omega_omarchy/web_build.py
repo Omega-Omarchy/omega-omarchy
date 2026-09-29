@@ -179,7 +179,8 @@ def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tu
         dest_fidelity = runtime_assets / "fidelity" / fidelity
         for name in ("bosses", "characters", "effects", "enemies", "items", "tiles", "ui"):
             shutil.copytree(source_fidelity / name, dest_fidelity / name)
-        for palette in WEB_BACKGROUNDS:
+        palettes = sorted(path.name for path in (source_fidelity / "bg").iterdir() if path.is_dir()) if rehearsal else WEB_BACKGROUNDS
+        for palette in palettes:
             shutil.copytree(
                 source_fidelity / "bg" / palette,
                 dest_fidelity / "bg" / palette,
@@ -480,8 +481,9 @@ def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tup
     (dest / "README.txt").write_text(
         ("DEVELOPMENT ONLY: workshop draft player. Do not deploy this directory.\n" if rehearsal
          else "Omega Omarchy browser alpha: the authoritative simulation and renderer.\n") +
-        "Serve this directory over HTTP; opening index.html as a file will not work.\n"
-        "It contains the Chapter 1 and Cow Level art; later development chapters are native-only.\n"
+        "Serve this directory over HTTP; opening index.html as a file will not work.\n" +
+        ("It contains all campaign art for draft play.\n" if rehearsal else
+         "It contains the Chapter 1 and Cow Level art; later development chapters are native-only.\n") +
         "The launcher downloads the pinned pygbag 0.9.3 WebAssembly runtime.\n",
         encoding="utf-8",
     )

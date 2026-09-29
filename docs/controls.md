@@ -67,10 +67,16 @@ again before its boss becomes active.
 OMARCHY edit: arrows or D-pad move the cursor within the editable playfield.
 Taps move one tile; holding accelerates after a short delay, capped at 20 tiles
 per second. Release or change direction to reset the acceleration. R/Y cycles
-platform, ladder, and bumper, X/B places, C/RB removes, Space/Z or A seals,
+platform, ladder, and bumper, X/B places (hold while moving to paint), C/RB removes, Space/Z or A seals,
 E/X undoes the last operation (or cancels when no operations remain), and
-Tab/Back resets the whole unsealed arrangement. Every edit is previewed before
-the reversible zone delta is validated and sealed.
+holding R/Y while pressing E/X redoes it. Tab/Back resets the whole unsealed
+arrangement. The panel shows the separate limits of 16 placed tiles and 24
+changes. The gold marker points toward the construction cache; green means the
+local route forecast connects it. Forecasts run between frames while you build.
+Entering and sealing the construction view also spread their route checks across
+frames. During sealing, Interact cancels the check so you can continue building;
+terrain and rewards are committed only after validation finishes.
+Sealing validates the entire route. Climb to the cache in play for its bonus.
 
 Chapter 1 ends at a dedicated completion screen. Z/A opens the credits, X/B
 saves that completed boundary, and R/Y explicitly opts into the unqualified

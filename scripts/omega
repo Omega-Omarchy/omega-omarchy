@@ -43,7 +43,7 @@ test_scope() {
       set -- tests/test_physics.py tests/test_collision.py tests/test_save.py tests/test_identity.py tests/test_privacy.py
       ;;
     gameplay)
-      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_gameplay_upgrade.py tests/test_spire_routes.py tests/test_rehearsal.py tests/test_omega_milestone.py tests/test_golden_path.py
+      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_gameplay_upgrade.py tests/test_spire_routes.py tests/test_rehearsal.py tests/test_edit_challenge.py tests/test_construction_routes.py tests/test_omega_milestone.py tests/test_golden_path.py
       ;;
     combat)
       set -- tests/test_combat.py tests/test_sim_events.py tests/test_gameplay_upgrade.py -k "combat or battle or helper or boss or rpg"
@@ -52,7 +52,7 @@ test_scope() {
       set -- tests/test_render_layout.py tests/test_flight_render.py tests/test_gameplay_upgrade.py
       ;;
     generation)
-      set -- tests/test_generation.py tests/test_chapter_design.py tests/test_identity.py tests/test_zone_delta.py
+      set -- tests/test_generation.py tests/test_chapter_design.py tests/test_construction_routes.py tests/test_route_index.py tests/test_identity.py tests/test_zone_delta.py
       ;;
     content)
       set -- tests/test_content_packs.py tests/test_pack_store.py tests/test_zone_delta.py

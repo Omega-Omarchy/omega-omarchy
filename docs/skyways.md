@@ -1,9 +1,37 @@
 # Workshop skyways and invisible platforms
 
-Generator **3.12.0** reserves an upper screen for optional routes on every
-campaign map, hardware island and the Cow Level. Start a new world for this
-geometry; old world identities are not rewritten. Core and example packs
-are resealed for the new generator.
+Generator **3.17.0** gives campaign maps, hardware islands and the Cow Level
+physical construction ascents. Start a new world for this geometry; existing
+worlds are not rewritten. Core and example packs are resealed for the generator.
+Existing saves remain tied to their original sealed content/build; this update
+does not migrate their identity.
+
+## Build, then climb
+
+Workshop pickups sit near a suspended climbing route. The entrance has a
+nine-tile ladder break: beyond the normal double jump, but repairable within the
+16-placement budget. A gold cache rewards reaching the first landing, and more
+tools sit on rest platforms above it. Small islands can receive a short approach
+bridge or a relocated workshop pickup so their entrance is genuinely reachable.
+
+The event starts with the existing terrain. Paint ladders, platforms or bumpers,
+undo/redo, and seal a route; no portals appear. The marker and live forecast help
+locate the cache. Collection awards the usual item plus a one-time 300-point
+construction bonus. Cancel leaves an authored cache intact and removes only a
+temporary fallback cache. Sealed terrain and uncollected bonuses survive saves.
+
+The Walled Garden concentrates the vertical play in suspended courts, vine
+stairs, split canopies and optional hidden bridges. Its main terraces rise up
+to 28 tiles above the lower roots, with climbable return routes after a fall.
+Required penguins and the boss remain accessible without editing.
+
+New construction maps omit the invisible ceiling. Upper decks still have gaps
+and stop far enough before the boss gate for a running double-jump descent to
+land outside the arena. Missing a bridge returns the player to the lower map.
+
+## Legacy ring portals
+
+Previously sealed worlds retain their original entrance system and `K` boundary:
 
 Connect a new landing in the workshop and seal the edit to create two linked
 ring portals. Canceled, untouched or disconnected edits create no portal.
@@ -63,6 +91,7 @@ a 360-tick cycle, except with reduced motion. The twelve-frame pulse peaks at
 middle sections of upper decks and a few optional spans below. Visible landing
 pads flank upper hidden spans. The browser editor shows these tiles for editing.
 
-The browser game packages Chapter 1 and Cow; later chapters are inspectable in
-the editor/scene review and playable natively. See `refinement-review.md` for
+The public browser game packages Chapter 1 and Cow. The development draft player
+includes later-chapter backgrounds for browser review of single-map chapters;
+the native build supports the complete development campaign. See `refinement-review.md` for
 review commands, asset registration and validation evidence.

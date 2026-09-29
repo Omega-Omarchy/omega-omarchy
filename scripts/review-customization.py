@@ -6,7 +6,6 @@ import argparse
 from dataclasses import replace
 import os
 from pathlib import Path
-from unittest.mock import patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -27,26 +26,66 @@ def main() -> None:
     pygame.init()
     pygame.display.set_mode((320, 180))
     sim = GameSim.from_play_now(seed="omega-fixture-1")
-    sim._begin_flight()
-    sim._enter_edit()
-    gx, gy = sim.edit_start[0] + 6, sim.edit_start[1] - 4
+    sim._load_chapter(3)
+    ascent = sim.active_upper_route["ascents"][0]
+    tx, ty = ascent["trigger"]
+    sim.body = replace(sim.body, x=tx*TILE + 3, y=(ty+1)*TILE-sim.body.height)
+    sim._snap_camera()
+    sim.scene = "action"
+    for _ in range(600):
+        sim.step(InputState())
+        if sim.scene == "edit":
+            break
+    else:
+        raise RuntimeError("Could not enter the construction event.")
     for stage in ("before", "connected"):
         if stage == "connected":
-            sim.edit_ops = [{"op": "place", "x": gx, "y": y, "tile": "L"} for y in range(gy, sim.edit_start[1] + 1)]
+            sim.edit_ops = [{"op": "place", "x": x, "y": y, "tile": "L"}
+                            for x, y in ascent["repair"]]
             if not sim._refresh_edit_preview() or not sim.edit_goal_ready:
                 raise RuntimeError("The demonstration scaffold no longer connects a landing.")
+            sim.edit_cursor = tuple(ascent["goal"])
+            sim._snap_camera()
         for fidelity in ("sixteen-bit", "high", "ultra"):
             sim.set_presentation(fidelity=fidelity, display="clean")
             renderer = Renderer(ensure_assets=False)
             pygame.image.save(renderer.frame(sim), args.out / f"workshop-{fidelity}-{stage}.png")
     sim._seal_edit()
-    for _ in range(36):
+    while sim.scene == "flight":
         sim.step(InputState())
-    lower = next(entity for entity in sim.entities if entity.extra.get("skyway") and entity.y > 17)
-    sim.network_armed = True
-    sim._begin_network_transition(lower)
-    for _ in range(54):
+    # The controlled starting pose is above; from here use actual movement.
+    def walk(column, *, climbing=False):
+        for _ in range(200):
+            delta = column*TILE + 8 - sim.body.center[0]
+            if abs(delta) <= 2:
+                break
+            sim.step(InputState(left=delta < 0, right=delta > 0, up=climbing))
+        else:
+            raise RuntimeError(f"Could not walk to column {column}: {sim.body}; scene={sim.scene}")
+        for _ in range(10):
+            sim.step(InputState(up=climbing))
+    def climb(feet_y):
+        for _ in range(900):
+            if sim.body.feet[1] <= feet_y*TILE:
+                return
+            sim.step(InputState(up=True))
+        raise RuntimeError("Could not climb to the construction cache.")
+    bx, by = ascent["base"]
+    if by < ty - 1:
+        ladders = [x for x in range(max(0, tx-10), min(len(sim.tiles[0]), tx+11))
+                   if all(sim.tiles[y][x] in "L+" for y in range(by+1, ty+1))]
+        if not ladders:
+            raise RuntimeError("The fixture needs a revised approach to its construction site.")
+        walk(min(ladders, key=lambda x: abs(x-tx)+abs(x-bx)), climbing=True)
+        climb(by+1)
+    walk(bx, climbing=True)
+    gx, gy = ascent["goal"]
+    climb(gy+1)
+    walk(gx)
+    for _ in range(45):
         sim.step(InputState())
+    if not any("Your route paid off" in message for message in sim.messages):
+        raise RuntimeError("The demonstration did not collect its cache.")
     for fidelity in ("sixteen-bit", "high", "ultra"):
         sim.set_presentation(fidelity=fidelity, display="clean")
         pygame.image.save(Renderer(ensure_assets=False).frame(sim), args.out / f"workshop-{fidelity}-upper.png")
@@ -56,28 +95,28 @@ def main() -> None:
     for stage in ("hidden", "brush", "standing", "shimmer"):
         sim.body = replace(sim.body, x=(ix - 5) * TILE if stage in {"hidden", "shimmer"} else ix * TILE,
                            y=iy * TILE - 18 if stage != "brush" else (iy + 1) * TILE, vx=0, vy=0)
-        sim.tick = 400 if stage != "shimmer" else (-(ix * 83 + iy * 137) + 2) % 1200
+        phase = 5 if stage == "shimmer" else 120
+        sim.tick = (-(ix * 83 + iy * 137) + phase) % 360
         sim.cam_x, sim.cam_y = fixed_camera
         for fidelity in ("sixteen-bit", "high", "ultra"):
             sim.set_presentation(fidelity=fidelity, display="clean")
-            with patch.object(GameSim, "camera_target", return_value=fixed_camera):
-                pygame.image.save(Renderer(ensure_assets=False).frame(sim), args.out / f"invisible-{fidelity}-{stage}.png")
+            pygame.image.save(Renderer(ensure_assets=False).frame(sim), args.out / f"invisible-{fidelity}-{stage}.png")
     pygame.quit()
     html = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Omega · Customization workshop study</title><style>
 body{background:#0c141b;color:#e5eee9;font:15px Arial,sans-serif;margin:24px;line-height:1.55}main{max-width:1440px;margin:auto}a{color:#b4e77a;margin-right:20px}h1{font-size:29px;line-height:1.2;margin-bottom:12px}h2{font-size:18px}p{color:#a4b8b1;max-width:950px}.eyebrow{font-size:11px;letter-spacing:2px;color:#b4e77a}.images{display:grid;grid-template-columns:1fr 1fr;gap:20px}figure{margin:0;background:#14212c;border:1px solid #2c414e;border-radius:8px;overflow:hidden}img{display:block;width:100%;image-rendering:pixelated}figcaption{padding:14px}select{font:inherit;background:#1b2a34;color:#e5eee9;padding:7px 14px;border:1px solid #38515d;border-radius:5px}label{display:block;margin:20px 0}article{background:#14212c;border-left:3px solid #b4e77a;padding:2px 18px;margin:14px 0}footer{font-size:12px;color:#91a59f;margin-top:24px}@media(max-width:900px){.images{grid-template-columns:1fr}body{margin:16px}}
 </style><main><p class="eyebrow">OMEGA OMARCHY / INTERACTION STUDY</p><h1>Build something you will use.</h1>
-<nav><a href="editor.html">Level editor ↗</a><a href="index.html">Route atlas ↗</a><a href="play/">Play current build ↗</a></nav>
-<p>A successful workshop now opens a whole upper traversal tier. Build a reachable landing, seal, then press UP at the new lift. Every chapter and hardware island has a connected skyway; the secret Cow map has one too. These are actual game renders from a controlled five-tile ladder demonstration.</p>
+<nav><a href="editor.html">Play and edit a draft ↗</a><a href="index.html">Route atlas ↗</a></nav>
+<p>Build the missing ladder, seal it, then climb the structure you made. Suspended caches reward the climb before further landings lead into the upper routes. Every chapter and hardware island offers a physical construction ascent; the secret Cow map has one too. These are actual game renders from a controlled nine-tile ladder demonstration in the Walled Garden.</p>
 <label>Art fidelity <select aria-label="Art fidelity" id="fidelity"><option value="ultra">Ultra</option><option value="high">High</option><option value="sixteen-bit">Sixteen-bit</option></select></label>
-<div class="images"><figure><img id="before" src="workshop-ultra-before.png" alt="Workshop showing the locked skyway objective"><figcaption><b>Before construction.</b> The skyway awaits a new connected landing. Entering the event has changed no terrain.</figcaption></figure>
-<figure><img id="connected" src="workshop-ultra-connected.png" alt="A constructed ladder with green landing marks and Skyway lift ready"><figcaption><b>Ready to seal.</b> The new landing connects to the player. Sealing builds a two-way lift here. Undo and reset update the forecast.</figcaption></figure>
-<figure><img id="upper" src="workshop-ultra-upper.png" alt="Player arriving on the upper skyway"><figcaption><b>Arrival above the map.</b> Short gaps, raised branches, rewards, and recovery ladders run across the upper tier. The return lift takes you back to your construction.</figcaption></figure></div>
+<div class="images"><figure><img id="before" src="workshop-ultra-before.png" alt="Workshop before the hanging ladder is repaired"><figcaption><b>Before construction.</b> A broken ascent separates the player from the suspended cache. Entering the event has changed no terrain.</figcaption></figure>
+<figure><img id="connected" src="workshop-ultra-connected.png" alt="A repaired ladder connects the gold cache"><figcaption><b>Ready to seal.</b> The cache is reachable through the repaired ladder. Undo, redo and reset update the forecast. Sealing preserves this terrain for play.</figcaption></figure>
+<figure><img id="upper" src="workshop-ultra-upper.png" alt="Player standing on the first suspended cache landing"><figcaption><b>The climb pays off.</b> Collecting the cache earns its tool and a 300-point bonus. Keep climbing for further landings, upper branches and rewards, or descend the same ladder.</figcaption></figure></div>
 <h2>Walled Garden: invisible platforms</h2><p>Platforms keep their collision while hidden. Nearby shoulders, heads and feet reveal them immediately. Far away, only a rare faint shimmer hints at the surface. Reduced motion disables the shimmer.</p>
 <label>Visibility demonstration <select id="visibility"><option value="hidden">Player far away</option><option value="brush">Brushing from below</option><option value="standing">Standing on the platform</option><option value="shimmer">Rare shimmer</option></select></label>
 <figure><img id="invisible" src="invisible-ultra-hidden.png" alt="Controlled Walled Garden invisible platform demonstration"><figcaption>Fixed camera and controlled player positions in the actual renderer. Invisible spans sit between visible landing pads. Both Walled Garden's skyway and optional middle routes use them.</figcaption></figure>
-<p>The fixture route also passed a check using ordinary walking and climbing inputs in the actual simulation. The green overlay itself remains a static approximation; it does not simulate enemy pressure or moving-platform timing.</p>
-<h2>Where later events can go</h2><p>The skyway replaces the earlier optional-cache placement experiment. These additional encounter types remain proposals.</p>
+<p>The fixture route also passed a check using ordinary walking and climbing inputs in the actual simulation. The green cache marker reports a static forecast; it does not simulate enemy pressure or moving-platform timing.</p>
+<h2>Where later events can go</h2><p>Physical construction, cache rewards and Chapter 1's short workshop crossing are in place. These broader encounter variations remain proposals.</p>
 <article><h2>Broken crossing</h2><p>Choose a direct bridge or staggered landings over an optional corrupted detour. Return to play and cross the structure you built.</p></article>
 <article><h2>Penguin extraction</h2><p>Bring a landing toward the rescue target or build an approach from below. The result is a visible rescue, with room for more than one solution.</p></article>
 <article><h2>Crossfire workshop</h2><p>Choose cover, a high route, or an opening for a thrown item. Returning to play shows how the terrain changes the encounter.</p></article>

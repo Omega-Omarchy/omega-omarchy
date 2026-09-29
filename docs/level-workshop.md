@@ -1,13 +1,13 @@
 # Level workshop and customization experiments
 
-**2026-09-24 update:** Play draft now runs Chapter 1 in the real browser game,
+**2026-09-29 update:** Play draft runs single-map campaign chapters in the real browser game,
 with isolated state and deterministic input recordings. Build and serve it with:
 
 ```sh
-./scripts/omega editor --play --seed omega-fixture-1 --port 8862
+./scripts/omega editor --play --seed omega-fixture-1 --chapter corrupted-install --chapter walled-garden --port 8863
 ```
 
-Choose Spawn, First hoist, Workshop, Underpass or Boss approach, select a detail
+Choose Spawn, First hoist, Workshop, Construction ascent, Underpass or Boss approach, select a detail
 tier, then **Play draft**. The toolbar can pause, restart, export a replay, or return to the
 unchanged editor and its undo history. Normal game saves, character imports,
 Omega Code exports and Limitless are disabled in this disposable session.
@@ -20,16 +20,32 @@ guarded roof reachable with a normal jump.
 recording includes original chapter metadata (including moving objects), edited
 tiles, world identity, presentation settings, starting point and input per tick.
 The player verifies the fixture digest and checks its final simulation state.
+Transient state rounds floats to nine decimal places so native/WebAssembly
+trigonometry does not produce false mismatches; fixtures and world identities
+remain exact. New recordings include a final state snapshot so a mismatch can
+identify the first differing field.
 Replays are bounded to fifteen minutes and intended for the same game build and
 runtime; a state mismatch is reported rather than accepted as a traversal pass.
-Pause reuses the previous rendered frame so it cannot advance the camera or
-change enemy activation. Draft play currently supports Chapter 1's single map;
-the tile editor and static checker still support the other maps.
+The camera advances with simulation ticks, so headless recording, rendering and
+pausing cannot change enemy activation. Cooperative checks take the same tick
+schedule with cold or warm caches. The Distro Front's linked hardware islands still need
+native campaign review. Development draft builds contain all chapter backgrounds;
+the public game's smaller Chapter 1 download is unchanged.
 
-**2026-09-09 update:** generated maps use the
-[workshop skyway objective](skyways.md), with an upper traversal tier and
-invisible platforms in Walled Garden. The cache experiment below records the
-previous iteration and remains the fallback for maps without skyway metadata.
+`tools/review_construction_routes.py` can record a build-and-climb walkthrough
+from an atlas's `chapters.json`. It sends ordinary movement and editor inputs,
+then verifies physical collection of the construction reward. Import the result
+through **Replay run** to review it in the browser. The importer preserves the
+original JSON bytes so JavaScript cannot alter numbers inside the fixture digest.
+
+`tools/check_campaign_routes.py` sweeps seeds and difficulties, checking that
+upper paths start inaccessible and that their bounded ladder repair reaches the
+reward and upper landings. `tools/benchmark_construction.py` measures a recorded
+walkthrough with cold and warm traversal caches; it excludes rendering and audio.
+
+Generated maps use [physical construction ascents](skyways.md), with an upper
+traversal tier and invisible platforms in Walled Garden. The cache placement
+system below remains a fallback when a pickup has no nearby authored ascent.
 
 The local Chapter 1 atlas now includes a browser editor. Start it from the
 repository root:
@@ -90,7 +106,7 @@ test; use Play draft for that check. A
 standalone `editor.html` can edit and export without a server; live checks need
 the server above.
 
-## Over-the-shoulder events: implemented first pass
+## Over-the-shoulder events
 
 The previous event always staged a high cache on five newly added platforms.
 Entering the event changed both the working map and its original baseline, so
@@ -102,7 +118,10 @@ The revised event has a short, visible objective: **build to the gold cache,
 seal, then collect it**.
 
 - The camera frames the build space above the player's left-behind pose.
-- Cache placement uses the local geometry. It seeks an initially disconnected
+- Generated ascents use their existing suspended cache as the objective. The
+  nine-cell break fits the placement budget, with further rest landings and
+  rewards above. Sealing preserves the physical route; it creates no portal.
+- When no authored ascent is nearby, cache placement uses the local geometry. It seeks an initially disconnected
   target with a scaffold that fits the 16-placement budget under the static
   checker. It avoids existing entities, protected cells, and the ordinary
   pickup envelope around reachable terrain. That scaffold is a feasibility
@@ -111,31 +130,33 @@ seal, then collect it**.
   staging an arbitrary target. The objective recognizes a newly connected
   landing and invites the player to try that approach. This is a fallback,
   not another puzzle type.
-- New reachable landings get small green marks. The objective changes to
-  **Cache route connected** when the forecast connects the target. Undo/reset
-  update this immediately. The forecast includes the ladder normalization used
-  when sealing.
+- A gold marker points to the cache and turns green when the forecast connects
+  it. A bounded local check runs cooperatively between frames after painting
+  pauses; subsequent edits cancel stale checks. Sealing checks the whole map,
+  including detours outside the construction view.
 - Actual cache collection pays an additional **300 points**, once. A creative
   route can still earn this when the static checker did not recognize it.
   Sealing a changed map retains the existing 500-point edit reward; an empty
   seal awards nothing. Uncollected sealed caches survive saving and reloading;
   collected caches do not respawn.
-- Cancel removes the pending cache and restores the event's exact entry
+- Cancel removes a temporary pending cache (or preserves an authored one) and restores the event's exact entry
   terrain, including changes made during action play. Entry itself grants no
   platforms. Reset keeps the objective available for another attempt.
 
 This improves feedback and consequence, but it still has one main objective
 family. More visual variation around a cache would not fix that limitation.
-An initial survey of 12 actual pickup locations across three Chapter 1 seeds
+Before authored ascents were added, a survey of 12 actual pickup locations across three Chapter 1 seeds
 found five suitable cache targets; seven used the free-build fallback. The
 scaffold check supports bridging from elevated ledges as well as a vertical
-ladder, but this coverage still needs improvement through purpose-designed
-encounters. The survey is evidence about placement, not evidence of fun.
+ladder. That survey describes the earlier fallback, not the new generator's
+coverage. The current twelve-seed check covers physical ascents in all 120
+chapter/island maps; neither survey establishes that encounters are fun.
 
 ## Next encounter designs to prototype
 
 Each event should change the player's next action and make the consequence
-visible on returning to play. These are design proposals, not implemented modes.
+visible on returning to play. Chapter 1 already has a short workshop crossing;
+the following are proposals for broader encounter families and variations.
 
 | Encounter | Player decision | Visible consequence | Placement rule |
 | --- | --- | --- | --- |
@@ -156,14 +177,11 @@ choose event families with recent-history exclusion and attach them to suitable
 terrain; do not simply rotate labels on the same layout. Give difficult events
 a calm approach and keep cancellation available.
 
-The most useful next tool is **rehearsal with the actual game simulation**: run
-a disposable copy of the edited state, try movement or replay an input trace,
-then return to the workshop without consuming the pickup or saving the trial.
-The same mechanism could become the browser editor's Play draft command.
-Python/WebAssembly already runs the game, so this should reuse `GameSim` and
-`step_body` instead of growing another approximation in JavaScript. Keep the
-static check as the fast first check, and record actual rehearsal success
-separately.
+The **Play draft** tool now rehearses a disposable copy with the actual game
+simulation. Use it to try movement or replay an input trace, then return to the
+editor without changing normal saves. Keep the static checker as the fast first
+check and record actual rehearsal success separately. Linked hardware islands
+still require native play.
 
 Evaluate encounters by whether players understand the objective, attempt more
 than one solution, use their construction after returning, and encounter a
@@ -187,7 +205,7 @@ fixture is also sealed and traversed using ordinary walking/climbing inputs in
 the actual simulation, without teleporting the player. This is a concrete
 physics check of that route, not a substitute for testing all generated events.
 
-For this pass, the broader affected suite passed 105 Python tests. A final
+For the original cache/editor pass, the broader affected suite passed 105 Python tests. A final
 targeted run added the free-build fallback check and three Chapter 1 golden
 paths, for 109 distinct Python tests in total; five JavaScript checks also
 passed. Browser interaction checks exercised stepped zoom, grouped painting,

@@ -9,6 +9,7 @@ from .campaign import CAMPAIGN_ROSTER
 from .canonical import sha256_json
 from .character import DEFAULT_CHARACTER_NAME
 from .chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout, underpass_layout, workshop_layout
+from .garden_design import paint_garden_section, plan_garden
 from .content import ContentIndex, load_content
 from .identity import GENERATOR_VERSION, SCHEMA_VERSION, WorldIdentity
 from .reachability import find_spawn, normalize_ladder_tiles, reachable_from, validate_level
@@ -16,7 +17,7 @@ from .skyway import SKYWAY_HEIGHT, add_skyway, garden_invisible_platforms, upper
 from .rng import Streams
 
 MAX_LAYOUT_RETRIES = 12
-ALGORITHM = "macro-route-v13-descent-skyways"
+ALGORITHM = "macro-route-v14-built-ascents"
 
 NETWORK_OPERATIONS = (
     "Ethernet link training",
@@ -627,6 +628,19 @@ def _install_hardware_network_links(
             _put(canvas, x, floor - 2, ".")
             _put(canvas, x, floor - 1, "N")
             _put(canvas, x, floor, "#")
+        # A portal must let a player step clear and deliberately re-enter.
+        # Keep an island-side apron level even when the surrounding recipe
+        # contains a pit, low ground or a raised block.
+        for x in (*range(left - 4, left), *range(right + 1, right + 5)):
+            _put(canvas, x, floor, "#")
+            for y in (floor - 2, floor - 1):
+                if canvas[y][x] in "#=IBDM^":
+                    _put(canvas, x, y, ".")
+            # Keep nearby rewards on the new landing rather than restoring
+            # their old one-cell pedestal in the player's walking corridor.
+            for y in (floor - 3, floor - 2):
+                if canvas[y][x] in "PHO" and canvas[floor - 1][x] == ".":
+                    canvas[floor - 1][x], canvas[y][x] = canvas[y][x], "."
         protocol = "ethernet" if index % 2 == 0 else "wifi"
         links.append(
             {
@@ -777,7 +791,9 @@ def _paint_macro_level(
     pit_ranges: list[tuple[int, int]] = []
     route_plan = (
         plan_chapter_one(width, sector_w, recipes, sector_types, layout, include_optional=include_optional)
-        if chapter_index == 0 else []
+        if chapter_index == 0 else
+        plan_garden(width, sector_w, layout, include_optional=include_optional)
+        if chapter_id == "walled-garden" else []
     )
     if route_plan:
         sector_count = len(route_plan)
@@ -785,7 +801,8 @@ def _paint_macro_level(
     for sector in range(sector_count):
         if route_plan:
             section = route_plan[sector]
-            painted = paint_chapter_one_section(
+            painter = paint_garden_section if chapter_id == "walled-garden" else paint_chapter_one_section
+            painted = painter(
                 canvas, section, floor, difficulty, include_optional=include_optional,
             )
             pit_ranges.extend(painted["pits"])
@@ -895,9 +912,13 @@ def _paint_macro_level(
         network_links = _install_hardware_network_links(canvas, floor, streams["narrative"])
 
     route_columns = {
-        x for section in route_plan if section["route"] in {"spire", "workshop", "underpass"}
+        x for section in route_plan if chapter_id == "walled-garden" or section["route"] in {"spire", "workshop", "underpass"}
         for x in range(int(section["x"]) + 2, int(section["x"]) + int(section["width"]) - 2)
     }
+    network_columns = {x for link in network_links
+                       for x in (*range(link["entryX"] - 4, link["entryX"] + 1),
+                                 *range(link["exitX"], link["exitX"] + 5))}
+    route_columns.update(network_columns)
     floating_blocks = _scatter_floating_blocks(canvas, floor, loot, reserved_columns=route_columns)
     seams = {
         x for section in route_plan
@@ -926,7 +947,7 @@ def _paint_macro_level(
         )
     )
     runtime_maps = _split_runtime_maps(normalized, network_links, features)
-    normalized, upper = add_skyway(normalized, streams.seed, chapter_id)
+    normalized, upper = add_skyway(normalized, streams.seed, chapter_id, construction=True)
     if chapter_id == "walled-garden":
         normalized = garden_invisible_platforms(normalized)
     for specs in features.values():
@@ -945,7 +966,10 @@ def _paint_macro_level(
             x = next((x for x in range(4, len(local_tiles[0]) - 4) if local_tiles[y][x] == "." and local_tiles[y + 1][x] == "#"), None)
             if x is not None:
                 local_tiles[y] = local_tiles[y][:x] + "O" + local_tiles[y][x + 1:]
-        spec["tiles"], spec["upperTraversal"] = add_skyway(local_tiles, f"{streams.seed}:map-{map_index}", chapter_id)
+        spec["tiles"], spec["upperTraversal"] = add_skyway(
+            local_tiles, f"{streams.seed}:map-{map_index}", chapter_id,
+            construction=True, network_pairs=False,
+        )
         for key in (*features, "portals"):
             for feature in spec.get(key, []):
                 feature["y"] += SKYWAY_HEIGHT
@@ -1036,7 +1060,9 @@ def assemble_chapter_steps(index, chapter_id, streams, *, include_optional, forc
         chapter["reachability"] = report
         if report["ok"] and report["bossReachableWithoutRare"] and upper_report["ok"] and all(spec["upperTraversal"]["reachability"]["ok"] for spec in chapter["maps"]):
             return chapter
-        last_error = ",".join(report["errors"]) or "unknown"
+        last_error = ",".join([*report["errors"], *upper_report["errors"],
+                               *(f"{spec['id']}:{error}" for spec in chapter["maps"]
+                                 for error in spec["upperTraversal"]["reachability"]["errors"])]) or "unknown"
     raise RuntimeError(f"chapter {chapter_id} failed procedural generation: {last_error}")
 
 
