@@ -21,6 +21,12 @@ all six chapters have passed human playtesting.
   invents a local shortcut between terminals that actually lead to other maps.
 - The browser workshop supports disposable single-map campaign drafts and
   construction starts. Linked hardware islands remain a native review task.
+- Entering a boss arena establishes a nearby retry checkpoint. Its identity
+  survives saving; the landing is derived from the current terrain and a short
+  movement check. Old saves and blocked approaches use the existing map spawn.
+  Checkpoints stay on their hardware island and reset at the next chapter.
+  Retries retain inventory, conversions and current boss-phase progress, reopen
+  the gate and bring companions along. Goliath's proxies wait for re-entry.
 
 The generator/content update requires a fresh world for these layouts. Saves
 retain their original content identity; no silent migration is performed. The
@@ -106,8 +112,10 @@ executables unavailable, and its assets mounted read-only. Its world identity
 matched the source build. The archive uses the checked-out application version;
 the builder previously read stale editable-install metadata on this host.
 
-This package has a dirty-tree development receipt. The isolated run still uses
-the host's kernel and shared libraries, so it is not an independent clean-machine
+The follow-up archive was rebuilt from clean commit `75922da` and passed the
+same verification and isolated launch. Its SHA-256 is
+`cbf5fb43b5f602b09c05e00347c7ef3eeeab4ef35145698bd4d362da4b61d990`.
+The isolated run still uses the host's kernel and shared libraries, so it is not an independent clean-machine
 qualification. Generic UI font discovery fell back to pygame's default without
 `fc-list`; credit fonts are bundled separately. Check UI font consistency during
 the independent-machine review.
@@ -122,3 +130,20 @@ edge, all **83 focused construction, editing and gameplay checks** passed.
 Fresh-player pacing, full later-chapter ordinary-input runs, physical controller
 review, clean-machine native packaging and the independent public-cutover gates
 remain separate qualification work.
+
+## Boss retry follow-up
+
+Eighteen arena probes covered all six chapters on three seeds. Each found a
+supported approach and crossed back through the gate using ordinary movement.
+The largest retry step in that native sample was 5.03 ms, excluding rendering
+and audio. The recorded Chapter 1 retry uses only ordinary inputs after the
+controlled boss-approach start: enter the arena, overload the BS meter through
+combat, choose Retry, then stand outside the reopened gate. No damage, score or
+position is injected during those 808 ticks.
+
+The final checkpoint/mob suite passed 72 tests, including old saves, malformed
+checkpoint metadata, changed terrain, linked-island isolation, companions and
+Goliath's remaining proxies. The separate scene/save/replay suite passed all
+32 tests, for 104 focused checks on this follow-up. The Goliath campaign recording still reaches the
+ending in 9,177 ticks with the same inputs; the expected state now includes its
+reached-arena checkpoint.

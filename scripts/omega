@@ -43,10 +43,10 @@ test_scope() {
       set -- tests/test_physics.py tests/test_collision.py tests/test_save.py tests/test_identity.py tests/test_privacy.py
       ;;
     gameplay)
-      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_gameplay_upgrade.py tests/test_spire_routes.py tests/test_rehearsal.py tests/test_edit_challenge.py tests/test_construction_routes.py tests/test_omega_milestone.py tests/test_golden_path.py
+      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_boss_checkpoint.py tests/test_gameplay_upgrade.py tests/test_spire_routes.py tests/test_rehearsal.py tests/test_edit_challenge.py tests/test_construction_routes.py tests/test_omega_milestone.py tests/test_golden_path.py
       ;;
     combat)
-      set -- tests/test_combat.py tests/test_sim_events.py tests/test_gameplay_upgrade.py -k "combat or battle or helper or boss or rpg"
+      set -- tests/test_combat.py tests/test_sim_events.py tests/test_boss_checkpoint.py tests/test_gameplay_upgrade.py -k "combat or battle or helper or boss or rpg"
       ;;
     presentation)
       set -- tests/test_render_layout.py tests/test_flight_render.py tests/test_gameplay_upgrade.py

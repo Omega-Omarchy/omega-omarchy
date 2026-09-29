@@ -421,6 +421,7 @@ class GameSim:
     reroll_root_seed: str = ""
     last_archive_path: Path | None = None
     recovery_reason: str = ""
+    boss_checkpoint: tuple[int, str] | None = None
     remap_device: str = "keyboard"
     remap_slot: int = 0
     remap_cursor: int = 0
@@ -765,6 +766,10 @@ class GameSim:
                 gate_right = (gate.x + 1) * TILE
                 if player_left <= gate_right:
                     continue
+                checkpoint = (self.map_index, str(gate.extra.get("boss") or ""))
+                if self.boss_checkpoint != checkpoint:
+                    self.boss_checkpoint = checkpoint
+                    self.messages.append("CHECKPOINT — retries resume at this arena.")
                 gate.extra["state"] = "closing"
                 gate.extra["closing_ticks"] = int(gate.extra.get("close_total") or 12)
                 for boss in self.entities:
@@ -793,7 +798,7 @@ class GameSim:
                     row[gx] = "G"
                     self.tiles[gy] = "".join(row)
             gate.extra["state"] = "closed"
-            self.messages.append("BOSS GATE SEALED.")
+            self.messages.append("BOSS GATE SEALED — checkpoint reached.")
             self.flash_ticks = max(self.flash_ticks, 5)
             self.flash_kind = "combat"
 
@@ -853,6 +858,40 @@ class GameSim:
                 )
                 boss.x = float(boss.extra.get("home_x", boss.x))
                 boss.y = float(boss.extra.get("home_y", boss.y))
+
+    def _boss_checkpoint_body(self) -> Body | None:
+        """Find a supported approach in the current terrain, never saved coordinates.
+
+        The landing needs two clear cells of height and a stable floor. A small
+        local movement graph confirms a walk, slide, climb or jump into the
+        arena; edited walls cannot strand the player beside an unreachable gate.
+        """
+
+        if self.boss_checkpoint is None or self.boss_checkpoint[0] != self.map_index:
+            return None
+        gate = next((entity for entity in self.entities
+                     if entity.kind == "boss-gate"
+                     and entity.extra.get("boss") == self.boss_checkpoint[1]), None)
+        if gate is None:
+            return None
+        gx = int(gate.x)
+        floor = int(gate.extra.get("floor_y", gate.y))
+        left, right = max(0, gx - 11), min(len(self.tiles[0]), gx + 4)
+        top, bottom = max(0, floor - 8), min(len(self.tiles), floor + 8)
+        local = [row[left:right] for row in self.tiles[top:bottom]]
+        rows = sorted(range(max(1, floor - 6), min(len(self.tiles) - 1, floor + 7)),
+                      key=lambda y: (abs(y - floor), y))
+        for y in rows:
+            for x in range(gx - 4, max(0, gx - 10), -1):
+                if (self.tiles[y + 1][x] in "#=+"
+                        and self.tiles[y][x] in ".L"
+                        and self.tiles[y - 1][x] in ".L"
+                        and (gx + 1 - left, floor - top) in reachable_from(
+                            local, (x - left, y - top), network_pairs=False)):
+                    return Body(x=x * TILE + 3, y=(y + 1) * TILE - 18,
+                                vx=0.0, vy=0.0, on_ground=True, coyote=0,
+                                buffer=0, facing=1)
+        return None
 
     def _configure_goliath_entity(self, boss: Entity, entities: list[Entity]) -> None:
         """Apply the persisted final-encounter stage to a freshly built map."""
@@ -1222,6 +1261,11 @@ class GameSim:
         for entity in self.entities:
             if entity.kind != "enemy" or not entity.alive or entity.extra.get("converted"):
                 continue
+            if entity.extra.get("goliath_minion"):
+                arena_boss = next((other for other in self.entities
+                                   if other.kind == "boss" and other.extra.get("boss") == "goliath"), None)
+                if arena_boss is not None and not self._boss_arena_ready(arena_boss):
+                    continue
             if entity.extra.get("pit_trapped"):
                 entity.extra["offset_x"] = 0.0
                 entity.extra["offset_y"] = 0.0
@@ -2069,6 +2113,7 @@ class GameSim:
     def _load_chapter(self, index: int) -> None:
         assert self.world is not None
         self.chapter_index = index
+        self.boss_checkpoint = None
         self.player_bs = 0
         self.post_boss = False
         self.post_boss_ticks = 0
@@ -5472,7 +5517,10 @@ class GameSim:
         if not self.tiles:
             return
         self._reset_boss_gate_for_checkpoint()
-        self._activate_map(self.map_index, reset_body=True)
+        self._activate_map(self.map_index, reset_body=True, spawn_companions=False)
+        self.body = self._boss_checkpoint_body() or self.body
+        self._spawn_persistent_companions()
+        self._snap_camera()
         self.combat = None
         self.projectiles = []
         self.enemy_projectiles = []
@@ -5627,6 +5675,16 @@ class GameSim:
         restored_map = int(progress.get("mapIndex") or 0)
         if restored_map and restored_map < len(self.chapter_map_tiles):
             self._activate_map(restored_map, reset_body=True)
+        checkpoint = progress.get("bossCheckpoint")
+        if (isinstance(checkpoint, dict)
+                and checkpoint.get("chapter") == CAMPAIGN_ROSTER[idx].id
+                and type(checkpoint.get("map")) is int
+                and 0 <= checkpoint["map"] < len(self.chapter_map_entities)
+                and checkpoint.get("boss") == CAMPAIGN_ROSTER[idx].boss.id
+                and any(entity.kind == "boss-gate"
+                        and entity.extra.get("boss") == checkpoint["boss"]
+                        for entity in self.chapter_map_entities[checkpoint["map"]])):
+            self.boss_checkpoint = (checkpoint["map"], checkpoint["boss"])
         for cache in progress.get("workshopCaches") or ():
             if not isinstance(cache, dict):
                 continue
@@ -5673,6 +5731,12 @@ class GameSim:
             self.pending_chapter = None
             self.post_boss = False
             self.scene = "action"
+            checkpoint_body = self._boss_checkpoint_body()
+            if checkpoint_body is not None:
+                self.body = checkpoint_body
+                self.entities[:] = [entity for entity in self.entities if not entity.extra.get("companion")]
+                self._spawn_persistent_companions()
+                self._snap_camera()
         self.messages.append("Save restored.")
         self.note("ui")
 
@@ -5739,6 +5803,9 @@ class GameSim:
 
     def progress_record(self) -> dict[str, Any]:
         return {
+            **({"bossCheckpoint": {"chapter": CAMPAIGN_ROSTER[self.chapter_index].id,
+                                   "map": self.boss_checkpoint[0], "boss": self.boss_checkpoint[1]}}
+               if self.boss_checkpoint is not None else {}),
             "chapterIndex": self.chapter_index,
             "converted": list(self.converted),
             "convertedCapabilities": list(self.converted),

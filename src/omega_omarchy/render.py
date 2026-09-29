@@ -3811,7 +3811,7 @@ class Renderer:
         self._panel(surf, (38, 32, 244, 116), fill=(12, 8, 14))
         self.fit_text(surf, "BS METER MAXED", (52, 49, 216, 18), PALETTE["accent"], align="center", max_size=13, min_size=8, bold=True)
         self.fit_text(surf, "The argument overloaded. Nobody was deleted.", (52, 76, 216, 12), PALETTE["fg"], align="center", max_size=8, min_size=6)
-        self.fit_text(surf, "Retry from the chapter checkpoint. Score -100.", (52, 94, 216, 12), PALETTE["yellow"], align="center", max_size=8, min_size=6)
+        self.fit_text(surf, "Retry from the last checkpoint. Score -100.", (52, 94, 216, 12), PALETTE["yellow"], align="center", max_size=8, min_size=6)
         jump = self._binding_pair(sim, "jump")
         interact = self._binding_pair(sim, "interact")
         self.fit_text(

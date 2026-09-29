@@ -60,9 +60,11 @@ an active gust uses the same full-strength impulse as jumping from solid
 ground. Red corrupted-code
 pits slow falls and repeatedly deduct score while touched; talking-point
 projectiles also deduct score, and score never drops below zero.
-Closing and closed boss gates stop friendly and hostile projectiles. If BS
-overload returns David to the checkpoint, the gate reopens and must be crossed
-again before its boss becomes active.
+Closing and closed boss gates stop friendly and hostile projectiles. Entering
+an arena establishes a checkpoint at its approach. If BS overload forces a
+retry, the gate reopens and must be crossed again before its boss becomes
+active. The checkpoint survives saving, belongs to its current map, and resets
+at the next chapter. Unsafe edited approaches fall back to the map's spawn.
 
 OMARCHY edit: arrows or D-pad move the cursor within the editable playfield.
 Taps move one tile; holding accelerates after a short delay, capped at 20 tiles
@@ -86,7 +88,7 @@ Pause and select **New World** to enter the reroll confirmation. It defaults to
 No; arrows/D-pad choose, Z/A confirms, and E/X or Pause cancels. A confirmed
 reroll archives the old sealed world, retains character/settings/converted
 capabilities, and resets chapter progress, score, items, and penguins. If the BS
-Meter maxes out, Z/A or E/X retries from the chapter checkpoint with a 100-point
+Meter maxes out, Z/A or E/X retries from the last checkpoint with a 100-point
 score deduction; nobody is deleted and the current generated world is retained.
 
 ## Remapping

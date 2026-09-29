@@ -12,6 +12,8 @@ roof that can be reached by a normal jump. The Walled Garden now has a dedicated
 hanging-garden grammar with suspended courts, vine climbs, split canopies and
 hidden glass bridges. Construction opens physical ascents with rewards and
 rest landings; new worlds no longer award a portal for each useful edit.
+Reached boss arenas establish nearby retry checkpoints, including across saves,
+so a failed fight does not repeat the entire approach through a larger map.
 The browser workshop can run disposable single-map campaign drafts through the
 real simulation and export/replay inputs, including construction walkthroughs.
 All eleven current mobs have authored pose
