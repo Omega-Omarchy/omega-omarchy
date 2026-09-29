@@ -50,16 +50,29 @@ climbs and collects its bonus. Native cold/warm replay and Chromium/WebAssembly
 playback have returned matching final-state hashes. This qualifies that route;
 it does not establish whole-chapter pacing or controller-hardware feel.
 
-A second ordinary-input recording completed Goliath's chapter from its spawn,
-including the cyborg penguin, duel, two proxies and cinematic transition.
-Its 9,177 ticks also finished with a verified native/WebAssembly final state.
-This is one seed with an automated controller, not full later-campaign playtest
-coverage. Package Wilderness completed under the simpler probe. Other probes
-stalled on route choices or exhausted the BS meter and remain unqualified.
-A Garden probe climbed all thirteen main terraces with ordinary movement, but
-exhausted its BS meter in the boss fight. These chapter-start probes begin with
-fresh progress rather than a full campaign's accumulated helpers and inventory;
-they do not justify a combat rebalance by themselves.
+Ordinary-input chapter probes now cover the fixture seed as follows:
+
+| Chapter | Result | Ticks | Verification |
+| --- | --- | ---: | --- |
+| The Corrupted Install | Chapter complete | 4,136 | Native/browser state match |
+| Package Wilderness | Chapter complete | 4,463 | Native simulation |
+| The Distro Front | All four islands and chapter complete | 4,525 | Native simulation |
+| The Walled Garden | Gatekeeper converted; Oligarchy scene | 7,014 | Native/browser state match |
+| The Singularity Core | Chapter complete | 5,608 | Native simulation |
+| Goliath | Penguin, duel, two proxies and ending | 9,177 | Native/browser state match |
+
+The Garden recording climbs all thirteen main terraces, exhausts its BS meter
+at the boss and succeeds after one nearby retry. The Distro controller initially
+stalled because it did not send the directional press needed to initiate a
+slide, and stopped descending ladders before reaching their bottom landing.
+Correcting the controller completed the existing layout without terrain or
+combat changes.
+
+These are separate chapter starts on one seed, with fresh progress rather than
+a full campaign's accumulated helpers and inventory. They are not a continuous
+six-chapter campaign run, human pacing feedback, controller-hardware review, or
+evidence for changing combat balance. The native/browser replays use gameplay
+commit `af73821`.
 
 ## Performance observations
 
@@ -112,10 +125,13 @@ executables unavailable, and its assets mounted read-only. Its world identity
 matched the source build. The archive uses the checked-out application version;
 the builder previously read stale editable-install metadata on this host.
 
-The follow-up archive was rebuilt from clean commit `75922da` and passed the
-same verification and isolated launch. Its SHA-256 is
-`cbf5fb43b5f602b09c05e00347c7ef3eeeab4ef35145698bd4d362da4b61d990`.
-The isolated run still uses the host's kernel and shared libraries, so it is not an independent clean-machine
+The final archive was rebuilt from clean gameplay commit `af73821` and passed
+the same verification and isolated launch. Its SHA-256 is
+`5ae8c62d1ad97ac725bf8fa8c257028f8b64eed8d3e1cc300c72aec9563b657b`.
+It is under `.local/closeout-review/native-final/`; the separate public browser
+bundle is `.local/closeout-review/public-web-final/`. Neither was deployed.
+The isolated run still uses the host's kernel and shared libraries, so it is
+not an independent clean-machine
 qualification. Generic UI font discovery fell back to pygame's default without
 `fc-list`; credit fonts are bundled separately. Check UI font consistency during
 the independent-machine review.
@@ -144,6 +160,11 @@ position is injected during those 808 ticks.
 The final checkpoint/mob suite passed 72 tests, including old saves, malformed
 checkpoint metadata, changed terrain, linked-island isolation, companions and
 Goliath's remaining proxies. The separate scene/save/replay suite passed all
-32 tests, for 104 focused checks on this follow-up. The Goliath campaign recording still reaches the
-ending in 9,177 ticks with the same inputs; the expected state now includes its
-reached-arena checkpoint.
+32 tests, for 104 focused checks on this follow-up. The Goliath campaign
+recording still reaches the ending in 9,177 ticks with the same inputs; the
+expected state now includes its reached-arena checkpoint. The 808-tick retry
+recording also returned a verified native/browser state on `af73821`.
+
+The editor now clears a previous replay-import error when a valid replay is
+loaded, so returning from successful playback does not leave a stale error.
+Its six JavaScript state checks and syntax check passed.

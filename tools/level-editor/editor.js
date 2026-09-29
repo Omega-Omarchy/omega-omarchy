@@ -54,6 +54,7 @@
       const payload = JSON.parse(recordedText);
       checkedDraftTiles(payload.fixture?.draft, active.record);
       await play(payload, recordedText);
+      status("Replay loaded");
     } catch (error) { status(error.message); }
     event.target.value = "";
   };
