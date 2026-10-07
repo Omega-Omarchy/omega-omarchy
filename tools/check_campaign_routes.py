@@ -32,6 +32,11 @@ def check(seed, difficulty):
                     errors.append([*label, "reward-unreachable-after-building"])
                 if not all(tuple(p) in reached for p in upper["entries"]):
                     errors.append([*label, "upper-route-unreachable-after-building"])
+                if ascent.get("platformRepair"):
+                    stepped = normalize_ladder_tiles(apply_operations(rows, ascent["platformRepair"]))
+                    climbed = reachable_from(stepped, tuple(ascent["base"]), network_pairs=upper.get("networkPairs", True))
+                    if tuple(ascent["goal"]) not in climbed or not all(tuple(p) in climbed for p in upper["entries"]):
+                        errors.append([*label, "platform-construction-unreachable"])
     return {"seed": seed, "difficulty": difficulty, "maps": maps,
             "attempts": [chapter["attempt"] for chapter in world.chapters],
             "seconds": round(perf_counter() - started, 2), "errors": errors}

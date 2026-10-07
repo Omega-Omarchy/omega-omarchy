@@ -1,0 +1,1062 @@
+{
+  "seed": "omega-fixture-1",
+  "worldIdentity": "sha256:9d8592b29856ad53752888b2d23b55ba3bb55562066f8473c5b7f45e6a06a053",
+  "complete": true,
+  "savedChapters": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "ticks": 68643,
+  "scene": "stage-map",
+  "chapter": 5,
+  "map": 0,
+  "body": {
+    "x": 8337.100000979468,
+    "y": 1405.2900006866446,
+    "vx": 0.0,
+    "vy": 0.0,
+    "on_ground": false,
+    "coyote": 0,
+    "buffer": 7,
+    "facing": -1,
+    "width": 10.0,
+    "height": 18.0,
+    "on_ladder": false,
+    "crouching": false,
+    "sliding": false,
+    "slide_ticks": 0,
+    "slide_locked": false,
+    "rushing": false,
+    "rush_ticks": 0,
+    "tap_direction": 0,
+    "tap_ticks": 0,
+    "air_jump_used": true,
+    "ladder_sliding": false,
+    "climb_phase": 0,
+    "climb_ticks": 0
+  },
+  "playerBS": 4,
+  "converted": [
+    "provenance-pass",
+    "faction-truce",
+    "justice-signaler",
+    "package-bureaucrat",
+    "compat-shim",
+    "reclaim",
+    "dependency-hydra",
+    "distro-commander",
+    "gate-key",
+    "echo",
+    "garden-gatekeeper",
+    "fork-future",
+    "singularity",
+    "detractabot",
+    "goliath"
+  ],
+  "inventory": [
+    "logic-bomb",
+    "logic-bomb",
+    "patch-cable",
+    "patch-cable",
+    "penguin-flock",
+    "penguin-flock",
+    "logic-bomb",
+    "fork-beacon",
+    "manifest",
+    "fork-beacon",
+    "mirror-cache",
+    "logic-bomb",
+    "touch-grass-usb",
+    "manifest",
+    "checksum-key",
+    "fork-beacon",
+    "mirror-cache",
+    "penguin-flock",
+    "logic-bomb",
+    "fork-beacon",
+    "patch-cable",
+    "patch-cable",
+    "penguin-flock",
+    "penguin-flock",
+    "penguin-flock",
+    "logic-bomb",
+    "manifest",
+    "patch-cable",
+    "checksum-key",
+    "mirror-cache",
+    "penguin-flock",
+    "patch-cable",
+    "checksum-key",
+    "penguin-flock",
+    "penguin-flock"
+  ],
+  "scenes": {
+    "installer": 27,
+    "prologue": 60,
+    "stage-map": 287,
+    "level-intro": 1956,
+    "action": 21590,
+    "flight": 512,
+    "edit": 7,
+    "turn": 8975,
+    "boss-defeat": 1824,
+    "chapter-complete": 425,
+    "network": 162,
+    "oligarchy": 1,
+    "ending": 6721,
+    "credits": 26092
+  },
+  "retries": {},
+  "events": [
+    {
+      "tick": 0,
+      "scene": "installer",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 0
+    },
+    {
+      "tick": 27,
+      "scene": "prologue",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 0
+    },
+    {
+      "tick": 87,
+      "scene": "stage-map",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 0
+    },
+    {
+      "tick": 98,
+      "scene": "level-intro",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 0
+    },
+    {
+      "tick": 424,
+      "scene": "action",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 0
+    },
+    {
+      "tick": 732,
+      "scene": "flight",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 800
+    },
+    {
+      "tick": 768,
+      "scene": "edit",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 800
+    },
+    {
+      "tick": 769,
+      "scene": "flight",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 800
+    },
+    {
+      "tick": 805,
+      "scene": "action",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 800
+    },
+    {
+      "tick": 1431,
+      "scene": "flight",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 1600
+    },
+    {
+      "tick": 1467,
+      "scene": "edit",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 1600
+    },
+    {
+      "tick": 1468,
+      "scene": "flight",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 1600
+    },
+    {
+      "tick": 1504,
+      "scene": "action",
+      "chapter": 0,
+      "map": 0,
+      "bs": 0,
+      "score": 1600
+    },
+    {
+      "tick": 1618,
+      "scene": "turn",
+      "chapter": 0,
+      "map": 0,
+      "bs": 4,
+      "score": 1560
+    },
+    {
+      "tick": 1892,
+      "scene": "action",
+      "chapter": 0,
+      "map": 0,
+      "bs": 13,
+      "score": 1910
+    },
+    {
+      "tick": 3675,
+      "scene": "flight",
+      "chapter": 0,
+      "map": 0,
+      "bs": 13,
+      "score": 3000
+    },
+    {
+      "tick": 3711,
+      "scene": "edit",
+      "chapter": 0,
+      "map": 0,
+      "bs": 13,
+      "score": 3000
+    },
+    {
+      "tick": 3712,
+      "scene": "flight",
+      "chapter": 0,
+      "map": 0,
+      "bs": 13,
+      "score": 3000
+    },
+    {
+      "tick": 3748,
+      "scene": "action",
+      "chapter": 0,
+      "map": 0,
+      "bs": 13,
+      "score": 3000
+    },
+    {
+      "tick": 3791,
+      "scene": "turn",
+      "chapter": 0,
+      "map": 0,
+      "bs": 13,
+      "score": 3000
+    },
+    {
+      "tick": 4116,
+      "scene": "action",
+      "chapter": 0,
+      "map": 0,
+      "bs": 32,
+      "score": 3350
+    },
+    {
+      "tick": 4239,
+      "scene": "turn",
+      "chapter": 0,
+      "map": 0,
+      "bs": 32,
+      "score": 3350
+    },
+    {
+      "tick": 4633,
+      "scene": "boss-defeat",
+      "chapter": 0,
+      "map": 0,
+      "bs": 43,
+      "score": 5850
+    },
+    {
+      "tick": 4861,
+      "scene": "chapter-complete",
+      "chapter": 0,
+      "map": 0,
+      "bs": 43,
+      "score": 5850
+    },
+    {
+      "tick": 4946,
+      "scene": "stage-map",
+      "chapter": 0,
+      "map": 0,
+      "bs": 43,
+      "score": 5850
+    },
+    {
+      "tick": 5001,
+      "scene": "level-intro",
+      "chapter": 0,
+      "map": 0,
+      "bs": 43,
+      "score": 5850
+    },
+    {
+      "tick": 5327,
+      "scene": "action",
+      "chapter": 1,
+      "map": 0,
+      "bs": 0,
+      "score": 5850
+    },
+    {
+      "tick": 6781,
+      "scene": "turn",
+      "chapter": 1,
+      "map": 0,
+      "bs": 4,
+      "score": 6680
+    },
+    {
+      "tick": 7025,
+      "scene": "action",
+      "chapter": 1,
+      "map": 0,
+      "bs": 11,
+      "score": 7030
+    },
+    {
+      "tick": 8948,
+      "scene": "turn",
+      "chapter": 1,
+      "map": 0,
+      "bs": 11,
+      "score": 8540
+    },
+    {
+      "tick": 9342,
+      "scene": "boss-defeat",
+      "chapter": 1,
+      "map": 0,
+      "bs": 22,
+      "score": 11040
+    },
+    {
+      "tick": 9570,
+      "scene": "chapter-complete",
+      "chapter": 1,
+      "map": 0,
+      "bs": 22,
+      "score": 11040
+    },
+    {
+      "tick": 9655,
+      "scene": "stage-map",
+      "chapter": 1,
+      "map": 0,
+      "bs": 22,
+      "score": 11040
+    },
+    {
+      "tick": 9710,
+      "scene": "level-intro",
+      "chapter": 1,
+      "map": 0,
+      "bs": 22,
+      "score": 11040
+    },
+    {
+      "tick": 10036,
+      "scene": "action",
+      "chapter": 2,
+      "map": 0,
+      "bs": 0,
+      "score": 11040
+    },
+    {
+      "tick": 10759,
+      "scene": "flight",
+      "chapter": 2,
+      "map": 0,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 10795,
+      "scene": "edit",
+      "chapter": 2,
+      "map": 0,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 10796,
+      "scene": "flight",
+      "chapter": 2,
+      "map": 0,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 10832,
+      "scene": "action",
+      "chapter": 2,
+      "map": 0,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 10932,
+      "scene": "network",
+      "chapter": 2,
+      "map": 0,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 10986,
+      "scene": "action",
+      "chapter": 2,
+      "map": 1,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 11733,
+      "scene": "network",
+      "chapter": 2,
+      "map": 1,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 11787,
+      "scene": "action",
+      "chapter": 2,
+      "map": 2,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 11854,
+      "scene": "flight",
+      "chapter": 2,
+      "map": 2,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 11890,
+      "scene": "edit",
+      "chapter": 2,
+      "map": 2,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 11891,
+      "scene": "flight",
+      "chapter": 2,
+      "map": 2,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 11927,
+      "scene": "action",
+      "chapter": 2,
+      "map": 2,
+      "bs": 0,
+      "score": 11420
+    },
+    {
+      "tick": 12733,
+      "scene": "network",
+      "chapter": 2,
+      "map": 2,
+      "bs": 0,
+      "score": 11445
+    },
+    {
+      "tick": 12787,
+      "scene": "action",
+      "chapter": 2,
+      "map": 3,
+      "bs": 0,
+      "score": 11445
+    },
+    {
+      "tick": 13497,
+      "scene": "turn",
+      "chapter": 2,
+      "map": 3,
+      "bs": 4,
+      "score": 11855
+    },
+    {
+      "tick": 13891,
+      "scene": "boss-defeat",
+      "chapter": 2,
+      "map": 3,
+      "bs": 15,
+      "score": 14355
+    },
+    {
+      "tick": 14119,
+      "scene": "chapter-complete",
+      "chapter": 2,
+      "map": 3,
+      "bs": 15,
+      "score": 14355
+    },
+    {
+      "tick": 14204,
+      "scene": "stage-map",
+      "chapter": 2,
+      "map": 3,
+      "bs": 15,
+      "score": 14355
+    },
+    {
+      "tick": 14259,
+      "scene": "level-intro",
+      "chapter": 2,
+      "map": 3,
+      "bs": 15,
+      "score": 14355
+    },
+    {
+      "tick": 14585,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 0,
+      "score": 14355
+    },
+    {
+      "tick": 15255,
+      "scene": "turn",
+      "chapter": 3,
+      "map": 0,
+      "bs": 4,
+      "score": 15310
+    },
+    {
+      "tick": 15499,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 11,
+      "score": 15660
+    },
+    {
+      "tick": 16366,
+      "scene": "flight",
+      "chapter": 3,
+      "map": 0,
+      "bs": 11,
+      "score": 17525
+    },
+    {
+      "tick": 16406,
+      "scene": "edit",
+      "chapter": 3,
+      "map": 0,
+      "bs": 11,
+      "score": 17525
+    },
+    {
+      "tick": 16407,
+      "scene": "flight",
+      "chapter": 3,
+      "map": 0,
+      "bs": 11,
+      "score": 17525
+    },
+    {
+      "tick": 16443,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 11,
+      "score": 17525
+    },
+    {
+      "tick": 16960,
+      "scene": "turn",
+      "chapter": 3,
+      "map": 0,
+      "bs": 15,
+      "score": 17560
+    },
+    {
+      "tick": 17204,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 22,
+      "score": 17910
+    },
+    {
+      "tick": 17806,
+      "scene": "turn",
+      "chapter": 3,
+      "map": 0,
+      "bs": 22,
+      "score": 18060
+    },
+    {
+      "tick": 18050,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 29,
+      "score": 18410
+    },
+    {
+      "tick": 18160,
+      "scene": "flight",
+      "chapter": 3,
+      "map": 0,
+      "bs": 29,
+      "score": 18410
+    },
+    {
+      "tick": 18200,
+      "scene": "edit",
+      "chapter": 3,
+      "map": 0,
+      "bs": 29,
+      "score": 18410
+    },
+    {
+      "tick": 18201,
+      "scene": "flight",
+      "chapter": 3,
+      "map": 0,
+      "bs": 29,
+      "score": 18410
+    },
+    {
+      "tick": 18237,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 29,
+      "score": 18410
+    },
+    {
+      "tick": 18358,
+      "scene": "turn",
+      "chapter": 3,
+      "map": 0,
+      "bs": 29,
+      "score": 18410
+    },
+    {
+      "tick": 18602,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 36,
+      "score": 18760
+    },
+    {
+      "tick": 18798,
+      "scene": "turn",
+      "chapter": 3,
+      "map": 0,
+      "bs": 36,
+      "score": 18850
+    },
+    {
+      "tick": 18967,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 33,
+      "score": 19200
+    },
+    {
+      "tick": 19249,
+      "scene": "turn",
+      "chapter": 3,
+      "map": 0,
+      "bs": 37,
+      "score": 19240
+    },
+    {
+      "tick": 19493,
+      "scene": "action",
+      "chapter": 3,
+      "map": 0,
+      "bs": 44,
+      "score": 19590
+    },
+    {
+      "tick": 20115,
+      "scene": "turn",
+      "chapter": 3,
+      "map": 0,
+      "bs": 44,
+      "score": 21388
+    },
+    {
+      "tick": 20509,
+      "scene": "boss-defeat",
+      "chapter": 3,
+      "map": 0,
+      "bs": 55,
+      "score": 23888
+    },
+    {
+      "tick": 20737,
+      "scene": "oligarchy",
+      "chapter": 3,
+      "map": 0,
+      "bs": 55,
+      "score": 23888
+    },
+    {
+      "tick": 20738,
+      "scene": "chapter-complete",
+      "chapter": 3,
+      "map": 0,
+      "bs": 55,
+      "score": 23888
+    },
+    {
+      "tick": 20823,
+      "scene": "stage-map",
+      "chapter": 3,
+      "map": 0,
+      "bs": 55,
+      "score": 23888
+    },
+    {
+      "tick": 20878,
+      "scene": "level-intro",
+      "chapter": 3,
+      "map": 0,
+      "bs": 55,
+      "score": 23888
+    },
+    {
+      "tick": 21204,
+      "scene": "action",
+      "chapter": 4,
+      "map": 0,
+      "bs": 0,
+      "score": 23888
+    },
+    {
+      "tick": 22064,
+      "scene": "turn",
+      "chapter": 4,
+      "map": 0,
+      "bs": 0,
+      "score": 26478
+    },
+    {
+      "tick": 22308,
+      "scene": "action",
+      "chapter": 4,
+      "map": 0,
+      "bs": 7,
+      "score": 26828
+    },
+    {
+      "tick": 22875,
+      "scene": "turn",
+      "chapter": 4,
+      "map": 0,
+      "bs": 7,
+      "score": 27718
+    },
+    {
+      "tick": 23044,
+      "scene": "action",
+      "chapter": 4,
+      "map": 0,
+      "bs": 4,
+      "score": 28068
+    },
+    {
+      "tick": 24655,
+      "scene": "turn",
+      "chapter": 4,
+      "map": 0,
+      "bs": 12,
+      "score": 29878
+    },
+    {
+      "tick": 25049,
+      "scene": "action",
+      "chapter": 4,
+      "map": 0,
+      "bs": 22,
+      "score": 30228
+    },
+    {
+      "tick": 25893,
+      "scene": "turn",
+      "chapter": 4,
+      "map": 0,
+      "bs": 22,
+      "score": 31713
+    },
+    {
+      "tick": 26287,
+      "scene": "boss-defeat",
+      "chapter": 4,
+      "map": 0,
+      "bs": 33,
+      "score": 34213
+    },
+    {
+      "tick": 26515,
+      "scene": "chapter-complete",
+      "chapter": 4,
+      "map": 0,
+      "bs": 33,
+      "score": 34213
+    },
+    {
+      "tick": 26600,
+      "scene": "stage-map",
+      "chapter": 4,
+      "map": 0,
+      "bs": 33,
+      "score": 34213
+    },
+    {
+      "tick": 26655,
+      "scene": "level-intro",
+      "chapter": 4,
+      "map": 0,
+      "bs": 33,
+      "score": 34213
+    },
+    {
+      "tick": 26981,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 0,
+      "score": 34213
+    },
+    {
+      "tick": 27180,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 0,
+      "score": 35073
+    },
+    {
+      "tick": 27424,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 7,
+      "score": 35423
+    },
+    {
+      "tick": 28394,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 7,
+      "score": 35523
+    },
+    {
+      "tick": 28713,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 16,
+      "score": 35873
+    },
+    {
+      "tick": 28972,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 16,
+      "score": 35873
+    },
+    {
+      "tick": 29291,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 25,
+      "score": 36223
+    },
+    {
+      "tick": 30949,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 29,
+      "score": 38597
+    },
+    {
+      "tick": 31463,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 24,
+      "score": 38947
+    },
+    {
+      "tick": 32421,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 28,
+      "score": 39592
+    },
+    {
+      "tick": 32935,
+      "scene": "boss-defeat",
+      "chapter": 5,
+      "map": 0,
+      "bs": 24,
+      "score": 41092
+    },
+    {
+      "tick": 33163,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 24,
+      "score": 41092
+    },
+    {
+      "tick": 33233,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 24,
+      "score": 41092
+    },
+    {
+      "tick": 33747,
+      "scene": "boss-defeat",
+      "chapter": 5,
+      "map": 0,
+      "bs": 19,
+      "score": 43592
+    },
+    {
+      "tick": 33975,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 19,
+      "score": 43592
+    },
+    {
+      "tick": 33993,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 19,
+      "score": 43592
+    },
+    {
+      "tick": 34507,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 14,
+      "score": 43942
+    },
+    {
+      "tick": 34510,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 14,
+      "score": 43942
+    },
+    {
+      "tick": 35024,
+      "scene": "action",
+      "chapter": 5,
+      "map": 0,
+      "bs": 9,
+      "score": 44292
+    },
+    {
+      "tick": 35083,
+      "scene": "turn",
+      "chapter": 5,
+      "map": 0,
+      "bs": 9,
+      "score": 44292
+    },
+    {
+      "tick": 35597,
+      "scene": "boss-defeat",
+      "chapter": 5,
+      "map": 0,
+      "bs": 4,
+      "score": 48492
+    },
+    {
+      "tick": 35825,
+      "scene": "ending",
+      "chapter": 5,
+      "map": 0,
+      "bs": 4,
+      "score": 48492
+    },
+    {
+      "tick": 42546,
+      "scene": "credits",
+      "chapter": 5,
+      "map": 0,
+      "bs": 4,
+      "score": 48492
+    },
+    {
+      "tick": 68638,
+      "scene": "stage-map",
+      "chapter": 5,
+      "map": 0,
+      "bs": 4,
+      "score": 48492
+    }
+  ],
+  "error": "",
+  "messages": [
+    "+0350 Goliath Fragment",
+    "Both proxy accounts collapse. Out of minions, Goliath surrenders.",
+    "+3850 Goliath surrender",
+    "Then don't become one. Go home. Customize it.",
+    "The revolution will be customized."
+  ],
+  "seconds": 18.84,
+  "stepP99Ms": 0.7004110084380955,
+  "stepMaxMs": 6831.484643014846
+}

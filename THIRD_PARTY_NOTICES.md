@@ -57,6 +57,12 @@ License 1.1. Its complete distributed notice is retained at
 `assets/ui/credits/FONT-LICENSE.txt`. The supplied credit-roll sample was used
 as a layout reference; its image and watermark are not shipped.
 
+Game interface text uses unmodified **DejaVu Sans Mono**, regular and bold,
+bundled so keyboard arrows and menu layout remain consistent in browsers and
+on Linux systems without installed fonts. The Bitstream Vera notice and the
+public-domain status of DejaVu's changes are retained in
+`assets/ui/DEJAVU-LICENSE.txt`.
+
 The credit roll also bundles **Noto Sans Regular** (`credits-sans-fallback.ttf`),
 under the SIL Open Font License 1.1 (`assets/ui/credits/NOTO-SANS-FALLBACK-LICENSE.txt`),
 used only as a per-character fallback for the small set of accented Latin

@@ -5627,7 +5627,8 @@ class GameSim:
         progress = record.get("progress") or {}
         self.penguins = int(progress.get("penguins") or 0)
         self.converted = list(progress.get("converted") or [])
-        self.inventory = list(progress.get("inventory") or self.inventory)
+        saved_inventory = progress.get("inventory")
+        self.inventory = list(STARTING_INVENTORY if saved_inventory is None else saved_inventory)
         self.item_strength = max(
             0,
             min(MAX_ITEM_STRENGTH, int(progress.get("itemStrength", STARTING_ITEM_STRENGTH))),
@@ -5636,7 +5637,6 @@ class GameSim:
         attack = str(progress.get("selectedAttack") or self.selected_attack)
         self.selected_attack = attack if attack in ATTACKS else ATTACKS[0]
         self.score = int(progress.get("score") or 0)
-        self.player_bs = max(0, min(MAX_BS, int(progress.get("playerBS") or 0)))
         restored_letters = str(progress.get("omegaLetters") or "")
         self.omega_letters = "".join(letter for letter in OMEGA_LETTERS if letter in restored_letters)
         self.rerolls = int(progress.get("rerolls") or 0)
@@ -5657,6 +5657,10 @@ class GameSim:
         )
         idx = int(progress.get("chapterIndex") or 0)
         self._load_chapter(idx)
+        # Entering a new chapter clears BS; restoring this chapter must keep
+        # the saved meter instead of silently treating the load as a victory.
+        self.player_bs = max(0, min(MAX_BS, int(progress.get("playerBS") or 0)))
+        self.paused_from = "action"
         secret = progress.get("workshopSecret")
         if isinstance(secret, dict):
             secret_index = self._ensure_secret_level()
@@ -5707,12 +5711,19 @@ class GameSim:
                 "item": cache["item"], "edit_reward": True, "edit_route_bonus": True,
             }))
         restored_scene = str(progress.get("scene") or "action")
+        if restored_scene == "pause":
+            restored_scene = str(progress.get("pausedFrom") or "pause")
         defeat = progress.get("bossDefeat")
         if (isinstance(defeat, dict) and defeat.get("bossId") == CAMPAIGN_ROSTER[idx].boss.id
                 and defeat.get("nextPhase") in {"advance", "duel", "minions"}
                 and restored_scene in {"boss-defeat", "pause"}):
             boss = next((entity for entity in self.entities if entity.kind == "boss"), None)
             self._begin_boss_defeat(boss, defeat["bossId"], next_phase=defeat["nextPhase"])
+        elif (restored_scene == "oligarchy" and self.oligarchy
+              and "oligarchy" in CAMPAIGN_ROSTER[idx].events
+              and CAMPAIGN_ROSTER[idx].boss.id in self.converted):
+            self.scene = "oligarchy"
+            self.pending_chapter = idx + 1 if idx + 1 < len(CAMPAIGN_ROSTER) else None
         elif (
             idx < len(CAMPAIGN_ROSTER) - 1
             and restored_scene in {"chapter-complete", "chapter-credits"}
@@ -5840,6 +5851,7 @@ class GameSim:
             "rerollRootSeed": self.reroll_root_seed,
             "rerolls": self.rerolls,
             "scene": self.scene,
+            **({"pausedFrom": self.paused_from} if self.scene == "pause" else {}),
             "settings": self.settings,
             "sharePolicy": self.settings.get("sharePolicy", "local-only"),
         }

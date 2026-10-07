@@ -12,6 +12,16 @@ SKYWAY_HEIGHT = 20
 SKYWAY_BARRIER = 17
 
 
+def _lower_start(tiles: list[str], fallback: tuple[int, int]) -> tuple[int, int]:
+    # Split hardware islands enter through a network node. Starting the
+    # check at their workshop would assume the very route we need to prove.
+    for glyph in ("S", "N"):
+        for y, row in enumerate(tiles):
+            if glyph in row:
+                return row.index(glyph), y
+    return fallback
+
+
 def arena_descent_clearance(height: int) -> int:
     """Conservative running double-jump reach from the highest deck to ground.
 
@@ -94,15 +104,16 @@ def construction_ascents(tiles: list[str], spec: dict, *, _reached=None, _reloca
                          _bridge=False) -> tuple[list[str], list[dict]]:
     """Hang physical access routes over workshops, leaving a buildable gap.
 
-    A nine-tile break is beyond a normal double jump but costs at most ten
-    ladder tiles to repair. Higher rest landings and tools reward the climb.
+    Introduce a nine-tile ladder break, then alternate with taller suspended
+    steps where space permits. Both a ladder and a platform solution fit the
+    placement budget. Higher rest landings and tools reward the climb.
     Required pickups and existing terrain are never moved or erased.
     """
     logos = [(x, y) for y, row in enumerate(tiles) for x, cell in enumerate(row) if cell == "O"]
     if not logos:
         return tiles, []
-    # All workshop triggers are already certified reachable by generation.
-    reached = reachable_from(tiles, logos[0], network_pairs=spec.get("networkPairs", True)) if _reached is None else _reached
+    reached = reachable_from(tiles, _lower_start(tiles, logos[0]),
+                             network_pairs=spec.get("networkPairs", True)) if _reached is None else _reached
     canvas = [list(row) for row in tiles]
     ascents = []
     for trigger in logos:
@@ -145,6 +156,29 @@ def construction_ascents(tiles: list[str], spec: dict, *, _reached=None, _reloca
         if not candidates:
             continue
         _, x, base, landing, top, bridge = min(candidates)
+        style = "ladder-repair"
+        platform_repair = []
+        # A second site asks for a sequence of jumps rather than repeating
+        # the same nine-cell shaft. Its highest stepping stone is authored
+        # nine tiles above the base, so neither it nor the cache is reachable
+        # without building. Keep a straight ladder as a valid alternative.
+        if (len(ascents) % 2 and landing - 3 > top + 2 and x >= 4 and x + 4 < len(canvas[0])
+                # The offset stone extends four columns beyond the shaft.
+                # Check its full approach radius, not only the ladder's, so
+                # a higher neighboring terrace cannot bypass construction.
+                and not any(yy < base-1 and abs(xx-x) <= 14
+                            and tiles[yy+1][xx] in WALK_ON for xx, yy in reached)
+                and all(canvas[y][xx] == "." for y in range(landing - 5, base - 1)
+                        for xx in range(x - 4, x + 5))):
+            style = "stepping-stones"
+            landing -= 3
+            for xx in range(x + 2, x + 5):
+                canvas[base - 8][xx] = "="
+            platform_repair = [
+                {"op": "place", "x": xx, "y": yy, "tile": "="}
+                for left, yy in ((x - 4, base - 2), (x, base - 5))
+                for xx in range(left, left + 3)
+            ]
         for xx in bridge:
             if canvas[base + 1][xx] == ".":
                 canvas[base + 1][xx] = "="
@@ -170,6 +204,7 @@ def construction_ascents(tiles: list[str], spec: dict, *, _reached=None, _reloca
                     canvas[y - 1][x + 2] = "C"
                 rests.append([x + 2, y - 1])
         ascents.append({"trigger": list(trigger), "column": x, "base": [x, base],
+                        "style": style, "platformRepair": platform_repair,
                         "goal": [x + 2, landing - 1], "landings": rests,
                         "repair": [[x, y] for y in range(landing + 1, base + 1)]})
     if not ascents and _relocate:
@@ -217,12 +252,13 @@ def upper_route_report(tiles: list[str], spec: dict) -> dict:
         if not ascents:
             errors.append("upper-construction-missing-ascent")
         else:
-            spawn = next(((x, y) for y, row in enumerate(tiles) for x, tile in enumerate(row) if tile == "S"),
-                         tuple(ascents[0]["trigger"]))
+            spawn = _lower_start(tiles, tuple(ascents[0]["trigger"]))
             lower = reachable_from(tiles, spawn, network_pairs=spec.get("networkPairs", True))
             if any(point in lower for point in entries):
                 errors.append("upper-route-already-reachable")
             errors += [f"construction-base-unreachable:{a['column']}" for a in ascents if tuple(a["base"]) not in lower]
+            errors += [f"workshop-unreachable:{x}:{y}" for y, row in enumerate(tiles)
+                       for x, cell in enumerate(row) if cell == "O" and (x, y) not in lower]
     return {"ok": not errors,
             "errors": errors,
             "reachableCount": len(reached), "landings": len(entries)}

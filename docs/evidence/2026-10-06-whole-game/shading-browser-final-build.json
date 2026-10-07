@@ -1,0 +1,203 @@
+{
+  "platform": "emscripten",
+  "pygame": "2.5.7",
+  "sdl": [
+    2,
+    28,
+    4
+  ],
+  "results": [
+    {
+      "scene": "field",
+      "fidelity": "sixteen-bit",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 2.25,
+        "p95Ms": 2.8
+      },
+      "after": {
+        "medianMs": 1.95,
+        "p95Ms": 2.6
+      },
+      "improvementPercent": 13.3
+    },
+    {
+      "scene": "field",
+      "fidelity": "high",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 3.7,
+        "p95Ms": 4.7
+      },
+      "after": {
+        "medianMs": 2.95,
+        "p95Ms": 3.7
+      },
+      "improvementPercent": 20.3
+    },
+    {
+      "scene": "field",
+      "fidelity": "ultra",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 9.25,
+        "p95Ms": 10.6
+      },
+      "after": {
+        "medianMs": 7.45,
+        "p95Ms": 9.4
+      },
+      "improvementPercent": 19.5
+    },
+    {
+      "scene": "rpg-idle",
+      "fidelity": "sixteen-bit",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 2.1,
+        "p95Ms": 2.5
+      },
+      "after": {
+        "medianMs": 1.85,
+        "p95Ms": 2.2
+      },
+      "improvementPercent": 11.9
+    },
+    {
+      "scene": "rpg-idle",
+      "fidelity": "high",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 3.6,
+        "p95Ms": 4.9
+      },
+      "after": {
+        "medianMs": 2.8,
+        "p95Ms": 4.6
+      },
+      "improvementPercent": 22.2
+    },
+    {
+      "scene": "rpg-idle",
+      "fidelity": "ultra",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 9.35,
+        "p95Ms": 11.5
+      },
+      "after": {
+        "medianMs": 7.55,
+        "p95Ms": 9.1
+      },
+      "improvementPercent": 19.3
+    },
+    {
+      "scene": "rpg-acting",
+      "fidelity": "sixteen-bit",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 2.1,
+        "p95Ms": 2.8
+      },
+      "after": {
+        "medianMs": 1.8,
+        "p95Ms": 2.3
+      },
+      "improvementPercent": 14.3
+    },
+    {
+      "scene": "rpg-acting",
+      "fidelity": "high",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 4.1,
+        "p95Ms": 6.3
+      },
+      "after": {
+        "medianMs": 3.2,
+        "p95Ms": 5.5
+      },
+      "improvementPercent": 22
+    },
+    {
+      "scene": "rpg-acting",
+      "fidelity": "ultra",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 10.45,
+        "p95Ms": 11.8
+      },
+      "after": {
+        "medianMs": 8.35,
+        "p95Ms": 10.3
+      },
+      "improvementPercent": 20.1
+    },
+    {
+      "scene": "edit",
+      "fidelity": "sixteen-bit",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 2.9,
+        "p95Ms": 3.4
+      },
+      "after": {
+        "medianMs": 1.8,
+        "p95Ms": 2.4
+      },
+      "improvementPercent": 37.9
+    },
+    {
+      "scene": "edit",
+      "fidelity": "high",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 8.1,
+        "p95Ms": 9.2
+      },
+      "after": {
+        "medianMs": 3.85,
+        "p95Ms": 4.7
+      },
+      "improvementPercent": 52.5
+    },
+    {
+      "scene": "edit",
+      "fidelity": "ultra",
+      "frames": 20,
+      "maxChannelDifference": 1,
+      "gameplayUnchanged": true,
+      "before": {
+        "medianMs": 17.3,
+        "p95Ms": 18.4
+      },
+      "after": {
+        "medianMs": 7.6,
+        "p95Ms": 9.4
+      },
+      "improvementPercent": 56.1
+    }
+  ]
+}

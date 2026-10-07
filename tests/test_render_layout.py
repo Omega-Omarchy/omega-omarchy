@@ -38,3 +38,25 @@ def test_fitted_text_stays_inside_requested_width():
     assert rect.left >= 20
     assert rect.right <= 110
     pygame.quit()
+
+
+def test_control_glyphs_and_text_layout_do_not_need_system_fonts(monkeypatch):
+    pygame.init()
+    pygame.display.set_mode((320, 180))
+    def no_system_font(*args, **kwargs):
+        raise AssertionError("UI must not depend on installed fonts")
+    monkeypatch.setattr(pygame.font, "SysFont", no_system_font)
+    renderer = Renderer(ensure_assets=False)
+    for scale in (1, 2, 3):
+        renderer._vs = scale
+        for bold in (False, True):
+            font = renderer._font(logical_size=10, bold=bold)
+            glyphs = "←→↑↓…—"
+            assert all(m and m[1] > m[0] for m in font.metrics(glyphs))
+            arrows = [font.render(ch, True, (255, 255, 255)) for ch in glyphs[:4]]
+            assert len({pygame.image.tobytes(img, "RGBA") for img in arrows}) == 4
+        surface = pygame.Surface((320 * scale, 180 * scale))
+        rect = renderer.fit_text(surface, "Move: ←/→ · Jump: Z · Kick: X · Pause: ESC",
+                                 (8, 160, 304, 12), max_size=8)
+        assert rect.left >= 8 * scale and rect.right <= 312 * scale
+    pygame.quit()

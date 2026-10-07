@@ -17,7 +17,7 @@ from .skyway import SKYWAY_HEIGHT, add_skyway, garden_invisible_platforms, upper
 from .rng import Streams
 
 MAX_LAYOUT_RETRIES = 12
-ALGORITHM = "macro-route-v14-built-ascents"
+ALGORITHM = "macro-route-v15-construction-choices"
 
 NETWORK_OPERATIONS = (
     "Ethernet link training",

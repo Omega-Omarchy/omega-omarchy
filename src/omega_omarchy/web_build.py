@@ -421,13 +421,14 @@ def _repair_pygbag_launcher(built: Path) -> None:
         tarball.unlink()
 
 
-def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = (), rehearsal: bool = False) -> Path:
+def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = (),
+              rehearsal: bool = False, stage_dir: Path | None = None) -> Path:
     """Build the game, or a development-only player for disposable drafts."""
 
     from .credits_build import build_credits
 
     dest = Path(dest)
-    stage = ROOT / "build" / "web-stage" / "omega-omarchy"
+    stage = Path(stage_dir) if stage_dir is not None else ROOT / "build" / "web-stage" / "omega-omarchy"
     stage_web(stage, seed=seed, character_packs=character_packs, rehearsal=rehearsal)
     build_credits(target=stage / "omega_omarchy/data/credits.json")
     _encode_web_audio(stage)

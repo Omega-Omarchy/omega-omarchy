@@ -62,7 +62,7 @@ def test_chapter_one_is_large_procedural_with_optional_logo_and_secret():
     tiles = chapter["tiles"]
     assert chapter["height"] >= 18
     assert chapter["width"] >= 256
-    assert chapter["algorithm"] == "macro-route-v14-built-ascents"
+    assert chapter["algorithm"] == "macro-route-v15-construction-choices"
     assert chapter["height"] >= 60
     assert chapter["macroSectors"] >= 6
     assert chapter["recipeCount"] >= 4
@@ -94,7 +94,7 @@ def test_procedural_seeds_change_geometry_but_reproduce_exactly():
     assert first.chapters[0]["tiles"] == repeat.chapters[0]["tiles"]
     assert first.chapters[0]["tiles"] != other.chapters[0]["tiles"]
     assert all(chapter["width"] >= 256 for chapter in first.chapters)
-    assert first.receipt["generatorAlgorithm"] == "macro-route-v14-built-ascents"
+    assert first.receipt["generatorAlgorithm"] == "macro-route-v15-construction-choices"
 
 
 def test_macro_levels_include_sparse_steps_and_low_ground_without_touching_anchors():

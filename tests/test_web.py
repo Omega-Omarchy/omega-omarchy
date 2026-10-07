@@ -55,6 +55,8 @@ def test_web_stage_contains_authoritative_runtime_and_bounded_art(tmp_path, rehe
     assert not (stage / "omega_omarchy" / "credits_build.py").exists()
     assert (stage / "omega_omarchy/data/credits.json").is_file()
     assert (stage / "assets/ui/credits/credits-sans.otf").is_file()
+    for name in ("DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf", "DEJAVU-LICENSE.txt"):
+        assert (stage / "assets/ui" / name).is_file()
     assert (stage / "assets/audio/ultra/music/credits-roll.ogg").is_file()
     assert not (stage / "omega_omarchy" / "music_diagnostic.py").exists()
     assert not (stage / "assets" / "source").exists()

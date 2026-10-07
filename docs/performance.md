@@ -379,6 +379,30 @@ and build-time image compiler stay out of the browser bundle. This establishes
 a bounded animation cost; it is not a new measured FPS claim. The ordinary
 boss benchmark remains the appropriate check for browser combat performance.
 
+## Uniform shading — October 6, 2026
+
+The browser now uses the existing uniform-alpha flash technique for cached
+constant-color overlays as well. This reduces the cost of RPG stage shading,
+editor overlays and other translucent panels without removing their effects.
+Native rendering retains the original per-pixel-alpha arithmetic.
+
+| Scene | Detail | Before median | After median | Reduction |
+| --- | --- | ---: | ---: | ---: |
+| RPG idle | High | 5.2 ms | 3.7 ms | 29% |
+| RPG idle | Ultra | 12.4 ms | 10.5 ms | 15% |
+| RPG action | High | 5.4 ms | 4.55 ms | 16% |
+| RPG action | Ultra | 15.5 ms | 12.1 ms | 22% |
+| Over-the-shoulder editor | High | 9.7 ms | 5.25 ms | 46% |
+| Over-the-shoulder editor | Ultra | 21.25 ms | 11.5 ms | 46% |
+
+All twelve field/RPG/editor cases across three detail tiers improved median
+render time; eleven improved p95. The 16-bit RPG-action p95 moved from 6.6 to
+6.7 ms. Each case uses 40 paired frames after warm-up in a single browser;
+other validation was active on the machine. These are renderer timings, not
+end-to-end FPS claims. Every pair preserved gameplay state and stayed within
+one RGB level of the old renderer. See the [report and reproduction steps](evidence/2026-10-06-whole-game/README.md)
+and [raw browser measurements](evidence/2026-10-06-whole-game/shading-browser.json).
+
 ## Repeat locally
 
 Save the reference renderer before changing it. Use a revision compatible with

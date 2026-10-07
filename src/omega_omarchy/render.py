@@ -82,6 +82,9 @@ from .sim import (
 )
 
 INTERNAL = (320, 180)  # logical camera in world pixels; fidelity only changes raster density
+# Secondary instructions still need to be readable on the dark installer.
+# Theme "muted" is suitable for decoration, but too dark for required keys.
+CONTROL_HINT = tuple((4 * fg + bg) // 5 for fg, bg in zip(PALETTE["fg"], PALETTE["dark"]))
 # Kept for save/inspect compatibility. Collision never reads this.
 QUALITY_SCALE = {
     "eight-bit": 2,
@@ -140,8 +143,6 @@ class Renderer:
 
             build_assets(self.root)
         pygame.font.init()
-        self.font = pygame.font.SysFont("monospace", 10)
-        self.font_big = pygame.font.SysFont("monospace", 16)
         self._font_cache: dict[tuple[int, int, bool], pygame.font.Font] = {}
         self._omarchy_font_cache: dict[tuple[int, int], pygame.font.Font] = {}
         self.cache: dict[str, Surface] = {}
@@ -274,7 +275,11 @@ class Renderer:
         size = logical_size or (16 if big else 10)
         key = (vs, size, bold)
         if key not in self._font_cache:
-            self._font_cache[key] = pygame.font.SysFont("monospace", size * vs, bold=bold)
+            # The browser and minimal Linux installations have no dependable
+            # system monospace font. Bundle the same face everywhere so arrow
+            # bindings, punctuation and layout survive without fontconfig.
+            name = "DejaVuSansMono-Bold.ttf" if bold else "DejaVuSansMono.ttf"
+            self._font_cache[key] = pygame.font.Font(str(self.root / "ui" / name), size * vs)
         return self._font_cache[key]
 
     def _omarchy_font(self, logical_size: int) -> pygame.font.Font:
@@ -336,12 +341,21 @@ class Renderer:
         return fitted
 
     def _solid_overlay(self, size: tuple[int, int], color: tuple[int, ...]) -> Surface:
-        """Reuse immutable translucent fills without changing blend arithmetic."""
+        """Reuse constant fills, using SDL's uniform-alpha fast path on web.
+
+        Like screen flashes, uniform-alpha blending can round a color channel
+        one level differently. Native rendering retains its exact arithmetic.
+        """
         key = (size, color)
         overlay = self._solid_overlay_cache.get(key)
         if overlay is None:
-            overlay = Surface(size, pygame.SRCALPHA)
-            overlay.fill(color)
+            if self._use_surface_alpha_flash and len(color) == 4:
+                overlay = Surface(size)
+                overlay.fill(color[:3])
+                overlay.set_alpha(color[3])
+            else:
+                overlay = Surface(size, pygame.SRCALPHA)
+                overlay.fill(color)
             if len(self._solid_overlay_cache) >= 24:
                 self._solid_overlay_cache.clear()
             self._solid_overlay_cache[key] = overlay
@@ -1313,7 +1327,7 @@ class Renderer:
             )
         skip_center = self._lp(218, 166)
         skip_radius = 5 * self._vs
-        pygame.draw.circle(surf, PALETTE.get("muted", (90, 94, 110)), skip_center, skip_radius, max(1, self._vs))
+        pygame.draw.circle(surf, CONTROL_HINT, skip_center, skip_radius, max(1, self._vs))
         if sim.story_skip_ticks:
             ratio = sim.story_skip_ticks / PROLOGUE_SKIP_HOLD_TICKS
             pygame.draw.arc(
@@ -1333,7 +1347,7 @@ class Renderer:
             surf,
             sim.prompt_binding("turn", compact=True),
             (215, 163, 6, 6),
-            SHIFT_CYAN if sim.story_skip_ticks else PALETTE.get("muted", PALETTE["fg"]),
+            SHIFT_CYAN if sim.story_skip_ticks else CONTROL_HINT,
             align="center",
             max_size=5,
             min_size=4,
@@ -1343,7 +1357,7 @@ class Renderer:
             surf,
             "HOLD TO SKIP",
             (227, 162, 70, 8),
-            SHIFT_CYAN if sim.story_skip_ticks else PALETTE.get("muted", PALETTE["fg"]),
+            SHIFT_CYAN if sim.story_skip_ticks else CONTROL_HINT,
             align="left",
             max_size=5,
             min_size=4,
@@ -1796,7 +1810,7 @@ class Renderer:
         if step == "greeter":
             self._wordmark(surf, 54, pulse=pulse, tick=sim.tick)
             self._center(surf, GREETER_TAGLINE, 105, PALETTE["fg"])
-            self._center(surf, GREETER_HINT, 122, PALETTE.get("muted", PALETTE["fg"]))
+            self._center(surf, GREETER_HINT, 122, CONTROL_HINT)
             self._build_stamp(surf)
             return
         if step == "progress":
@@ -1846,7 +1860,7 @@ class Renderer:
         row_h = 13 if fid == "ultra" else 12 if fid == "high" else 11
         self.fit_text(surf, page["header"], (24, 54, 270, 12), PALETTE["fg"], max_size=10, min_size=7, bold=True)
         if page.get("ownerHint"):
-            self.fit_text(surf, str(page["ownerHint"]), (24, 65, 270, 10), PALETTE.get("muted", PALETTE["fg"]), max_size=8, min_size=6)
+            self.fit_text(surf, str(page["ownerHint"]), (24, 65, 270, 10), CONTROL_HINT, max_size=8, min_size=6)
         prompt_y = 76 if page.get("ownerHint") else 68
         self.fit_text(surf, page["prompt"], (24, prompt_y, 270, 11), GUM_PURPLE, max_size=9, min_size=7)
         selected = int(page["index"])
@@ -1861,7 +1875,7 @@ class Renderer:
                 self.fit_text(surf, f"  {option}", (32, y, 262, row_h), (116, 122, 148), max_size=9, min_size=6)
         if page.get("footnote"):
             self.fit_text(surf, str(page["footnote"]), (24, 150, 272, 10), PALETTE["yellow"], max_size=8, min_size=6)
-        self.fit_text(surf, page.get("nav") or NAV_HINT, (24, 164, 272, 10), PALETTE.get("muted", PALETTE["fg"]), max_size=8, min_size=6)
+        self.fit_text(surf, page.get("nav") or NAV_HINT, (24, 164, 272, 10), CONTROL_HINT, max_size=8, min_size=6)
 
     def _character_setup(self, surf: Surface, sim: GameSim) -> None:
         session = sim.installer
@@ -1901,7 +1915,7 @@ class Renderer:
         name = session.choices.character.name or "Type a name"
         self.fit_text(surf, "Name: " + name + ("_" if session.name_entry_started else ""), (20, 138, 280, 12), SHIFT_CYAN, max_size=9, min_size=7)
         self.fit_text(surf, page["footnote"], (20, 151, 280, 10), PALETTE["yellow"], max_size=7, min_size=5)
-        self.fit_text(surf, page["nav"], (20, 165, 280, 10), PALETTE.get("muted", PALETTE["fg"]), max_size=7, min_size=6)
+        self.fit_text(surf, page["nav"], (20, 165, 280, 10), CONTROL_HINT, max_size=7, min_size=6)
 
     def _progress_bar(self, surf: Surface, sim: GameSim) -> None:
         width = 88
@@ -1932,7 +1946,7 @@ class Renderer:
             self.fit_text(surf, "Yes", (28, 154, 22, 11), PALETTE["fg"], max_size=8, min_size=6)
             pygame.draw.rect(surf, LIME_MARK, self._lr(56, 154, 84, 11))
             self.fit_text(surf, "No, change it", (60, 154, 76, 11), PALETTE["dark"], max_size=8, min_size=6)
-        self.fit_text(surf, "toggle  •  enter submit", (24, 167, 272, 9), PALETTE.get("muted", PALETTE["fg"]), max_size=7, min_size=6)
+        self.fit_text(surf, "toggle  •  enter submit", (24, 167, 272, 9), CONTROL_HINT, max_size=7, min_size=6)
 
     def _flash(self, surf: Surface, sim: GameSim) -> None:
         kind = sim.flash_kind

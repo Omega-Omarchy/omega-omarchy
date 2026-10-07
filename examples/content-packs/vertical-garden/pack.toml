@@ -2,7 +2,7 @@ id = "example.vertical-garden"
 version = "1.0.0"
 schemaVersion = "1.0.0"
 gameSchemaVersion = "1.0.0"
-generatorVersion = "3.17.0"
+generatorVersion = "3.18.0"
 license = "CC0-1.0"
 authors = ["Omega Omarchy contributors"]
 entryPoints = ["chapters/vertical-garden-addon.json"]
@@ -11,7 +11,7 @@ loadAfter = ["omega-core-1"]
 loadBefore = []
 loadOrder = 100
 capabilities = ["chapter-profile"]
-contentDigest = "sha256:939d3947fc61d8ee42bbe006866211f57e223aff0ca33c2622b2e84d89a69c9c"
+contentDigest = "sha256:fc18617efe37a7af229561104ab9382410548d8a6390f3980357f6c24e727a51"
 
 [[files]]
 path = "ATTRIBUTION.md"

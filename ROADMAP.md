@@ -5,13 +5,15 @@ maintainer owns ordering, scope, canon, and release decisions.
 
 ## Current checkpoint
 
-The development branch uses generator `3.17.0`, with wider Chapter 1 maps,
+The development branch uses generator `3.18.0`, with wider Chapter 1 maps,
 rider-operated hoists, a workshop crossing that rewards construction, and nine
 route shapes. The new underpass offers a low slide/cache lane beneath a guarded
 roof that can be reached by a normal jump. The Walled Garden now has a dedicated
 hanging-garden grammar with suspended courts, vine climbs, split canopies and
 hidden glass bridges. Construction opens physical ascents with rewards and
 rest landings; new worlds no longer award a portal for each useful edit.
+Later construction sites offer jumping-platform and ladder solutions instead
+of repeating the introductory repair at every workshop.
 Reached boss arenas establish nearby retry checkpoints, including across saves,
 so a failed fight does not repeat the entire approach through a larger map.
 The browser workshop can run disposable single-map campaign drafts through the
@@ -25,6 +27,12 @@ hops, thruster roaming, arcing stings, voice waves, ballistic cannonballs and
 charged lasers. The Bureaucrat drops a telegraphed rubber stamp. A disposable
 browser encounter lab supports review of each behavior, direction and cover;
 see [field encounters](docs/mob-behaviors.md).
+
+The October whole-game pass adds portable control glyphs and clearer hints,
+save continuity fixes, and measured browser shading improvements for RPG
+combat and construction. A continuous input-driven fixture run reaches the
+ending and credits with chapter-result save/reloads. Sixty fresh maps pass
+route checks; see the [evidence and its limits](docs/evidence/2026-10-06-whole-game/README.md).
 
 The next qualification step is fresh-player feedback across the full chapter,
 including the hoist introduction, workshop and underpass choices, return paths

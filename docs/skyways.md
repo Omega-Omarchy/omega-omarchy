@@ -1,6 +1,6 @@
 # Workshop skyways and invisible platforms
 
-Generator **3.17.0** gives campaign maps, hardware islands and the Cow Level
+Generator **3.18.0** gives campaign maps, hardware islands and the Cow Level
 physical construction ascents. Start a new world for this geometry; existing
 worlds are not rewritten. Core and example packs are resealed for the generator.
 Existing saves remain tied to their original sealed content/build; this update
@@ -19,6 +19,12 @@ undo/redo, and seal a route; no portals appear. The marker and live forecast hel
 locate the cache. Collection awards the usual item plus a one-time 300-point
 construction bonus. Cancel leaves an authored cache intact and removes only a
 temporary fallback cache. Sealed terrain and uncollected bonuses survive saves.
+
+Later workshops alternate with a taller stepping-stone entrance where space
+permits. Six platform tiles can connect three jumps to an authored suspended
+step, then to the cache. A twelve-tile ladder is an equally valid alternative.
+These sites keep the same placement budget and leave the required route intact;
+the first workshop still introduces the simpler nine-tile ladder break.
 
 The Walled Garden concentrates the vertical play in suspended courts, vine
 stairs, split canopies and optional hidden bridges. Its main terraces rise up

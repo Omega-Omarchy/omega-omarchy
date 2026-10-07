@@ -320,3 +320,30 @@ def test_flash_preserves_color_opacity_and_coverage(uniform_alpha, kind):
                 assert renderer._flash_overlay.get_masks()[3] == 0
                 assert renderer._flash_overlay.get_alpha() == alpha
     pygame.quit()
+
+
+@pytest.mark.parametrize("uniform_alpha", [False, True])
+def test_solid_shading_preserves_blend_color_and_reuses_cached_surfaces(uniform_alpha):
+    pygame.init()
+    pygame.display.set_mode((256, 256))
+    renderer = Renderer(ensure_assets=False)
+    renderer._use_surface_alpha_flash = uniform_alpha
+    base = pygame.Surface((256, 256))
+    for x in range(256):
+        pygame.draw.line(base, (x, (x*3) % 256, 255-x), (x, 0), (x, 255))
+    # RPG scene/stage, menus and the workshop cursor include both dark and
+    # bright overlays. Check alpha endpoints as well as the real shade values.
+    for color in ((2, 4, 12, 112), (2, 4, 12, 142), (3, 6, 16, 88),
+                  (158, 206, 106, 60), (247, 118, 142, 82), (30, 50, 80, 0),
+                  (30, 50, 80, 255), (30, 50, 80)):
+        expected, actual = base.copy(), base.copy()
+        old = pygame.Surface(base.get_size(), pygame.SRCALPHA)
+        old.fill(color)
+        expected.blit(old, (0, 0))
+        cached = renderer._solid_overlay(base.get_size(), color)
+        assert cached is renderer._solid_overlay(base.get_size(), color)
+        actual.blit(cached, (0, 0))
+        tolerance = int(uniform_alpha)
+        assert pygame.transform.threshold(None, actual, None, (tolerance,)*3+(255,),
+            set_behavior=0, search_surf=expected) == 256*256
+    pygame.quit()
