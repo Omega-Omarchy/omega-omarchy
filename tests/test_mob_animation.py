@@ -7,6 +7,19 @@ from omega_omarchy.mob_animation import MOBS, SIGN_MOBS, SOURCE_FACING, mob_faci
 from omega_omarchy.sim import ENEMY_BEHAVIORS
 
 
+def test_placard_projection_rounds_only_the_final_coefficients():
+    from omega_omarchy.mob_art import _projective_map
+
+    # The bottom of this trapezoid is exactly two thirds as wide as its top.
+    panel = ((0, 0), (420, 0), (420, 180), (0, 180))
+    corners = ((0, 0), (3, 0), (2, 2), (0, 2))
+    expected = (140, 0, 0, 0, 60, 0, 0, -1/6)
+    for order in ((0, 1, 2, 3), (2, 3, 0, 1), (1, 0, 3, 2)):
+        assert _projective_map([corners[i] for i in order], [panel[i] for i in order]) == expected
+    with pytest.raises(ValueError, match="Degenerate"):
+        _projective_map([(0, 0)] * 4, panel)
+
+
 def test_all_current_mobs_have_distinct_transparent_frames_at_every_tier():
     assert set(ENEMY_BEHAVIORS) <= MOBS
     root = Path(__file__).resolve().parents[1] / "assets/fidelity"

@@ -1,5 +1,6 @@
 """Compile reviewed mob pose sheets into registered, inexpensive runtime frames."""
 
+from fractions import Fraction
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
@@ -30,11 +31,26 @@ JUSTICE_FACES = (
 
 def _projective_map(destination, source):
     """Pillow's inverse mapping: destination pixel -> source texture pixel."""
-    matrix, values = [], []
-    for (x, y), (u, v) in zip(destination, source):
-        matrix.extend(((x,y,1,0,0,0,-u*x,-u*y), (0,0,0,x,y,1,-v*x,-v*y)))
-        values.extend((u,v))
-    return np.linalg.solve(np.array(matrix), np.array(values))
+    # A BLAS solve can put an exact corner just inside or outside the sign
+    # depending on CPU instructions. Solve these eight equations exactly at
+    # bake time, rounding once when handing the coefficients to Pillow.
+    rows = []
+    for (x, y), (u, v) in zip(destination, source, strict=True):
+        rows.append(list(map(Fraction, (x, y, 1, 0, 0, 0, -u*x, -u*y, u))))
+        rows.append(list(map(Fraction, (0, 0, 0, x, y, 1, -v*x, -v*y, v))))
+    if len(rows) != 8:
+        raise ValueError("A sign projection needs four corners")
+    for col in range(8):
+        pivot = next((i for i in range(col, 8) if rows[i][col]), None)
+        if pivot is None:
+            raise ValueError("Degenerate sign projection")
+        rows[col], rows[pivot] = rows[pivot], rows[col]
+        divisor = rows[col][col]
+        rows[col] = [n / divisor for n in rows[col]]
+        for i, row in enumerate(rows):
+            if i != col and (factor := row[col]):
+                rows[i] = [n - factor * p for n, p in zip(row, rows[col])]
+    return tuple(float(row[-1]) for row in rows)
 
 
 def _readable_reverse(cell, mob, index):
