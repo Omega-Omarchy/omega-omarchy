@@ -77,8 +77,8 @@ export directory; use the server's `--directory PATH` to preview that export.
   reduced-motion preferences disable decorative transitions.
 - No accounts, analytics, trackers, external font requests, or autoplay media.
 - Canonical and social metadata, sitemap, robots file, favicon, and a custom
-  404 page are included. Both pages use the selected **One choice? Think again.**
-  Goliath card, with separate Open Graph and X large-image exports and alt text.
+  404 page are included. The homepage features the cyborg penguin.
+  Christmas News features the Cow, with separate Open Graph and X exports and alt text.
 
 ## Validation
 
@@ -147,16 +147,13 @@ Nginx virtual host is kept in `deploy/omegaomarchy.nginx`.
 Serve **the contents of `dist/website/`** as the HTTPS web root. There is no
 server-side application or database.
 Keep normal directory-index behavior so `/play/` serves `play/index.html`;
-do not rewrite all requests to the landing page. The `.apk` file is the
-browser game's downloadable resource bundle and must be served as a binary
-file, with its filename preserved. The game currently fetches its Python /
+do not rewrite all requests to the landing page. The launcher reads `play/asset-index.json` and requests
+content-addressed ZIPs from `play/packs/` as players progress. The game currently fetches its Python /
 WebAssembly runtime from the existing pygbag CDN, as the standalone build does.
 
-The prepared canonical origin is `https://omegaomarchy.org`. The source and
-contribution links target `https://github.com/Omega-Omarchy/omega-omarchy`,
-which becomes publicly usable when the repository is made public. The Linux
-instructions use a source checkout; no nonexistent binary release is linked.
-The launch date in `index.html` and `sitemap.xml` is September 11, 2026.
+The canonical origin is **https://omegaomarchy.org**. The Linux download and
+checksum links point to the 0.5.0 GitHub release. The terminal block remains
+available for players who prefer the source checkout.
 
 The build and preview scripts remain local; they do not deploy or publish the
 repository. Local preview responses use `Cache-Control: no-cache`. Production

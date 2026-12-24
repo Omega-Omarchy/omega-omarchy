@@ -1,6 +1,6 @@
 # Release notes
 
-## 0.5.0 · Christmas playtest candidate (unreleased)
+## 0.5.0 · Christmas playtest · December 24, 2026
 
 This playtest brings the six-chapter campaign to desktop browsers and Linux.
 Press **F** to report a confusing turn, broken route or good idea from the
@@ -118,15 +118,12 @@ spot where it happened. You choose what to share.
 
 Matching sealed 3.18 and 3.19 saves keep their layouts. Start a fresh world to
 see all physical job markers. Older layouts can substitute a two-parry job.
-The 0.5.0 candidate uses generator **3.20.0**. Tagging and publication are pending.
+Version 0.5.0 uses generator **3.20.0**.
 
 See the [Christmas playtest report](evidence/2026-12-23-christmas-050/README.md)
-and [feedback review](evidence/2026-10-09-feedback/README.md). Before publishing,
-run the final committed candidate through CI, play through Chapter 1 and its
-boss in the browser, and publish the in-game issue template to the default
-branch alongside the game. Keep the previous deployed build available for
-rollback. Independent native-machine/controller qualification and broader
-human campaign pacing remain separate work.
+and [feedback review](evidence/2026-10-09-feedback/README.md). Feedback on
+controller feel, browser performance and campaign pacing is especially welcome.
+Press **F** where you encounter a problem so your report includes the location.
 
 The notes below preserve earlier development history; their private-alpha
 status statements describe that period, not the current public repository.

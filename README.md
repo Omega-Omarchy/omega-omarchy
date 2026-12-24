@@ -23,7 +23,7 @@ terrain itself.
 
 ## What's playable
 
-**0.5.0 is a public playtest candidate.** This branch includes six chapters,
+**[0.5.0](https://github.com/Omega-Omarchy/omega-omarchy/releases/tag/v0.5.0) is open for playtesting.** Play six chapters,
 the Goliath finale and credits on Linux and in a desktop browser. Some routes
 and encounters still need tuning. Press **F** where something went wrong or
 where you have an idea. You can review your report before sharing it.
@@ -61,6 +61,18 @@ game and prepares its world; it does not repartition your computer. Native play
 works offline. Limitless Library integration is optional and opt-in. The
 browser's initial download needs a network connection, and saves and imported
 characters stay in that browser's local storage.
+
+## Play on Linux
+
+Download the [Linux x86-64 archive and checksum](https://github.com/Omega-Omarchy/omega-omarchy/releases/tag/v0.5.0)
+into the same folder. In that folder run
+
+```sh
+sha256sum -c omega-omarchy-0.5.0-linux-x86_64.tar.gz.sha256
+tar -xzf omega-omarchy-0.5.0-linux-x86_64.tar.gz
+cd omega-omarchy-0.5.0-linux-x86_64
+./omega-omarchy
+```
 
 ## Run from source
 

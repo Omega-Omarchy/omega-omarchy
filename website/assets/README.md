@@ -7,6 +7,12 @@ paragraphs are reproduced.
 - `wordmark.png`: `assets/ui/omarchy-wordmark.png`, the game's existing
   Omarchy wordmark raster. Branding provenance is recorded in
   `assets/source/branding/README.md` at the repository root.
+- `social-050-penguin-*.png` and `social-050-cow-*.png` are the 0.5.0 homepage
+  and Christmas News cards. New illustrations made with OpenAI ImageGen use the
+  approved cyborg penguin, Goliath and Cow sprites and the earlier launch poster
+  as references. Typography uses the game wordmark, Omarchy Font, Inter Display
+  and DejaVu Sans Mono. The game asset notice applies. The two layouts target
+  Open Graph (1200 × 630) and X (1200 × 600).
 - `social-one-choice-og.png` and `social-one-choice-x.png`: selected social
   card 4, **One choice? Think again.**, approved by Jeremy Dixon on 2026-09-11.
   Generated using the accepted Goliath, Omega emblem and wordmark references.

@@ -36,6 +36,15 @@ function render() {
     link.href = entry.url;
     heading.append(link); copy.append(heading);
     for (const paragraph of entry.paragraphs) copy.append(element('p', '', paragraph));
+    if (entry.type === 'news' && entry.playtest) {
+      const actions = element('p', 'playtest-links');
+      for (const [url, label] of [['/play/', 'Play in your browser →'], ['/#source', 'Get Omega for Linux →']]) {
+        const action = element('a', '', label);
+        action.href = url;
+        actions.append(action);
+      }
+      copy.append(actions);
+    }
     article.append(meta, copy); fragment.append(article);
   }
   feed.replaceChildren(fragment);
