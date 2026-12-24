@@ -1,0 +1,56 @@
+<style>
+#omega-pack-wait{position:fixed;inset:0;z-index:9000;display:grid;place-content:center;background:#0e0e14e8;color:#c0caf5;text-align:center;font:600 18px/1.5 monospace;padding:1rem}
+#omega-pack-wait[hidden]{display:none}
+#omega-pack-retry{margin:1rem auto 0;padding:.55rem 1rem;color:#1a1b26;background:#9ece6a;border:0;font:inherit;cursor:pointer}
+</style>
+<section id="omega-pack-wait" aria-label="Campaign download" hidden>
+  <span id="omega-pack-message" role="status"></span>
+  <button id="omega-pack-retry" type="button" hidden>Retry download</button>
+</section>
+<script>
+(() => {
+  const overlay = document.getElementById('omega-pack-wait');
+  const message = document.getElementById('omega-pack-message');
+  const retry = document.getElementById('omega-pack-retry');
+  const downloads = new Map();
+  window.omegaDownloadState = (key) => downloads.get(key) || 0;
+  window.omegaDownloadPack = (key, url, path, retrying) => {
+    downloads.set(key, 0);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90_000);
+    fetch(url, {credentials: 'omit', cache: retrying ? 'reload' : 'default', signal: controller.signal})
+      .then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .then(data => {
+        window.python.FS.writeFile(path, new Uint8Array(data));
+        downloads.set(key, 1);
+      })
+      .catch(error => {
+        console.warn(`[omega-web] ${key} download failed`, error);
+        downloads.set(key, -1);
+      })
+      .finally(() => clearTimeout(timeout));
+  };
+  let retryRequested = false;
+  retry.addEventListener('click', () => { retryRequested = true; });
+  window.omegaTakePackRetry = () => {
+    const requested = retryRequested;
+    retryRequested = false;
+    return requested;
+  };
+  window.omegaPackStatus = (label, failed) => {
+    if (!label) {
+      const restoreFocus = !overlay.hidden;
+      overlay.hidden = true;
+      if (restoreFocus) document.getElementById('canvas').focus();
+      return;
+    }
+    message.textContent = failed ? `Couldn't load ${label}.` : `Loading ${label}…`;
+    retry.hidden = !failed;
+    overlay.hidden = false;
+    if (failed) retry.focus();
+  };
+})();
+</script>

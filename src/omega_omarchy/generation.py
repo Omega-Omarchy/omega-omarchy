@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .campaign import CAMPAIGN_ROSTER
+from .chapter_jobs import plan_job
 from .canonical import sha256_json
 from .character import DEFAULT_CHARACTER_NAME
 from .chapter_design import paint_chapter_one_section, plan_chapter_one, spire_layout, underpass_layout, workshop_layout
@@ -17,7 +18,7 @@ from .skyway import SKYWAY_HEIGHT, add_skyway, garden_invisible_platforms, upper
 from .rng import Streams
 
 MAX_LAYOUT_RETRIES = 12
-ALGORITHM = "macro-route-v15-construction-choices"
+ALGORITHM = "macro-route-v17-chapter-jobs"
 
 NETWORK_OPERATIONS = (
     "Ethernet link training",
@@ -452,8 +453,44 @@ def _install_service_hoists(
     return hoists
 
 
+def _install_warden_vault(
+    canvas: list[list[str]],
+    floor: int,
+    *,
+    reserved_columns: set[int] | None = None,
+) -> tuple[int, int] | None:
+    """Install one optional Checksum Warden (`W`) + locked Gate (`G`) stash alcove."""
+
+    height, width = len(canvas), len(canvas[0])
+    if floor < 9 or width < 96:
+        return None
+    reserved = reserved_columns or set()
+    preferred = round(width * 0.58)
+    candidates = sorted(range(28, width - 36), key=lambda x: (abs(x - preferred), x))
+    # Prefer a clear approach from solid ground. If there is no such
+    # stretch, the vault may sit beside another elevated route.
+    slots = [
+        x for x in candidates
+        if not any(col in reserved for col in range(x - 1, x + 6))
+        and all(canvas[y][x:x + 5] == ["."] * 5 for y in range(floor - 8, floor - 3))
+    ]
+    if slots:
+        def open_approach(x: int) -> bool:
+            return (canvas[floor][x:x + 5] == ["#"] * 5
+                    and all(canvas[y][x:x + 5] == ["."] * 5 for y in range(floor - 3, floor)))
+
+        x0 = next((x for x in slots if open_approach(x)), slots[0])
+        # Leave room for a full standing sprite, including the walk cycle.
+        # The whole column opens together when the Warden is converted.
+        for dy, row in enumerate(("..###", "..G.#", "..G.#", ".WGC#", "=====")):
+            canvas[floor - 8 + dy][x0:x0 + 5] = row
+        return x0, floor - 5
+    return None
+
+
 def _traversal_features(
     tiles: list[str], floor: int, stream: Any, *, sections: list[dict[str, Any]] | None = None,
+    chapter_id: str = "",
 ) -> dict[str, list[dict[str, Any]]]:
     """Place optional physical toys in open, reachable parts of the route."""
 
@@ -538,6 +575,36 @@ def _traversal_features(
                     {"id": f"updraft-{index + 1}", "x": x, "y": top, "width": 1, "height": 14, "strength": 0.42}
                 )
                 break
+    if chapter_id in {"package-wilderness", "singularity-core"}:
+        gust_w, gust_h = 10, 4
+        for index, fraction in enumerate((0.30, 0.64)):
+            preferred = preferred_position(index * 2 + 1, fraction)
+            candidates = sorted(range(24, width - 26 - gust_w), key=lambda x: (abs(x - preferred), x))
+            for x in candidates:
+                top = floor - gust_h
+                if (
+                    allowed(x, gust_w)
+                    and not any(w["x"] - 3 < x + gust_w and w["x"] + w["width"] + 3 > x for w in winds)
+                    and all(tiles[y][xx] == "." for y in range(top, floor) for xx in range(x, x + gust_w))
+                    and all(tiles[floor][xx] in {"#", "M", "="} for xx in range(x, x + gust_w))
+                ):
+                    winds.append(
+                        {
+                            "id": f"crosswind-{index + 1}",
+                            "x": x,
+                            "y": top,
+                            "width": gust_w,
+                            "height": gust_h,
+                            "axis": "horizontal",
+                            "dir": -1 if index % 2 == 0 else 1,
+                            "strength": 0.42,
+                            "period": 210,
+                            "activeTicks": 90,
+                            "warningTicks": 32,
+                            "phase": (x * 11 + index * 53) % 210,
+                        }
+                    )
+                    break
     return {"tiltingPlatforms": tilting, "movingPlatforms": moving, "windColumns": winds}
 
 
@@ -919,12 +986,21 @@ def _paint_macro_level(
                        for x in (*range(link["entryX"] - 4, link["entryX"] + 1),
                                  *range(link["exitX"], link["exitX"] + 5))}
     route_columns.update(network_columns)
-    floating_blocks = _scatter_floating_blocks(canvas, floor, loot, reserved_columns=route_columns)
     seams = {
         x for section in route_plan
         for edge in (int(section["x"]), int(section["x"]) + int(section["width"]))
         for x in range(edge - 2, edge + 3)
     }
+    quiet_columns = {
+        x for section in route_plan if section["beat"] in {"arrival", "breather"}
+        for x in range(int(section["x"]), int(section["x"]) + int(section["width"]))
+    }
+    vault_pos = None
+    if include_optional and chapter_id in {"corrupted-install", "distro-front", "goliath-amalgam"}:
+        vault_pos = _install_warden_vault(canvas, floor, reserved_columns=seams | route_columns | quiet_columns)
+        if vault_pos is not None:
+            route_columns.update(range(vault_pos[0] - 2, vault_pos[0] + 7))
+    floating_blocks = _scatter_floating_blocks(canvas, floor, loot, reserved_columns=route_columns)
     ground_relief = _install_ground_relief(canvas, floor, layout, reserved_columns=seams | route_columns)
 
     normalized = normalize_ladder_tiles(_render(canvas))
@@ -937,7 +1013,7 @@ def _paint_macro_level(
     normalized = _ensure_penguin_routes(normalized)
     normalized = _ensure_workshop_routes(normalized)
     normalized = _vary_exposed_surfaces(normalized, floor, seams)
-    features = _traversal_features(normalized, floor, streams["layout"], sections=route_plan)
+    features = _traversal_features(normalized, floor, streams["layout"], sections=route_plan, chapter_id=chapter_id)
     features["movingPlatforms"].extend(
         _install_service_hoists(
             normalized,
@@ -978,6 +1054,21 @@ def _paint_macro_level(
                     feature["crownY"] = int(feature["crownY"]) + SKYWAY_HEIGHT
     height += SKYWAY_HEIGHT
     edit_pickups = sum(row.count("O") for row in normalized)
+    enemy_spawns = [
+        {"x": design(section, floor)["sentry"][0],
+         "y": design(section, floor)["sentry"][1] + SKYWAY_HEIGHT, "variant": variant}
+        for section in route_plan
+        for route, design, variant in (("workshop", workshop_layout, "lint-launcher"),
+                                       ("underpass", underpass_layout, "cache-gremlin"))
+        if section["route"] == route
+    ]
+    # The core pack has its own motif pool. Introduce the shield as the
+    # rear guard of the final pair, without randomizing earlier encounters.
+    if chapter_id == "corrupted-install" and route_plan:
+        last = route_plan[-1]
+        x, y = last["x"] + last["width"] - 3, floor - 1 + SKYWAY_HEIGHT
+        if last["beat"] == "climax" and normalized[y][x] == "E":
+            enemy_spawns.append({"x": x, "y": y, "variant": "firewall-sentinel"})
     return {
         "chapterId": chapter_id,
         "tiles": normalized,
@@ -985,13 +1076,8 @@ def _paint_macro_level(
         "height": height,
         "upperTraversal": upper,
         "placements": placements,
-        "enemySpawns": [{"x": design(s, floor)["sentry"][0],
-                         "y": design(s, floor)["sentry"][1] + SKYWAY_HEIGHT,
-                         "variant": variant}
-                        for s in route_plan
-                        for route, design, variant in (("workshop", workshop_layout, "lint-launcher"),
-                                                        ("underpass", underpass_layout, "cache-gremlin"))
-                        if s["route"] == route],
+        "enemySpawns": enemy_spawns,
+        "sideJob": plan_job(chapter_index, normalized, runtime_maps) if include_optional else {},
         "algorithm": ALGORITHM,
         "macroSectors": len(placements),
         "recipeCount": len({str(placement["recipe"]) for placement in placements}),
@@ -1102,6 +1188,27 @@ def generate_world(
     return _finish_work(generate_world_steps(seed, difficulty=difficulty,
         accessibility_profile=accessibility_profile, character=character, settings=settings,
         force_logo=force_logo, content=content, chapter_ids=chapter_ids))
+
+
+def expand_chapter_one_world(world: SealedWorld, content: ContentIndex) -> SealedWorld:
+    """Continue a legacy browser world only when its sealed first map matches."""
+    identity = world.identity
+    if (len(world.chapters) != 1 or world.chapters[0].get("chapterId") != CAMPAIGN_ROSTER[0].id
+            or identity.generator_version != GENERATOR_VERSION
+            or identity.schema_version != SCHEMA_VERSION):
+        return world
+    try:
+        campaign = generate_world(
+            identity.seed, difficulty=identity.difficulty,
+            accessibility_profile=identity.accessibility_profile,
+            character=world.character, settings=world.settings,
+            force_logo=bool(world.receipt.get("forceLogo")), content=content,
+        )
+    except (RuntimeError, ValueError):
+        return world
+    if campaign.identity != identity or sha256_json(campaign.chapters[0]) != sha256_json(world.chapters[0]):
+        return world
+    return campaign
 
 
 def generate_world_steps(seed: str, *, difficulty="standard", accessibility_profile="default",

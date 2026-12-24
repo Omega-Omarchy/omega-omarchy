@@ -242,12 +242,17 @@ def paint_chapter_one_section(
         for step in range(rise):
             mound(5 + step * 3, width - 5 - step * 3, step + 1)
         reward(center, floor - rise - 1, "C")
+        if section["beat"] not in {"arrival", "breather"} and width >= 26:
+            put(center + 2, floor - rise - 1, "E")
     elif route == "stepping-stones":
         span = 2 if difficulty == "casual" else 3
         gap(6, span)
         gap(width - 6 - span, span)
         deck(center - 2, center + 3, floor - 3)
         reward(center, floor - 4, "C")
+        if section["beat"] not in {"arrival", "breather"}:
+            put(3, floor - 1, "^")
+            put(center + 2, floor - 4, "E")
     elif route == "overpass":
         gap(center - 1, 2 if difficulty == "casual" else 3)
         deck(4, width - 4, floor - 4)
@@ -256,6 +261,10 @@ def paint_chapter_one_section(
         ladder(5, floor - 4, floor - 1)
         ladder(width - 6, floor - 4, floor - 1)
         reward(width - 9, floor - 5, "C")
+        if section["beat"] not in {"arrival", "breather"}:
+            put(center, floor - 5, "E")
+            if width >= 26:
+                put(width - 8, floor - 5, "D")
     elif route == "courtyard":
         mound(center - 1, center + 2, 1)
         deck(4, 10, floor - 3)
@@ -325,6 +334,12 @@ def paint_chapter_one_section(
             if 0 <= reward_x < len(canvas[0]) and 0 < reward_y < len(canvas):
                 canvas[reward_y][reward_x] = "O" if section["beat"] == "climax" else "C"
                 rewards.append((reward_x, reward_y))
+            guard_x = int(shelf["right"]) - 2
+            # Teach the moving dismount before guarding it on the remix.
+            # A Gremlin can reach the cab before the rider can jump off.
+            if (section["beat"] == "climax" and guard_x > reward_x
+                    and 0 <= guard_x < len(canvas[0]) and canvas[reward_y][guard_x] == "."):
+                canvas[reward_y][guard_x] = "E"
             if section["beat"] == "climax":
                 # A breakaway perch on the descent remixes the ride with a
                 # kick/drop decision. The floor and return ladder stay safe.
@@ -374,8 +389,11 @@ def paint_chapter_one_section(
                 if canvas[floor - 8][wx] == "." and canvas[floor - 7][wx] == ".":
                     put(x, floor - 8, "D")
 
-    # The remix introduces one opponent only after the final landing. No
+    # The remix introduces a paired encounter only after the final landing. No
     # enemies or breakable obstacles are scattered into gap takeoff zones.
     if section["beat"] == "climax":
         put(2 if mirror else width - 3, floor - 1, "E")
+        pair_x = 5 if mirror else width - 6
+        if 0 <= pair_x < width and canvas[floor - 1][world_x(pair_x)] == "." and canvas[floor][world_x(pair_x)] == "#":
+            put(pair_x, floor - 1, "E")
     return {"pits": pits, "rewards": rewards}

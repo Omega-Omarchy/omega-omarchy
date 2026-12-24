@@ -1220,7 +1220,7 @@ def emit_wordmark_pulse(root: Path) -> None:
     for distance in range(10):
         falloff = 1.0 - distance / 10
         pixels = [tuple(int(c + (target - c) * falloff) for c, target in zip(pixel[:3], (125, 207, 255))) + (pixel[3],)
-                  if pixel[3] >= 16 else pixel for pixel in base.getdata()]
+                  if pixel[3] >= 16 else pixel for pixel in base.get_flattened_data()]
         tint = Image.new("RGBA", base.size)
         tint.putdata(pixels)
         atlas.paste(tint, (0, distance * base.height))
@@ -1996,7 +1996,8 @@ def sync_legacy_art(root: Path) -> None:
         Image.open(root / "fidelity" / fidelity / "items" / source_name).save(items / dest_name)
 
     for tile in root.glob("fidelity/sixteen-bit/tiles/*.png"):
-        Image.open(tile).save(root / "tiles" / tile.name)
+        if not tile.name.endswith("-atlas.png"):
+            Image.open(tile).save(root / "tiles" / tile.name)
 
     for boss in (
         "package-bureaucrat",
@@ -2105,6 +2106,9 @@ def build_assets(root: Path | None = None) -> Path:
     emit_fidelity_art(root)
     from .mob_art import compile_mobs
     compile_mobs(root)
+    from .environment_art import emit_environment_art
+    from .spritekit import session_images
+    emit_environment_art(root, session_images())
     emit_parallax_bounds(root)
     emit_scene_background_metadata(root)
     from .refinement_art import emit_refinement_art

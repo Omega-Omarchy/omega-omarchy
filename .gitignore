@@ -11,6 +11,9 @@
 .cache/
 godot-export/
 .local/
+# Raw API downloads stay local until their reviewed copy enters accepted/.
+/assets/source/rendered/overhaul-v1/pilot/
+/assets/source/rendered/overhaul-v1/batch/
 .tmp/
 .venv/
 venv/
@@ -51,4 +54,7 @@ Thumbs.db
 # Local agent run artifacts
 .agent-artifacts/
 .agent-state/
-docs/dev_coordination/.develish.lock
+# Machine-specific task histories and local bug reports
+/docs/dev_coordination/
+/BUGGER.json
+/BUGGER.md

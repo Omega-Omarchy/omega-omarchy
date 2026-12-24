@@ -10,7 +10,7 @@ import sys
 
 import pygame
 
-from . import FIXTURE_SEED, INSTALLER_COMPLETION_ACTION
+from . import DEFAULT_PLAY_SEED, INSTALLER_COMPLETION_ACTION
 from .accessibility import (
     DEFAULT_GAMEPAD,
     DEFAULT_KEYBOARD,
@@ -20,6 +20,8 @@ from .accessibility import (
     gamepad_button_index,
 )
 from .audio import AudioManager
+from .feedback import FeedbackSession, shortcut_requested
+from .loading import loading_frame, show_loading
 from .physics import InputState
 from .render import INTERNAL, Renderer, save_surface
 from .runtime_assets import asset_dir
@@ -230,7 +232,7 @@ def _set_window_icon() -> bool:
 
 async def run_game_async(
     *,
-    seed: str = FIXTURE_SEED,
+    seed: str = DEFAULT_PLAY_SEED,
     headless: bool = False,
     dump_identity: bool = False,
     dump_campaign: bool = False,
@@ -240,19 +242,29 @@ async def run_game_async(
     content_packs: tuple[Path, ...] = (),
     dev_warp: str | None = None,
     rehearsal=None,
+    startup_screen: bool = True,
 ) -> GameSim:
     if headless and not os.environ.get("SDL_VIDEODRIVER"):
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    early_window = None
+    if startup_screen and not headless and sys.platform != "emscripten":
+        # Put the accepted wordmark on screen before audio, character and
+        # renderer setup. There is no minimum splash delay.
+        pygame.display.init()
+        pygame.font.init()
+        early_window = pygame.display.set_mode((INTERNAL[0] * SCALE, INTERNAL[1] * SCALE))
+        pygame.display.set_caption("Omega Omarchy")
+        _set_window_icon()
+        show_loading(early_window)
+        await asyncio.sleep(0)
     pygame.init()
     pygame.joystick.init()
     if rehearsal is None:
         restore_browser_characters()
     sim = rehearsal.sim if rehearsal is not None else GameSim.new(seed, content_packs)
     sim.installer.realtime = not headless
-    sim.web_chapter_one = sys.platform == "emscripten"
-    sim.installer.web_chapter_one = sim.web_chapter_one
-    audio = AudioManager(browser=sim.web_chapter_one, enabled=not headless)
+    audio = AudioManager(browser=sys.platform == "emscripten", enabled=not headless)
     if skip_installer or headless or dev_warp:
         sim.confirm_play_now(skip_prologue=True)
     if dev_warp:
@@ -262,17 +274,17 @@ async def run_game_async(
     if headless:
         window_size = INTERNAL
     elif sys.platform == "emscripten":
-        # Sprite conversion requires a display even when a draft bypasses setup.
-        pygame.display.set_mode(INTERNAL)
-        window_size = renderer.frame(sim).get_size()
+        # The first packaged scene may still be waiting for its assets.
+        window_size = INTERNAL
     else:
         window_size = (INTERNAL[0] * SCALE, INTERNAL[1] * SCALE)
-    window = pygame.display.set_mode(window_size)
+    window = early_window if early_window is not None else pygame.display.set_mode(window_size)
     _set_window_icon()
     pygame.display.set_caption("Omega Omarchy")
     clock = pygame.time.Clock()
     joysticks: dict[int, pygame.joystick.Joystick] = {}
     previous_joy: dict[str, bool] = {}
+    held_keyboard: set[int] = set()
     for index in range(pygame.joystick.get_count()):
         stick = pygame.joystick.Joystick(index)
         stick.init()
@@ -280,8 +292,45 @@ async def run_game_async(
     running = True
     remaining = ticks
     last_frame = None
+    feedback = FeedbackSession()
+    startup = startup_screen and not (headless or skip_installer or dev_warp or rehearsal is not None)
+    startup_frame = None
+    packs = None
+    character_tools = 0
+    if startup:
+        # Warm the actual opening frame before offering Continue. Until the
+        # player accepts, neither the simulation nor its soundtrack advances.
+        last_frame = renderer.frame(sim)
+        startup_frame = loading_frame(last_frame.get_size() if sys.platform == "emscripten" else window_size, ready=True)
+    if sys.platform == "emscripten":
+        from platform import window as browser_window
+        from .web_packs import BrowserPacks
+
+        if rehearsal is None:
+            packs = BrowserPacks.from_browser()
+        if startup:
+            browser_window.omegaLoadingReady()
+        else:
+            browser_window.omegaLoadingDismiss()
+
+    def begin_game():
+        nonlocal startup, startup_frame
+        startup = False
+        startup_frame = None
+        feedback.release_inputs = True
+        feedback.reset_clock = True
+        audio.unlock()
+        if sys.platform == "emscripten":
+            browser_window.omegaStartRequested = False
+            browser_window.omegaLoadingDismiss()
+
     while running:
-        import_message = poll_browser_import() if rehearsal is None else None
+        feedback.poll()
+        if feedback.active or feedback.release_inputs:
+            held_keyboard.clear()
+        if startup and not feedback.active and sys.platform == "emscripten" and browser_window.omegaStartRequested:
+            begin_game()
+        import_message = poll_browser_import() if rehearsal is None and not feedback.active else None
         if import_message:
             sim.installer.refresh_characters()
             sim.installer.character_notice = import_message
@@ -293,11 +342,40 @@ async def run_game_async(
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif event.type == pygame.KEYUP:
+                held_keyboard.discard(event.key)
+            elif event.type == pygame.WINDOWFOCUSLOST:
+                held_keyboard.clear()
             elif event.type == pygame.KEYDOWN:
+                if feedback.active:
+                    if sys.platform != "emscripten":
+                        if event.key in {pygame.K_f, pygame.K_ESCAPE} and not getattr(event, "repeat", False):
+                            feedback.close()
+                        elif event.key == pygame.K_RETURN:
+                            feedback.reopen()
+                    continue
+                if feedback.release_inputs:
+                    continue
+                if packs is not None and packs.blocked:
+                    just.add(event.key)
+                    continue
                 audio.unlock()
+                if shortcut_requested(sim, event.key, getattr(event, "mod", 0)):
+                    feedback.open(sim, startup_frame if startup else renderer.frame(sim),
+                                  rehearsal=rehearsal is not None, screen="startup" if startup else None)
+                    continue
+                if startup:
+                    if event.key in {pygame.K_RETURN, pygame.K_KP_ENTER} and not getattr(event, "repeat", False):
+                        begin_game()
+                    continue
                 sim.last_input_device = "keyboard"
                 if rehearsal is not None:
                     just.add(event.key)
+                    continue
+                repeated = event.key in held_keyboard or getattr(event, "repeat", False)
+                held_keyboard.add(event.key)
+                if sim.scene == "turn" and repeated:
+                    # A held movement key must not become a Fork or Show on entry.
                     continue
                 if sim.capture_remap_key(key_code_to_name(event.key)):
                     continue
@@ -351,6 +429,13 @@ async def run_game_async(
             elif event.type == pygame.JOYDEVICEREMOVED:
                 joysticks.pop(event.instance_id, None)
             elif event.type == pygame.JOYBUTTONDOWN:
+                if feedback.active or feedback.release_inputs:
+                    continue
+                if startup:
+                    if event.button == gamepad_button_index(sim.accessibility.gamepad["jump"]):
+                        sim.last_input_device = "gamepad"
+                        begin_game()
+                    continue
                 audio.unlock()
                 sim.last_input_device = "gamepad"
                 if sim.capture_remap_button(event.button):
@@ -372,41 +457,76 @@ async def run_game_async(
         joy = _joystick_edges(raw_joy, previous_joy)
         previous_joy = {name: bool(raw_joy.get(name)) for name in ("left", "right", "up", "down")}
         inp = _map_keys(keys, just, joy, sim.accessibility)
-        if sim.scene == "oligarchy" and (inp.interact or inp.jump_pressed):
-            sim.dismiss_oligarchy()
-        if rehearsal is not None:
-            inp = rehearsal.browser_input(inp) if sys.platform == "emscripten" else rehearsal.input(inp)
-        if inp is not None:
-            sim.step(inp, frame_seconds=1 / 60 if rehearsal is not None else clock.get_time() / 1000)
-        active_audio_settings = (
-            sim.installer.choices.to_record() if sim.scene == "installer" else sim.settings
-        )
-        if sim.credits_cut_music:
-            audio._stop_music(fade_ms=0)
-            sim.credits_cut_music = False
-        music_fade_ms = None
-        if sim.scene == "ending":
-            from .credits import CAST_THEME_FADE_SECONDS, title_duration
+        inp = feedback.filter_input(inp, held_confirm=_held(keys, pygame.K_RETURN) or _held(keys, pygame.K_KP_ENTER))
+        frame_seconds = 0 if feedback.reset_clock else clock.get_time() / 1000
+        feedback.reset_clock = False
+        waiting_for_pack = False
+        if not feedback.active and not startup:
+            was_waiting = packs is not None and packs.blocked
+            if packs is not None:
+                retry = False
+                if was_waiting:
+                    retry = browser_window.omegaTakePackRetry() or (inp is not None and (inp.interact or inp.jump_pressed))
+                waiting_for_pack = packs.poll(sim, retry=retry)
+            if not waiting_for_pack and not was_waiting:
+                if sim.scene == "oligarchy" and (inp.interact or inp.jump_pressed):
+                    sim.dismiss_oligarchy()
+                if rehearsal is not None:
+                    inp = rehearsal.browser_input(inp) if sys.platform == "emscripten" else rehearsal.input(inp)
+                if inp is not None:
+                    sim.step(inp, frame_seconds=1 / 60 if rehearsal is not None else frame_seconds)
+                waiting_for_pack = packs is not None and packs.poll(sim)
+            elif was_waiting:
+                frame_seconds = 0
+        if sys.platform == "emscripten" and rehearsal is None:
+            # Only cross the browser bridge when entering or leaving setup.
+            choosing = sim.scene == "installer" and sim.installer.step == "character"
+            mode = (2 if sim.installer.character_help_open else 1) if choosing else 0
+            if mode != character_tools:
+                browser_window.omegaCharacterTools(mode)
+                character_tools = mode
+        if feedback.active:
+            frame = feedback.display_frame()
+        elif startup:
+            frame = startup_frame
+        elif waiting_for_pack:
+            if last_frame is None:
+                last_frame = loading_frame(window.get_size())
+            frame = last_frame
+        else:
+            active_audio_settings = (
+                sim.installer.choices.to_record() if sim.scene == "installer" else sim.settings
+            )
+            if sim.credits_cut_music:
+                audio._stop_music(fade_ms=0)
+                sim.credits_cut_music = False
+            music_fade_ms = None
+            if sim.scene == "ending":
+                from .credits import CAST_THEME_FADE_SECONDS, title_duration
 
-            cast_remaining = title_duration() - sim.credits_elapsed
-            if 0 < cast_remaining <= CAST_THEME_FADE_SECONDS:
-                music_fade_ms = round(CAST_THEME_FADE_SECONDS * 1000)
-        audio.update(
-            scene=sim.scene,
-            in_combat=sim.combat is not None,
-            settings=active_audio_settings,
-            cues=tuple(sim.sfx),
-            music_fade_ms=music_fade_ms,
-            credit_position=sim.credits_elapsed if sim.scene in {"ending", "credits", "chapter-credits"} else None,
-            credit_scrub_direction=sim.credits_scrub_direction,
-            frame_seconds=clock.get_time() / 1000,
-        )
-        sim.sfx.clear()
-        if sim.scene == "installer":
-            renderer.preload_character_portraits(sim.installer)
-        # A paused rehearsal can reuse its last image without redrawing the world.
-        frame = last_frame if rehearsal is not None and inp is None and last_frame is not None else renderer.frame(sim)
-        last_frame = frame
+                cast_remaining = title_duration() - sim.credits_elapsed
+                if 0 < cast_remaining <= CAST_THEME_FADE_SECONDS:
+                    music_fade_ms = round(CAST_THEME_FADE_SECONDS * 1000)
+            audio.update(
+                scene=sim.scene,
+                in_combat=sim.combat is not None,
+                settings=active_audio_settings,
+                cues=tuple(sim.sfx),
+                music_fade_ms=music_fade_ms,
+                credit_position=sim.credits_elapsed if sim.scene in {"ending", "credits", "chapter-credits"} else None,
+                credit_scrub_direction=sim.credits_scrub_direction,
+                frame_seconds=frame_seconds,
+            )
+            sim.sfx.clear()
+            if sim.scene == "installer":
+                renderer.preload_character_portraits(sim.installer)
+            # A paused rehearsal can reuse its last image without redrawing the world.
+            frame = last_frame if rehearsal is not None and inp is None and last_frame is not None else renderer.frame(sim)
+            last_frame = frame
+            if sim.feedback_requested:
+                sim.feedback_requested = False
+                feedback.open(sim, frame, rehearsal=rehearsal is not None)
+                frame = feedback.display_frame()
         if sys.platform == "emscripten":
             if window.get_size() != frame.get_size():
                 window = pygame.display.set_mode(frame.get_size())
@@ -444,7 +564,7 @@ async def run_game_async(
 
 def run_game(
     *,
-    seed: str = FIXTURE_SEED,
+    seed: str = DEFAULT_PLAY_SEED,
     headless: bool = False,
     dump_identity: bool = False,
     dump_campaign: bool = False,

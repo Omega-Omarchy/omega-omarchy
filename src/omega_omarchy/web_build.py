@@ -3,26 +3,39 @@
 from __future__ import annotations
 
 import os
+import base64
+from contextlib import contextmanager
+from hashlib import file_digest
+import json
+from html import escape
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryFile
 import time
 import zipfile
 
+from . import DEFAULT_PLAY_SEED
+from .campaign import CAMPAIGN_ROSTER
 from .runtime_assets import asset_dir
+from .terrain_visuals import TRAVERSAL_MATERIALS
+from .web_packs import PACK_MANIFEST
 
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME_ASSET_DIRS = ("audio", "bosses", "characters", "items", "tiles", "ui", "character-packs", "character-creation")
-WEB_BACKGROUNDS = ("corrupted", "cow")
+WEB_BACKGROUNDS = (*dict.fromkeys(chapter.palette for chapter in CAMPAIGN_ROSTER), "cow")
+WEB_ASSET_INDEX = "asset-index.json"
 CHARACTER_CONTROLS = '''
 <style>
-html,body{overflow-x:hidden!important;overflow-y:auto!important;min-height:calc(100vh + 340px)}
+html,body{overflow:hidden!important;min-height:100vh}
 #canvas{position:fixed!important;inset:0!important;margin:auto!important;width:100vw!important;height:100vh!important;object-fit:contain;background:#000}
-#character-tools{position:relative;top:100vh;z-index:10}
-html.omega-character-tools-hidden,html.omega-character-tools-hidden body{min-height:100vh!important;overflow:hidden!important}
-html.omega-character-tools-hidden #character-tools{display:none!important}
+html.omega-character-setup:not(.omega-character-tools-hidden){overflow-y:auto!important}
+html.omega-character-setup:not(.omega-character-tools-hidden) body{overflow-y:visible!important;overflow-x:clip!important}
+html.omega-character-setup #canvas{position:absolute!important}
+#character-tools{display:none;position:absolute;top:100vh;left:0;right:0;z-index:10;box-sizing:border-box}
+html.omega-character-setup:not(.omega-character-tools-hidden) #character-tools{display:block}
 #character-tools-close{position:absolute;top:8px;right:10px;width:32px;height:32px;border:0;border-radius:8px;background:#2a2e3f;color:#c0caf5;font:22px/1 system-ui;cursor:pointer}
 #character-tools-close:hover{background:#414868}
 </style>
@@ -46,21 +59,27 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
   }
 }, {capture: true});
+window.omegaLocalDate = () => {
+  const day = new Date();
+  return (day.getMonth() + 1) * 100 + day.getDate();
+};
 window.omegaCharacterImport = '';
 window.omegaCharacterImportStatus = '';
 (function () {
   const tools = document.getElementById('character-tools');
   const close = document.getElementById('character-tools-close');
-  const hide = () => {
+  window.omegaCharacterTools = mode => {
+    const root = document.documentElement;
+    root.classList.toggle('omega-character-setup', mode > 0);
+    root.classList.remove('omega-character-tools-hidden');
+    if (mode === 2) tools.scrollIntoView({block: 'end'});
+    else window.scrollTo(0, 0);
+  };
+  close.addEventListener('click', () => {
     document.documentElement.classList.add('omega-character-tools-hidden');
-    try { sessionStorage.setItem('omega-hide-character-tools', '1'); } catch (error) {}
     window.scrollTo(0, 0);
     if (gameCanvas) gameCanvas.focus();
-  };
-  try {
-    if (sessionStorage.getItem('omega-hide-character-tools') === '1') hide();
-  } catch (error) {}
-  if (close) close.addEventListener('click', hide);
+  });
 })();
 document.getElementById('character-import').addEventListener('change', function () {
   const file = this.files[0];
@@ -96,6 +115,7 @@ async def main():
         import traceback
         from platform import window
         window.console.error(traceback.format_exc())
+        window.omegaLoadingError()
         window.omegaCharacterImportStatus = "The game could not start. Reload the page; the browser console has details."
         raise
 
@@ -120,8 +140,8 @@ def _replace_required(source: str, old: str, new: str, *, label: str) -> str:
     return source.replace(old, new, 1)
 
 
-def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = (), rehearsal: bool = False) -> Path:
-    """Create the real Chapter 1 app without later-zone or source masters."""
+def stage_web(stage: Path, *, seed: str = DEFAULT_PLAY_SEED, character_packs: tuple[Path, ...] = (), rehearsal: bool = False) -> Path:
+    """Stage all campaign runtime assets without the source masters."""
 
     stage = Path(stage)
     _replace_directory(stage)
@@ -134,6 +154,7 @@ def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tu
             "__pycache__",
             "*.pyc",
             "assets.py",
+            "environment_art.py",
             "character_build.py",
             "refinement_art.py",
             "mob_art.py",
@@ -174,13 +195,22 @@ def stage_web(stage: Path, *, seed: str = "omega-fixture-1", character_packs: tu
             destination = target / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(pack / relative, destination)
+    playable_materials = set(WEB_BACKGROUNDS).union(TRAVERSAL_MATERIALS)
+
+    def outside_playable_atlases(_directory, filenames):
+        return {
+            name for name in filenames
+            if name.endswith("-atlas.png") and name.partition("_")[0] not in playable_materials
+        }
+
     for fidelity in ("sixteen-bit", "high", "ultra"):
         source_fidelity = source_assets / "fidelity" / fidelity
         dest_fidelity = runtime_assets / "fidelity" / fidelity
-        for name in ("bosses", "characters", "effects", "enemies", "items", "tiles", "ui"):
+        for name in ("bosses", "characters", "effects", "enemies", "items", "ui"):
             shutil.copytree(source_fidelity / name, dest_fidelity / name)
-        palettes = sorted(path.name for path in (source_fidelity / "bg").iterdir() if path.is_dir()) if rehearsal else WEB_BACKGROUNDS
-        for palette in palettes:
+        shutil.copytree(source_fidelity / "tiles", dest_fidelity / "tiles",
+                        ignore=outside_playable_atlases)
+        for palette in WEB_BACKGROUNDS:
             shutil.copytree(
                 source_fidelity / "bg" / palette,
                 dest_fidelity / "bg" / palette,
@@ -290,7 +320,71 @@ def _store_web_archive(apk: Path) -> None:
     replacement.replace(apk)
 
 
-def _repair_pygbag_launcher(built: Path) -> None:
+def _publish_archive(path: Path, packs: Path, key: str) -> dict:
+    with path.open("rb") as source:
+        digest = file_digest(source, "sha256").hexdigest()
+    target = packs / f"{key}-{digest}.zip"
+    shutil.move(path, target)
+    return {"file": f"packs/{target.name}", "sha256": digest, "bytes": target.stat().st_size}
+
+
+@contextmanager
+def open_game_archive(game: Path):
+    """Flatten a production build for local diagnostic entry points."""
+    index = game / WEB_ASSET_INDEX
+    if not index.is_file():
+        with zipfile.ZipFile(game / "omega-omarchy.apk") as source:
+            yield source, "omega-omarchy.apk"
+        return
+    records = json.loads(index.read_text(encoding="utf-8"))
+    bootstrap = records["bootstrap"]["file"]
+    with TemporaryFile() as merged:
+        with zipfile.ZipFile(merged, "w", zipfile.ZIP_STORED) as output:
+            with zipfile.ZipFile(game / bootstrap) as source:
+                for member in source.namelist():
+                    if member != f"assets/omega_omarchy/{PACK_MANIFEST}":
+                        output.writestr(member, source.read(member))
+            for record in records["packs"].values():
+                with zipfile.ZipFile(game / record["file"]) as source:
+                    for member in source.namelist():
+                        output.writestr(f"assets/{member}", source.read(member))
+        with zipfile.ZipFile(merged) as source:
+            yield source, bootstrap
+
+
+def _split_campaign_assets(stage: Path, packs: Path) -> dict:
+    packs.mkdir(parents=True, exist_ok=True)
+    assets = stage / "assets"
+    groups = {}
+    for palette in WEB_BACKGROUNDS[1:]:
+        groups[palette] = [*sorted((assets / "tiles").glob(f"{palette}_*"))]
+        for fidelity in ("sixteen-bit", "high", "ultra"):
+            tier = assets / "fidelity" / fidelity
+            groups[palette].extend((tier / "bg" / palette).glob("*"))
+            groups[palette].extend((tier / "tiles").glob(f"{palette}_*"))
+    for fidelity in ("sixteen-bit", "high", "ultra"):
+        music = assets / "audio" / fidelity / "music"
+        groups[f"cast-{fidelity}"] = [music / "credits-theme.ogg"]
+        # Web AudioManager already uses the smaller roll stream on all tiers.
+        if fidelity == "sixteen-bit":
+            groups["credits-roll"] = [music / "credits-roll.ogg"]
+        else:
+            (music / "credits-roll.ogg").unlink()
+    records = {}
+    for key, files in groups.items():
+        temporary = packs / f"{key}.tmp"
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_STORED) as archive:
+            for path in sorted(files):
+                info = zipfile.ZipInfo(path.relative_to(stage).as_posix(), _archive_timestamp())
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, path.read_bytes())
+                path.unlink()
+        records[key] = _publish_archive(temporary, packs, key)
+    (stage / "omega_omarchy" / PACK_MANIFEST).write_text(json.dumps(records, sort_keys=True), encoding="utf-8")
+    return records
+
+
+def _repair_pygbag_launcher(built: Path, bootstrap: str = "omega-omarchy.apk") -> None:
     """Pin BrowserFS, select the fast stored archive, and theme startup.
 
     pygbag 0.9.3's default template refers to a BrowserFS URL that currently
@@ -371,57 +465,35 @@ def _repair_pygbag_launcher(built: Path) -> None:
         "background: green;\n            color: blue;",
         "background: #1a1b26;\n            color: #b9f27c;\n            border: 1px solid #9ece6a;",
     )
-    # The template's own JS centers this by measuring offsetWidth/offsetHeight
-    # (show_infobox(), later in the page) and only runs once pygbag's loader
-    # reaches that step, so the box was visible at its unstyled top-left flow
-    # position for a beat first. Center it with plain CSS from first paint;
-    # the JS recomputes the same true-center point and overwrites these as
-    # inline styles, so there's nothing left to visibly snap into place.
-    html = _replace_required(
-        html,
-        "position: fixed; /* center relative to viewport */",
-        "position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); /* center relative to viewport */",
-        label="infobox centering",
-    )
-    # show_infobox() computes left/top assuming a plain top-left box (no
-    # transform); left uncleared, the CSS transform above would additionally
-    # shift its own top-left-corner-positioned result, landing off-center.
-    html = _replace_required(
-        html,
-        '    infobox.style.top = top + "px";\n',
-        '    infobox.style.top = top + "px";\n    infobox.style.transform = "none";\n',
-        label="infobox transform reset",
-    )
-    html = html.replace(
-        "</style>",
-        "#infobox-build{display:block;font-size:11px;font-weight:600;color:#7aa2f7;"
-        "letter-spacing:.04em;margin:0 0 10px}#infobox-msg{font-weight:bold}\n    </style>",
-        1,
-    )
     from .release import release_label
 
+    splash = (asset_dir() / "ui" / "loading.html").read_text(encoding="utf-8")
+    logo = base64.b64encode((asset_dir() / "ui" / "omarchy-wordmark.png").read_bytes()).decode("ascii")
+    splash = splash.replace("__OMEGA_WORDMARK__", "data:image/png;base64," + logo)
+    splash = splash.replace("__OMEGA_BUILD__", escape(release_label()))
     html = _replace_required(
-        html,
-        '<div id="infobox">Loading, please wait ...</div>',
-        (
-            '<div id="infobox">'
-            f'<div id="infobox-build">Omega Omarchy {release_label()}</div>'
-            '<div id="infobox-msg">Loading, please wait ...</div>'
-            "</div>"
-        ),
-        label="loading banner",
+        html, '<div id="infobox">Loading, please wait ...</div>', splash,
+        label="branded startup screen",
+    )
+    # The default template hides its banner as soon as the async app is
+    # scheduled. Keep ours until assets are ready AND the player confirms.
+    html = _replace_required(
+        html, '    platform.window.infobox.style.display = "none"',
+        '    # The game owns the startup screen and its continue prompt.',
+        label="startup handoff",
     )
     html = html.replace(
         "platform.window.infobox.innerText = ",
         '(document.getElementById("infobox-msg") or platform.window.infobox).innerText = ',
     )
-    index.write_text(html, encoding="utf-8")
+    html = html.replace('f"installing {pkg}"', '"Getting things ready..."')
+    index.write_text(html.replace("omega-omarchy.apk", bootstrap), encoding="utf-8")
     tarball = built / "omega-omarchy.tar.gz"
     if tarball.exists():
         tarball.unlink()
 
 
-def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tuple[Path, ...] = (),
+def build_web(dest: Path, *, seed: str = DEFAULT_PLAY_SEED, character_packs: tuple[Path, ...] = (),
               rehearsal: bool = False, stage_dir: Path | None = None) -> Path:
     """Build the game, or a development-only player for disposable drafts."""
 
@@ -432,6 +504,8 @@ def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tup
     stage_web(stage, seed=seed, character_packs=character_packs, rehearsal=rehearsal)
     build_credits(target=stage / "omega_omarchy/data/credits.json")
     _encode_web_audio(stage)
+    packs = stage / "build" / "campaign-packs"
+    catalog = {} if rehearsal else _split_campaign_assets(stage, packs)
     _normalize_mtimes(stage)
     command = [
         sys.executable,
@@ -471,21 +545,52 @@ def build_web(dest: Path, *, seed: str = "omega-fixture-1", character_packs: tup
     built = stage / "build" / "web"
     if not (built / "index.html").is_file() or not (built / "omega-omarchy.apk").is_file():
         raise RuntimeError("pygbag did not produce the expected web application")
-    _store_web_archive(built / "omega-omarchy.apk")
-    _repair_pygbag_launcher(built)
+    archive = built / "omega-omarchy.apk"
+    _store_web_archive(archive)
+    if rehearsal:
+        _repair_pygbag_launcher(built)
+    else:
+        shutil.move(packs, built / "packs")
+        bootstrap = _publish_archive(archive, built / "packs", "bootstrap")
+        (built / WEB_ASSET_INDEX).write_text(
+            json.dumps({"bootstrap": bootstrap, "packs": catalog}, sort_keys=True) + "\n", encoding="utf-8",
+        )
+        _repair_pygbag_launcher(built, bootstrap["file"])
     _replace_directory(dest)
     shutil.copytree(built, dest, dirs_exist_ok=True)
     shutil.copyfile(asset_dir() / "character-creation/agent-kit.zip", dest / "character-agent-kit.zip")
+    shutil.copyfile(asset_dir() / "ui" / "DejaVuSansMono.ttf", dest / "feedback-font.ttf")
+    shutil.copyfile(asset_dir() / "ui" / "DEJAVU-LICENSE.txt", dest / "feedback-font-LICENSE.txt")
+    _install_web_effects(dest)
     with (dest / "index.html").open("a", encoding="utf-8") as page:
         page.write((ROOT / "tools/level-editor/play-controls.html").read_text() if rehearsal else CHARACTER_CONTROLS)
+        page.write((asset_dir() / "ui" / "feedback.html").read_text())
+        if not rehearsal:
+            page.write((asset_dir() / "ui" / "pack-loading.html").read_text())
     shutil.copyfile(stage / "favicon.png", dest / "omega-omarchy-icon.png")
     (dest / "README.txt").write_text(
         ("DEVELOPMENT ONLY: workshop draft player. Do not deploy this directory.\n" if rehearsal
          else "Omega Omarchy browser alpha: the authoritative simulation and renderer.\n") +
         "Serve this directory over HTTP; opening index.html as a file will not work.\n" +
         ("It contains all campaign art for draft play.\n" if rehearsal else
-         "It contains the Chapter 1 and Cow Level art; later development chapters are native-only.\n") +
+         "Chapter 1 is bundled. Later chapters, the Cow Level and ending music load on demand.\n") +
         "The launcher downloads the pinned pygbag 0.9.3 WebAssembly runtime.\n",
         encoding="utf-8",
     )
     return dest
+
+
+def _install_web_effects(dest: Path) -> None:
+    """Expose the small effect bank to Web Audio before the WASM game starts."""
+    audio = asset_dir() / "audio"
+    manifest = json.loads((audio / "audio-manifest.json").read_text())
+    effects = {key: value for key, value in manifest["cues"].items() if value["kind"] == "sfx"}
+    for cue in effects.values():
+        for relative in cue["files"].values():
+            target = dest / "audio" / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(audio / relative, target)
+    (dest / "effects.json").write_text(json.dumps(effects, sort_keys=True), encoding="utf-8")
+    shutil.copyfile(asset_dir() / "ui" / "effects.js", dest / "effects.js")
+    with (dest / "index.html").open("a", encoding="utf-8") as page:
+        page.write('\n<script src="effects.js"></script>\n')

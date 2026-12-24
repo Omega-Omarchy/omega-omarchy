@@ -1,0 +1,19 @@
+{
+  "packagedBytes": 73037118,
+  "sha256": "8ce1b0844c9fe6ccaeac91c85af986298b85e6c91f98d6e644eee45fa3104211",
+  "atlases": [
+    "assets/assets/fidelity/high/tiles/corrupted_deck-atlas.png",
+    "assets/assets/fidelity/high/tiles/corrupted_ground-atlas.png",
+    "assets/assets/fidelity/high/tiles/cow_deck-atlas.png",
+    "assets/assets/fidelity/high/tiles/cow_ground-atlas.png",
+    "assets/assets/fidelity/sixteen-bit/tiles/corrupted_deck-atlas.png",
+    "assets/assets/fidelity/sixteen-bit/tiles/corrupted_ground-atlas.png",
+    "assets/assets/fidelity/sixteen-bit/tiles/cow_deck-atlas.png",
+    "assets/assets/fidelity/sixteen-bit/tiles/cow_ground-atlas.png",
+    "assets/assets/fidelity/ultra/tiles/corrupted_deck-atlas.png",
+    "assets/assets/fidelity/ultra/tiles/corrupted_ground-atlas.png",
+    "assets/assets/fidelity/ultra/tiles/cow_deck-atlas.png",
+    "assets/assets/fidelity/ultra/tiles/cow_ground-atlas.png"
+  ],
+  "verifiedEnvironmentAssets": 36
+}

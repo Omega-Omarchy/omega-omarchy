@@ -1,8 +1,11 @@
+import asyncio
 from pathlib import Path
+from unittest.mock import Mock
 
 import pygame
 import pytest
 
+from omega_omarchy import app
 from omega_omarchy.accessibility import (
     DEFAULT_GAMEPAD,
     DEFAULT_KEYBOARD,
@@ -27,6 +30,37 @@ class _Held:
 
     def __getitem__(self, code: int) -> bool:
         return code in self.down
+
+
+def test_movement_held_across_a_debate_requires_a_fresh_press(monkeypatch):
+    sim = GameSim.new("debate-input")
+    sim.scene = "action"
+    inputs = []
+
+    def step(inp, *, frame_seconds):
+        inputs.append(inp)
+        sim.scene = "turn"
+
+    def right(event_type):
+        return pygame.event.Event(event_type, key=pygame.K_RIGHT, unicode="", mod=0)
+
+    batches = iter([
+        [right(pygame.KEYDOWN)],
+        [right(pygame.KEYDOWN)],
+        [right(pygame.KEYUP), right(pygame.KEYDOWN)],
+        [pygame.event.Event(pygame.QUIT)],
+    ])
+    renderer = Mock()
+    renderer.frame.return_value = pygame.Surface(app.INTERNAL)
+    monkeypatch.setattr(app.GameSim, "new", lambda *args: sim)
+    monkeypatch.setattr(sim, "step", step)
+    monkeypatch.setattr(app, "restore_browser_characters", lambda: None)
+    monkeypatch.setattr(app, "AudioManager", lambda **kwargs: Mock())
+    monkeypatch.setattr(app, "Renderer", lambda: renderer)
+    monkeypatch.setattr(pygame.event, "get", lambda: next(batches))
+    asyncio.run(app.run_game_async(startup_screen=False))
+
+    assert [inp.right_pressed for inp in inputs] == [True, False, True]
 
 
 def test_remap_jump_to_w_not_z():

@@ -8,6 +8,8 @@ from pathlib import Path
 import shutil
 import zipfile
 
+from omega_omarchy.web_build import open_game_archive
+
 
 WEB_MAIN = '''import asyncio, json, traceback
 from pathlib import Path
@@ -16,6 +18,8 @@ import pygame
 
 async def main():
     output = window.document.getElementById('omega-render-report')
+    if hasattr(window, 'omegaLoadingDismiss'):
+        window.omegaLoadingDismiss()
     lines = ['Running baseline/current renderer comparison in WebAssembly...']
     def emit(line):
         lines.append(line)
@@ -72,13 +76,14 @@ def main():
         fixture = GameSim.from_play_now().save_record()
     reference = args.reference.read_bytes() if args.reference else None
     runner = Path(__file__).with_name("benchmark_render.py").read_bytes()
-    source_apk = args.game_build / "omega-omarchy.apk"
-    with zipfile.ZipFile(source_apk) as source:
+    with open_game_archive(args.game_build) as (source, bootstrap):
         entry = "assets/main.py"
         if entry not in source.namelist():
             parser.error("Expected the Omega pygbag archive layout")
-        shutil.copytree(args.game_build, args.output, ignore=shutil.ignore_patterns("*.apk"))
-        with zipfile.ZipFile(args.output / source_apk.name, "w", compression=zipfile.ZIP_STORED) as output:
+        shutil.copytree(args.game_build, args.output, ignore=shutil.ignore_patterns("*.apk", "packs", "asset-index.json"))
+        index = args.output / "index.html"
+        index.write_text(index.read_text().replace(bootstrap, "omega-omarchy.apk"))
+        with zipfile.ZipFile(args.output / "omega-omarchy.apk", "w", compression=zipfile.ZIP_STORED) as output:
             for info in source.infolist():
                 if info.filename != entry:
                     output.writestr(info, source.read(info.filename))

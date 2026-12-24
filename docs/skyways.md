@@ -1,6 +1,6 @@
 # Workshop skyways and invisible platforms
 
-Generator **3.18.0** gives campaign maps, hardware islands and the Cow Level
+Generator **3.20.0** gives campaign maps, hardware islands and the Cow Level
 physical construction ascents. Start a new world for this geometry; existing
 worlds are not rewritten. Core and example packs are resealed for the generator.
 Existing saves remain tied to their original sealed content/build; this update
@@ -97,7 +97,7 @@ a 360-tick cycle, except with reduced motion. The twelve-frame pulse peaks at
 middle sections of upper decks and a few optional spans below. Visible landing
 pads flank upper hidden spans. The browser editor shows these tiles for editing.
 
-The public browser game packages Chapter 1 and Cow. The development draft player
-includes later-chapter backgrounds for browser review of single-map chapters;
-the native build supports the complete development campaign. See `refinement-review.md` for
-review commands, asset registration and validation evidence.
+The browser and native builds both include all campaign areas and the Cow
+Level. Use the development draft player to review individual maps in the
+browser. See [refinement review](refinement-review.md) for review commands,
+asset registration, and validation evidence.

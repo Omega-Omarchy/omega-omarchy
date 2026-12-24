@@ -1,0 +1,50 @@
+{
+  "mixer": {
+    "scene": "installer",
+    "available": true,
+    "unlocked": true,
+    "fidelity": "ultra",
+    "cue": "",
+    "deferred": "",
+    "error": "",
+    "settings": {
+      "masterVolume": 0.8,
+      "musicVolume": 0.65,
+      "effectsVolume": 0.8,
+      "uiVolume": 0.75,
+      "muted": false,
+      "captions": false
+    },
+    "attempt": null,
+    "mixer": [
+      48000,
+      -16,
+      2
+    ],
+    "busy": false,
+    "position": -1,
+    "volume": 0.515625
+  },
+  "contexts": [
+    {
+      "index": 0,
+      "state": "running",
+      "time": 412.55,
+      "sampleRate": 48000,
+      "rms": 0,
+      "peak": 0,
+      "outputs": []
+    },
+    {
+      "index": 1,
+      "state": "suspended",
+      "time": 0,
+      "sampleRate": 48000,
+      "rms": 0,
+      "peak": 0,
+      "outputs": [
+        "ScriptProcessorNode"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "measurements": [
+    {
+      "callbackMs": 134,
+      "estimatedPlaybackMs": 144.67
+    },
+    {
+      "callbackMs": 30,
+      "estimatedPlaybackMs": 40.67
+    }
+  ],
+  "hasSDL": true,
+  "hasAudio": true,
+  "processorSamples": 512,
+  "sampleRate": 48000,
+  "bufferMs": null,
+  "safetyMs": null,
+  "aheadMs": null,
+  "baseLatencyMs": 10.666666666666666,
+  "outputLatencyMs": 48,
+  "contextState": "running"
+}

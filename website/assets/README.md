@@ -22,12 +22,12 @@ paragraphs are reproduced.
   No new raster artwork was generated for the sign crew.
 - `david.webp`, `king.webp`, `queen.webp`: lossless WebP encodings of the
   existing Ultra portrait PNGs in the main asset tree and royal packs.
-- `gameplay-*.webp`: refreshed September 11 with `website/capture_gameplay.py`.
-  A fixed-seed Chapter 1 workshop earns the portal; the character is placed
-  beside it, then settled using real collision physics before rendering all
-  three fidelity tiers. The capture asserts grounded feet and clear headroom.
-- `prologue-*.webp`, `battle-*.webp`: WebP encodings of
-  `robots-*.png` and `battle-0-*.png` from the September 10
+- The gameplay, battle, pie, pumpkin and present WebP images come from
+  `website/capture_gameplay.py`. The game renders the Chapter 1 vault,
+  the first debate and each annual hunt in all three tiers. Field captures
+  use the game's collision physics to verify a grounded stance.
+- `prologue-*.webp`: WebP encodings of
+  `robots-*.png` from the September 10
   renderer review in `.local/refinement-2026-09-09/`. The review is generated
   by `scripts/review-refinement.py`. These are controlled game-scene captures,
   not a claim of a continuous recorded playthrough.

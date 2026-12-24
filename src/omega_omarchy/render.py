@@ -11,14 +11,13 @@ from typing import Any
 import pygame
 from pygame import Surface
 
-from . import INSTALLER_COMPLETION_ACTION
+from . import INSTALLER_COMPLETION_ACTION, festival_art
 from .runtime_assets import BRONZE, PALETTE, asset_dir
 from .accessibility import ACTION_LABELS
 from .character_pack import decode_png, pose_size, resolve_pack
 from .campaign import CAMPAIGN_ROSTER
 from .installer import (
     CONFIRM_PROMPT,
-    GREETER_HINT,
     GREETER_TAGLINE,
     NAV_HINT,
     PROGRESS_TIPS,
@@ -34,8 +33,23 @@ BAR_FILL = (164, 172, 214)
 BAR_DOT = (80, 86, 112)
 from .physics import TILE
 from .mob_animation import MOBS, mob_facing, mob_flip, mob_rel, mob_tilt
-from .enemy_visuals import attack as draw_enemy_attack, warning as draw_enemy_warning
+from .combat import RECRUIT_TRUST, RECRUIT_DOGMA, RECRUIT_BS, companion_combo_actions, focus_tier
+from .enemy_visuals import attack as draw_enemy_attack, mob_trail, warning as draw_enemy_warning
+from .arena import EARLY_PRESSURE, JOB_FOCUS, current_pattern
+from .chapter_jobs import JOBS
+from .field_effects import (
+    bomb_burst, boss_energy, boss_heated_aura, boss_projectile, conveyor_deck_draw,
+    crosswind_draw, crumble_marks, empty_stamp_hand, enemy_resolve_bar,
+    firewall_shield_bar, job_marker, kick_arc, linker_tether_beam, phase_platform_draw,
+    relay, spark_emitter_draw, stamp_hand_pose, stamp_impact, vault_lock,
+)
 from .invisible_platform import platform_alpha
+from .corruption import GRACE_TICKS, PICKUP_KINDS, pickup_visible
+from .terrain_visuals import BOTTOM, DECK_COLUMNS, GROUND_COLUMNS, LEFT, RIGHT, TOP, atlas_cell, ground_edges, traversal_material
+from .hud_art import (
+    medal_art, METER_HEIGHT, METER_PITCH, METER_STEPS, METER_WIDTH,
+    battle_meter_chassis, footer_chassis, header_chassis, meter_chassis, meter_label_plate,
+)
 from .presentation import (
     CHAR_WORLD_HEIGHT,
     SLIDE_WORLD_DROP,
@@ -46,6 +60,8 @@ from .presentation import (
 )
 from .sim import (
     ATTACKS,
+    BOSS_SETTLE_TICKS,
+    MEDALS,
     BOSS_FIELD_HEALTH,
     CANNON_BARREL_HEIGHT,
     CANNON_BARREL_PIVOT,
@@ -53,8 +69,9 @@ from .sim import (
     CANNON_BASE_HEIGHT,
     CANNON_BASE_WIDTH,
     CANNON_MAX_CHARGE_TICKS,
+    COMBO_WINDOW_TICKS,
+    EDIT_PALETTE,
     ITEMS,
-    INTENT_COUNTERS,
     LEVEL_INTRO_BUILD_TICKS,
     LEVEL_INTRO_EXIT_FADE_TICKS,
     LEVEL_INTRO_HOLD_TICKS,
@@ -151,8 +168,11 @@ class Renderer:
         self._crt_overlay_cache: dict[tuple[int, ...], Surface] = {}
         self._actor_transform_cache: dict[tuple[Any, ...], Surface] = {}
         self._tile_blit_cache: dict[tuple[Any, ...], Surface] = {}
+        self._terrain_atlas_cache: dict[tuple[str, str, str], Surface | None] = {}
+        self._terrain_pattern_cache: dict[tuple[Any, ...], Surface] = {}
         self._parallax_scale_cache: dict[tuple[Any, ...], tuple[Surface, pygame.Rect]] = {}
         self._world_backdrop: Surface | None = None
+        self._defeat_energy: Surface | None = None
         self._world_backdrop_key: tuple[Any, ...] | None = None
         self._world_backdrop_previous_key: tuple[Any, ...] | None = None
         # The browser's default per-pixel blitter is costly on large scenery.
@@ -166,8 +186,12 @@ class Renderer:
         self._platform_cache: dict[tuple[Any, ...], Surface] = {}
         self._panel_cache: dict[tuple[Any, ...], Surface] = {}
         self._solid_overlay_cache: dict[tuple[Any, ...], Surface] = {}
+        self._hud_brand_cache: dict[tuple[int, str, str], Surface] = {}
         self._character_fit_cache: dict[tuple[Any, ...], Surface] = {}
         self._cannon_barrel_cache: dict[tuple[Any, ...], Surface] = {}
+        self._portal_view_cache: dict[tuple[Any, ...], Surface] = {}
+        self._cow_title_cache: dict[tuple[Any, ...], Surface] = {}
+        self._corruption_texture_cache: dict[tuple[Any, ...], Surface] = {}
         self._icon_fit_cache: dict[tuple[str, str, tuple[int, int], bool], Surface] = {}
         self._fit_text_cache: dict[tuple[Any, ...], Surface] = {}
         self._blit_text_cache: dict[tuple[Any, ...], Surface] = {}
@@ -612,6 +636,8 @@ class Renderer:
             self._prologue(surf, sim)
         elif sim.scene == "stage-map":
             self._stage_map(surf, sim)
+        elif sim.scene == "appeal":
+            self._appeal(surf, sim)
         elif sim.scene == "level-intro":
             self._level_intro(surf, sim)
         elif sim.scene == "pause":
@@ -662,6 +688,8 @@ class Renderer:
                 self._combat_action(surf, sim)
             if sim.flash_ticks > 0:
                 self._flash(surf, sim)
+            if sim.scene == "action" and sim.active_palette == "cow" and sim.cow_reveal_ticks > 0:
+                self._cow_reveal(surf, sim)
         if sim.audio_captions and sim.audio_caption and sim.audio_caption_ticks > 0:
             self._audio_caption(surf, sim.audio_caption)
         record = sim.installer.choices.character.to_record() if sim.scene == "installer" else (sim.world.character if sim.world else {})
@@ -890,7 +918,7 @@ class Renderer:
             cursor = x
             owned_set = set(owned)
             for letter in OMEGA_LETTERS:
-                color = BRONZE if letter in owned_set else PALETTE.get("muted", (100, 104, 122))
+                color = (255, 194, 95) if letter in owned_set else (132, 148, 172)
                 glyph = font.render(letter, True, color)
                 surf.blit(glyph, (cursor, y))
                 cursor += glyph.get_width()
@@ -1396,6 +1424,162 @@ class Renderer:
             emblem = emblem.subsurface(bounds).copy()
         return self._remember_scene_art(key, self._fit(emblem, (diameter, diameter)))
 
+    def _route_hint(self, sim: GameSim, *, passport: bool) -> str:
+        index = sim.stage_cursor
+        select = sim.prompt_binding("jump", compact=True)
+        if index not in sim.unlocked_stage_indices():
+            if index == 4:
+                n = sum(route.boss.id in sim.converted for route in CAMPAIGN_ROSTER[1:4])
+                return f"Clear all three middle routes ({n}/3)"
+            return "Clear " + CAMPAIGN_ROSTER[4 if index == 5 else 0].name
+        if CAMPAIGN_ROSTER[index].boss.id in sim.converted:
+            action = sim.prompt_binding("action", compact=True)
+            return f"{select} REPLAY    {action} APPEAL"
+        job = sim.job_brief if index == sim.chapter_index else JOBS[index]
+        return f"{select} MOUNT" if passport else f"{job.title.upper()}   /   {select} MOUNT"
+
+    def _passport(self, surf: Surface, sim: GameSim) -> None:
+        surf.blit(self._solid_overlay(surf.get_size(), (4, 6, 14, 160)), (0, 0))
+        self._panel(surf, (4, 2, 312, 176), fill=(9, 13, 24))
+        gold, ink, muted = PALETTE["yellow"], PALETTE["fg"], (145, 151, 177)
+        count = sum(map(len, sim.chapter_medals.values()))
+        full = len(CAMPAIGN_ROSTER) * len(MEDALS)
+        self.fit_text(surf, "CAMPAIGN PASSPORT", (21, 15, 125, 13), gold, max_size=11, bold=True)
+        status = "FULLY CUSTOMIZED" if count == full else f"{count}/{full} MEDALS"
+        victories = len(sim.appeal_bests)
+        record = f"{victories}/{len(CAMPAIGN_ROSTER)} WON"
+        if victories == len(CAMPAIGN_ROSTER):
+            record = "CLEAN SWEEP" if all(s == 0 for s, _ in sim.appeal_bests.values()) else "DOCKET CLEAR"
+        self.fit_text(surf, f"{status}   /   {record}", (174, 16, 124, 11),
+                      LIME_MARK, align="right", max_size=8, bold=True)
+        self.fit_text(surf, "ROUTE", (20, 29, 82, 8), muted, max_size=6, bold=True)
+        for x, w, label in [(108, 22, "BEST"), (241, 60, "APPEAL")]:
+            self.fit_text(surf, label, (x, 29, w, 8), muted, max_size=6, align="center", bold=True)
+        for j, mark in enumerate(MEDALS):
+            self.fit_text(surf, mark, (132 + j*27, 29, 26, 8), muted, max_size=6, min_size=5,
+                          align="center", bold=True)
+        unlocked = sim.unlocked_stage_indices()
+        for i, route in enumerate(CAMPAIGN_ROSTER):
+            y = 39 + i * 14
+            selected = i == sim.stage_cursor
+            color = (36, 60, 82) if selected else ((17, 23, 37) if i % 2 else (23, 30, 46))
+            surf.fill(color, self._lr(16, y, 288, 13))
+            if selected:
+                surf.fill(SHIFT_CYAN, self._lr(16, y, 2, 13))
+            self.fit_text(surf, route.name, (21, y, 85, 13), ink if i in unlocked else muted,
+                          max_size=7, min_size=5, bold=selected)
+            grade = sim.chapter_bests.get(route.id, "OK" if route.boss.id in sim.converted
+                                          else ("NEW" if i in unlocked else "LOCK"))
+            self.fit_text(surf, grade, (108, y, 22, 13), gold if grade.startswith("S") else SHIFT_CYAN,
+                          align="center", max_size=8, min_size=5, bold=True)
+            for j, mark in enumerate(MEDALS):
+                earned = mark in sim.chapter_medals.get(route.id, ())
+                surf.blit(medal_art(mark, self._vs, earned), self._lp(140 + j*27, y+1))
+            best = sim.appeal_bests.get(route.id)
+            text = ("OPEN" if route.boss.id in sim.converted else "-")
+            if best:
+                text = f"3-{best[0]}  {best[1]/60:.2f}s"
+            self.fit_text(surf, text, (241, y, 60, 13), LIME_MARK if best else muted,
+                          align="center", max_size=7, min_size=5, bold=bool(best))
+        job = sim.job_brief if sim.chapter_index == sim.stage_cursor else JOBS[sim.stage_cursor]
+        detail = f"{job.title.upper()}   /   {job.instruction}"
+        self.fit_text(surf, detail, (18, 123, 284, 10), gold, max_size=7, min_size=5, align="center")
+        saved = sim.passport_saved
+        key = sim.prompt_binding("item", compact=True)
+        back = sim.prompt_binding("turn", compact=True)
+        save_label = "SAVE FAILED" if saved < 0 else ("SAVED" if saved else f"{key} SAVE")
+        hint = f"{self._route_hint(sim, passport=True)}     {save_label}     {back} BACK"
+        hint_color = PALETTE["red"] if saved < 0 else (LIME_MARK if saved else SHIFT_CYAN)
+        self.fit_text(surf, hint, (18, 145, 284, 11), hint_color,
+                      align="center", max_size=8, min_size=5, bold=True)
+        if sim.season:
+            surf.blit(festival_art.token(sim.season.token, self._vs), self._lp(149, 13))
+        tip = sim.season_status(sim.stage_cursor) if sim.season else "Medals carry over. Earn 5500 points + 3 medals in one run for S+."
+        self.fit_text(surf, tip,
+                      (18, 133, 284, 10), ink, align="center", max_size=6, min_size=5)
+
+    def _appeal(self, surf: Surface, sim: GameSim) -> None:
+        court = sim.appeal
+        game = court.game
+        self._world(surf, game)
+        if game.flash_ticks and court.phase == "live":
+            self._flash(surf, game)
+        gold, red, ink = PALETTE["yellow"], PALETTE["red"], PALETTE["fg"]
+        select = sim.prompt_binding("jump", compact=True)
+        kick = sim.prompt_binding("action", compact=True)
+        leave = sim.prompt_binding("interact", compact=True)
+        self._panel(surf, (3, 2, 314, 22))
+        self.fit_text(surf, "SEALS", (14, 7, 33, 11), LIME_MARK, max_size=8, bold=True)
+        self.fit_text(surf, "STRIKES", (267, 7, 39, 11), red, align="right", max_size=8, bold=True)
+        for n in range(3):
+            surf.blit(medal_art("SEAL", self._vs, n < court.seals), self._lp(48 + 12*n, 8))
+            surf.blit(medal_art("STRIKE", self._vs, n < court.strikes), self._lp(231 + 12*n, 8))
+        tie = court.seals == court.strikes == 2
+        self.fit_text(surf, "FINAL ARGUMENT" if tie else "APPEALS COURT", (86, 6, 148, 13), gold,
+                      align="center", max_size=10, bold=True)
+        if court.phase == "live":
+            stamp = court.boss.extra["ability"] == "rubber-stamp"
+            title = court.pattern.name.upper()
+            hint = court.pattern.hint
+            color = SHIFT_CYAN
+            if court.intermission:
+                title = court.decision
+                color = red if title in ("OBJECTION DENIED", "DEADLINE MISSED") else LIME_MARK
+                hint = "Reposition for the next attack"
+            elif court.can_kick:
+                title = f"{kick}  COUNTERKICK"
+                hint = "Close in and kick the boss"
+                color = gold
+                x = round((court.boss.x + .5) * TILE - game.cam_x)
+                y = round((court.boss.y + 1) * TILE + court.boss.extra.get("offset_y", 0) - game.cam_y)
+                for side in (-1, 1):
+                    for top, dy in ((y - 42, 7), (y, -7)):
+                        points = [(x + 16*side, top), (x + 23*side, top), (x + 23*side, top + dy)]
+                        for shade, width in (((31, 18, 24), 3), (gold, 1)):
+                            pygame.draw.lines(surf, shade, False, [self._lp(*p) for p in points], width*self._vs)
+            elif not stamp:
+                hint += f"   /   {kick} parry"
+            elif court.pattern.name == "Filed":
+                hint = "Move two tiles away from the seal"
+            self._panel(surf, (86, 25, 148, 17))
+            self.fit_text(surf, title, (91, 28, 138, 10), color, align="center", max_size=8, bold=True)
+            if court.can_kick:
+                w = max(1, round(136 * court.remaining / court.window))
+                surf.fill(gold, self._lr(160 - w//2, 40, w, 2))
+            self._panel(surf, (10, 162, 300, 16))
+            pause = sim.prompt_binding("pause", compact=True)
+            self.fit_text(surf, hint, (19, 165, 226, 10), ink, max_size=7, min_size=5)
+            self.fit_text(surf, f"{pause} PAUSE", (248, 165, 52, 10), SHIFT_CYAN, align="right", max_size=7)
+            return
+
+        surf.blit(self._solid_overlay(surf.get_size(), (3, 6, 15, 110)), (0, 0))
+        self._panel(surf, (12, 32, 197, 132))
+        def line(text, y, color=ink, size=7, bold=False):
+            self.fit_text(surf, text, (23, y, 175, 12), color, align="center",
+                          max_size=size, min_size=5, bold=bold)
+
+        line(court.chapter.boss.name.upper(), 46, SHIFT_CYAN, 9, True)
+        best = sim.appeal_bests.get(court.best_key)
+        if court.phase in ("won", "lost"):
+            won = court.phase == "won"
+            line("OVERRULED" if won else "APPEAL DENIED", 59, LIME_MARK if won else red, 12, True)
+            line(court.ruling if won else "Please resubmit in triplicate.", 76)
+            line(f"{court.seals} - {court.strikes}    /    {court.elapsed/60:.2f}s", 93, gold, 9, True)
+            line("NEW PERSONAL BEST" if court.new_best else court.decision, 106, LIME_MARK if won else red)
+            command = "RETRY"
+        else:
+            paused = court.phase == "paused"
+            line("IN RECESS" if paused else "Your victory has been appealed.", 59, gold, 9, True)
+            line("Win 3 seals before 3 strikes.", 76)
+            stamp = court.boss.extra["ability"] == "rubber-stamp"
+            line("Dodge the first stamp by two tiles." if stamp else f"{kick}  Parry an incoming shot.", 88)
+            line(f"Or kick the boss on gold with {kick}.", 100, gold)
+            line("A hit or missed window costs a strike.", 112)
+            command = "RESUME" if paused else "START"
+        if best:
+            line(f"BEST   3-{best[0]}    /    {best[1]/60:.2f}s", 125, LIME_MARK)
+        line(f"{select} {command}     {leave} BACK", 137, SHIFT_CYAN, 8, True)
+
     def _stage_map(
         self, surf: Surface, sim: GameSim, *, omit_intro_identity: bool = False
     ) -> None:
@@ -1420,6 +1604,9 @@ class Renderer:
             return
 
         self._scene_background(surf, sim, "ui/stage-world-map.png", (0, 0, 8, 30), (3, 5, 13))
+        if sim.passport and not omit_intro_identity:
+            self._passport(surf, sim)
+            return
         if not omit_intro_identity:
             title = self._stage_title()
             max_title = self._lr(18, 4, 284, 15)
@@ -1434,7 +1621,8 @@ class Renderer:
             pygame.draw.circle(surf, (4, 7, 12), self._lp(x, y), radius * self._vs)
             pygame.draw.circle(surf, ring, self._lp(x, y), radius * self._vs, max(1, self._vs))
             if selected and not omit_intro_identity:
-                pulse = radius + 3 + ((sim.tick // 5) % 3)
+                still = sim.settings.get("reducedMotion") or sim.accessibility.reduced_motion
+                pulse = radius + 3 + (0 if still else (sim.tick // 5) % 3)
                 try:
                     diameter = pulse * 2 * self._vs
                     emblem = self._stage_emblem(diameter)
@@ -1465,6 +1653,13 @@ class Renderer:
                 surf.blit(boss, (x * self._vs - bw // 2, y * self._vs - bh // 2))
             except Exception:
                 pass
+            if not omit_intro_identity and spec.id in sim.chapter_bests:
+                grade = sim.chapter_bests[spec.id]
+                surf.fill((9, 14, 23), self._lr(x+6, y+8, 15, 10))
+                self.fit_text(surf, grade, (x+6, y+8, 15, 10), PALETTE["yellow"],
+                              align="center", max_size=8, bold=True)
+            if not omit_intro_identity and spec.id in sim.appeal_bests:
+                surf.blit(medal_art("SEAL", self._vs, True), self._lp(x-18, y+8))
         selected = CAMPAIGN_ROSTER[sim.stage_cursor]
         if selected.boss.id in sim.converted:
             state = "CONVERTED"
@@ -1472,6 +1667,8 @@ class Renderer:
             state = "AVAILABLE"
         else:
             state = "LOCKED"
+        if selected.id in sim.chapter_bests:
+            state += f" · BEST {sim.chapter_bests[selected.id]}"
         panel = self._scene_box((304 * self._vs, 25 * self._vs), (2, 5, 11, 226))
         surf.blit(panel, self._lp(8, 151))
         self.fit_text(
@@ -1484,8 +1681,9 @@ class Renderer:
             min_size=4,
             bold=True,
         )
-        hint = f"MOVE · PRESS {sim.prompt_binding('jump', compact=True)} TO MOUNT"
-        self.fit_text(surf, hint, (14, 166, 292, 6), SHIFT_CYAN, align="center", max_size=5, min_size=4)
+        key = sim.prompt_binding("turn", compact=True)
+        hint = f"{self._route_hint(sim, passport=False)}     {key} PASSPORT"
+        self.fit_text(surf, hint, (14, 165, 292, 8), SHIFT_CYAN, align="center", max_size=7, min_size=5)
         if transition:
             fade_elapsed = max(0, elapsed - source_until)
             alpha = round(255 * (1.0 - fade_elapsed / max(1, STAGE_MAP_FLASH_OUT_TICKS)))
@@ -1808,9 +2006,43 @@ class Renderer:
         reduced = bool(sim.settings.get("reducedMotion") or sim.accessibility.reduced_motion)
         pulse = (not reduced) and step == "greeter"
         if step == "greeter":
-            self._wordmark(surf, 54, pulse=pulse, tick=sim.tick)
-            self._center(surf, GREETER_TAGLINE, 105, PALETTE["fg"])
-            self._center(surf, GREETER_HINT, 122, CONTROL_HINT)
+            if sim.load_slots:
+                self._wordmark(surf, 14, pulse=False)
+                self._panel(surf, (26, 65, 268, 105), fill=(10, 15, 27))
+                self.fit_text(surf, "LOAD A LOCAL SAVE", (41, 77, 238, 11),
+                              PALETTE["yellow"], max_size=9, bold=True, align="center")
+                for i, (label, _) in enumerate(sim.load_slots):
+                    y = 91 + i*13
+                    selected = i == sim.load_cursor
+                    if selected:
+                        surf.fill(LIME_MARK, self._lr(48, y, 224, 12))
+                    self.fit_text(surf, label, (50, y, 220, 12), PALETTE["dark"] if selected else PALETTE["fg"],
+                                  align="center", max_size=8, bold=selected)
+                tip = f"Up / Down    {sim.prompt_binding('jump')} load    {sim.prompt_binding('pause')} back"
+                self.fit_text(surf, sim.save_notice if sim.save_notice_ticks else tip, (42, 145, 236, 10),
+                              SHIFT_CYAN, align="center", max_size=7)
+                return
+            route = sim.calendar
+            if route:
+                festival_art.garland(surf, route, self._vs, 0 if reduced else sim.tick)
+            self._wordmark(surf, 40, pulse=pulse, tick=sim.tick)
+            self._center(surf, GREETER_TAGLINE, 91, PALETTE["fg"])
+            start = sim.prompt_binding("jump") if sim.last_input_device == "gamepad" else "Return"
+            load = sim.prompt_binding("turn")
+            select = sim.prompt_binding("item")
+            self.fit_text(surf, f"{start}  Start Install      {load}  Load Save", (15, 108, 290, 13),
+                          LIME_MARK, align="center", max_size=10, bold=True)
+            if route:
+                self.fit_text(surf, f"<   {route.name.upper()}    /    {select}  {route.title}   >",
+                              (15, 126, 290, 13), route.color, align="center", max_size=9, bold=True)
+                detail = f"Find 12 {route.token}s. Each pair earns a {route.prize.replace('-', ' ')}."
+                self.fit_text(surf, detail, (14, 141, 292, 10), PALETTE["fg"], align="center", max_size=7)
+            else:
+                self.fit_text(surf, f"{select}   Seasonal routes", (12, 129, 296, 12),
+                              SHIFT_CYAN, align="center", max_size=9)
+            if sim.save_notice_ticks:
+                self.fit_text(surf, sim.save_notice, (14, 153, 292, 11), PALETTE["red"],
+                              align="center", max_size=8, bold=True)
             self._build_stamp(surf)
             return
         if step == "progress":
@@ -2063,10 +2295,130 @@ class Renderer:
         pygame.draw.rect(surf, (207, 214, 219), self._lr(x + 10, y + 64, 128, 12), max(1, self._vs), border_radius=6 * self._vs)
         self.fit_text(surf, "View profile", (x + 15, y + 65, 118, 10), (15, 18, 20), align="center", max_size=6, min_size=5, bold=True)
 
+    def _terrain_pattern(self, sim: GameSim, palette: str, kind: str,
+                         x: int, y: int, rows: list[str]) -> Surface | None:
+        """Reuse world-aligned material cells and trims only on exposed edges."""
+        if kind not in {"#", "="}:
+            return None
+        fid, vs = self._fid_cur, self._vs
+        atlas_key = (fid, palette, kind)
+        if atlas_key not in self._terrain_atlas_cache:
+            role = "ground" if kind == "#" else "deck"
+            relative = f"tiles/{palette}_{role}-atlas.png"
+            path = self.root / "fidelity" / fid / relative
+            atlas = self._fid(sim, relative) if path.is_file() else None
+            # Solid ground must stay opaque through resampling. SDL's RGBA
+            # downsampler can otherwise introduce slight alpha into a fully
+            # solid source, adding haze and avoidable blending to every tile.
+            if atlas is not None and kind == "#":
+                atlas = atlas.convert()
+            self._terrain_atlas_cache[atlas_key] = atlas
+        atlas = self._terrain_atlas_cache[atlas_key]
+        if atlas is None:
+            return None
+        cx, cy = atlas_cell(kind, x, y)
+        edges = ground_edges(rows, x, y) if kind == "#" else 0
+        key = (fid, palette, kind, cx, cy, edges)
+        cached = self._terrain_pattern_cache.get(key)
+        if cached is not None:
+            return cached
+        cell = atlas.get_width() // (GROUND_COLUMNS if kind == "#" else DECK_COLUMNS)
+        tile = self._fit(atlas.subsurface((cx * cell, cy * cell, cell, cell)), (TILE * vs, TILE * vs))
+        if edges:
+            tile = tile.copy()
+            tw = TILE * vs
+            if edges & TOP:
+                deck = self._terrain_pattern(sim, palette, "=", x, y, rows)
+                if deck is not None:
+                    tile.blit(deck, (0, 0), (0, 0, tw, 2 * vs))
+                else:
+                    pygame.draw.line(tile, (172, 185, 166), (0, 0), (tw - 1, 0), vs)
+                    pygame.draw.line(tile, (92, 111, 94), (0, vs), (tw - 1, vs), vs)
+            if edges & LEFT:
+                tile.fill((195, 203, 203), (0, 0, vs, tw), special_flags=pygame.BLEND_RGB_MULT)
+            if edges & RIGHT:
+                tile.fill((142, 149, 157), (tw - vs, 0, vs, tw), special_flags=pygame.BLEND_RGB_MULT)
+            if edges & BOTTOM:
+                tile.fill((115, 123, 133), (0, tw - vs, tw, vs), special_flags=pygame.BLEND_RGB_MULT)
+        tile = self._opaque_tile(tile)
+        if len(self._terrain_pattern_cache) >= 1024:
+            self._terrain_pattern_cache.clear()
+        self._terrain_pattern_cache[key] = tile
+        return tile
+
+    def _traversal_deck(self, sim: GameSim, palette: str, material: str,
+                        x: int, y: int, rows: list[str]) -> Surface | None:
+        tile = self._terrain_pattern(sim, material, "=", x, y, rows)
+        return tile if tile is not None else self._terrain_pattern(sim, palette, "=", x, y, rows)
+
+    def _corruption_texture(self, sim: GameSim, *, alpha: int = 255) -> Surface:
+        key = (self._fid_cur, self._vs, alpha)
+        cached = self._corruption_texture_cache.get(key)
+        if cached is not None:
+            return cached
+        if alpha != 255:
+            texture = self._corruption_texture(sim).copy()
+            texture.set_alpha(alpha)
+            self._corruption_texture_cache[key] = texture
+            return texture
+        vs = self._vs
+        size = 128 * vs
+        base = Surface((size, size))
+        base.fill((32, 0, 4))
+        try:
+            effect = self._fid(sim, "effects/corruption-code.png")
+            base.blit(self._fit(effect, (size, size)), (0, 0))
+        except (FileNotFoundError, pygame.error):
+            pass
+        if self._fid_cur == "ultra":
+            # Bake readable binary into the shared field once, rather than
+            # repainting disconnected little streams in every logical tile.
+            for x in range(3, 128, 9):
+                for y in range(2 + (x * 5) % 13, 122, 17):
+                    color = (222, 30, 40) if (x + y) % 3 else (255, 86, 54)
+                    if (x * 7 + y) & 1:
+                        pygame.draw.line(base, color, ((x + 1) * vs, y * vs),
+                                         ((x + 1) * vs, (y + 4) * vs), vs)
+                    else:
+                        pygame.draw.rect(base, color, (x * vs, y * vs, 3 * vs, 5 * vs), vs)
+        # Mirrored repeats meet at matching edge pixels. The artwork has no
+        # authored seamless border; reflecting it removes hard wrap seams.
+        texture = Surface((size * 2, size * 2))
+        texture.blit(base, (0, 0))
+        texture.blit(pygame.transform.flip(base, True, False), (size, 0))
+        texture.blit(pygame.transform.flip(base, False, True), (0, size))
+        texture.blit(pygame.transform.flip(base, True, True), (size, size))
+        if len(self._corruption_texture_cache) >= 6:
+            self._corruption_texture_cache.clear()
+        self._corruption_texture_cache[key] = texture
+        return texture
+
+    def _corruption_region(self, surf: Surface, sim: GameSim, rect: pygame.Rect,
+                           cam_x: int, cam_y: int, *, alpha: int = 255) -> None:
+        """Clip one world-aligned field to any hazard shape without tile seams."""
+        target = rect.clip(surf.get_rect()).clip(surf.get_clip())
+        if not target:
+            return
+        texture = self._corruption_texture(sim, alpha=alpha)
+        period = texture.get_width()
+        phase = 0 if sim.accessibility.reduced_motion else (sim.tick // 3) * self._vs
+        y = target.top
+        while y < target.bottom:
+            sy = (y + cam_y * self._vs - phase) % period
+            height = min(target.bottom - y, period - sy)
+            x = target.left
+            while x < target.right:
+                sx = (x + cam_x * self._vs) % period
+                width = min(target.right - x, period - sx)
+                surf.blit(texture, (x, y), (sx, sy, width, height))
+                x += width
+            y += height
+
     def _world(self, surf: Surface, sim: GameSim) -> None:
         if not sim.tiles or sim.body is None:
             return
         fid = self._fid_cur
+        reduced_motion = bool(sim.settings.get("reducedMotion") or sim.accessibility.reduced_motion)
         skies = {
             "sixteen-bit": (48, 64, 120),
             "high": (18, 16, 36),
@@ -2074,7 +2426,9 @@ class Renderer:
         }
         max_x = max(0, len(sim.tiles[0]) * TILE - INTERNAL[0])
         max_y = max(0, len(sim.tiles) * TILE - INTERNAL[1])
-        cam_x, cam_y = int(sim.cam_x), int(sim.cam_y)
+        shake_x, shake_y = sim.shake_offset()
+        cam_x = max(0, min(max_x, int(sim.cam_x) + shake_x))
+        cam_y = max(0, min(max_y, int(sim.cam_y) + shake_y))
         pal = sim.active_palette if sim.world else CAMPAIGN_ROSTER[sim.chapter_index].palette
         vs = self._vs
         tw = TILE * vs
@@ -2120,12 +2474,10 @@ class Renderer:
             oy = 0 if i == 0 else background_parallax_y(sim.cam_y, max_y, depth, vs)
             backdrop_layers.append((layer, (ox + bounds.x, oy + bounds.y), bounds))
         self._world_background(surf, skies.get(fid, PALETTE["dark"]), backdrop_layers)
+        if sim.season and sim.scene == "action":
+            festival_art.atmosphere(surf, sim.season, vs, 0 if reduced_motion else sim.tick)
         if pal == "goliath":
             self._goliath_arena_story_layer(surf, sim, cam_x, cam_y)
-        try:
-            corruption_effect = self._fid(sim, "effects/corruption-code.png")
-        except Exception:
-            corruption_effect = None
         deferred_ladders: list[tuple[int, int, int, int, str]] = []
         map_h = len(sim.tiles)
         map_w = len(sim.tiles[0]) if sim.tiles else 0
@@ -2133,6 +2485,25 @@ class Renderer:
         y1 = min(map_h, int((cam_y + INTERNAL[1]) // TILE) + 2)
         x0 = max(0, int(cam_x // TILE) - 1)
         x1 = min(map_w, int((cam_x + INTERNAL[0]) // TILE) + 2)
+        front = sim.active_corruption_front
+        if front is not None:
+            edge = round((front.x - cam_x) * vs)
+            self._corruption_region(surf, sim, pygame.Rect(0, 0, max(0, edge), self._ih), cam_x, cam_y)
+        # Horizontal runs sample one world-coordinate field. Adjacent cells
+        # and rows continue the same image instead of choosing random crops.
+        for y in range(y0, y1):
+            row = sim.tiles[y]
+            x = x0
+            while x < x1:
+                if row[x] != "M":
+                    x += 1
+                    continue
+                start = x
+                while x < x1 and row[x] == "M":
+                    x += 1
+                self._corruption_region(surf, sim,
+                    pygame.Rect(start * tw - cam_x * vs, y * tw - cam_y * vs,
+                                (x - start) * tw, tw), cam_x, cam_y)
         for y in range(y0, y1):
             row = sim.tiles[y]
             for x in range(x0, x1):
@@ -2142,32 +2513,6 @@ class Renderer:
                     continue
                 if cell in {"L", "+"}:
                     deferred_ladders.append((x, y, px, py, cell))
-                if cell == "M":
-                    if corruption_effect is not None:
-                        max_sx = max(0, corruption_effect.get_width() - tw)
-                        max_sy = max(0, corruption_effect.get_height() - tw)
-                        sample_x = (x * 29 + y * 11) * vs % (max_sx + 1)
-                        sample_y = ((y * 37 - sim.tick) * max(1, vs)) % (max_sy + 1)
-                        surf.blit(
-                            corruption_effect,
-                            (px, py),
-                            pygame.Rect(sample_x, sample_y, min(tw, corruption_effect.get_width()), min(tw, corruption_effect.get_height())),
-                        )
-                    else:
-                        pygame.draw.rect(surf, (32, 0, 4), (px, py, tw, tw))
-                    # Ultra keeps literal binary readable even after a 1254px
-                    # effect master is sampled into a 16-world-pixel hazard.
-                    if fid == "ultra":
-                        for stream in range(2):
-                            digit = (sim.tick // 9 + x + y * 3 + stream) & 1
-                            dx = px + (3 + stream * 7) * vs
-                            dy = py + ((sim.tick // 3 + x * 5 + stream * 7) % 9) * vs
-                            color = (255, 86, 54) if stream else (222, 30, 40)
-                            if digit:
-                                pygame.draw.line(surf, color, (dx + vs, dy), (dx + vs, dy + 4 * vs), max(1, vs))
-                                pygame.draw.line(surf, color, (dx, dy + vs), (dx + vs, dy), max(1, vs))
-                            else:
-                                pygame.draw.rect(surf, color, (dx, dy, 3 * vs, 5 * vs), max(1, vs))
                 if cell in {"#", "=", "I", "^", "D", "G"}:
                     alpha = 255
                     if cell == "I":
@@ -2175,34 +2520,41 @@ class Renderer:
                         while run_x > 0 and row[run_x - 1] == "I":
                             run_x -= 1
                         alpha = platform_alpha(sim.body, x, y, sim.tick, run_x=run_x, reduced_motion=sim.accessibility.reduced_motion)
+                        if sim.chapter_index == 3 and f"{run_x},{y}" in sim.job.marks:
+                            alpha = max(alpha, 156)
                         if not alpha:
                             continue
                     art_cell = "=" if cell == "I" else cell
-                    key = f"tiles/{pal}_{art_cell}.png"
-                    try:
-                        tile = self._fid(sim, key)
-                    except Exception:
+                    tile = (self._traversal_deck(sim, pal, traversal_material(pal), x, y, sim.tiles)
+                            if cell == "=" else self._terrain_pattern(sim, pal, art_cell, x, y, sim.tiles))
+                    patterned = tile is not None
+                    variant = 0
+                    if tile is None:
+                        key = f"tiles/{pal}_{art_cell}.png"
                         try:
-                            tile = self._load(f"tiles/{pal}_{art_cell}.png")
+                            tile = self._fid(sim, key)
                         except Exception:
-                            pygame.draw.rect(surf, PALETTE["brown"], (px, py, tw, tw))
-                            continue
-                    variant = (x * 17 + y * 31 + sim.chapter_index * 13) % 4 if cell in {"#", "="} else 0
-                    blit_key = (fid, pal, art_cell, tw, variant)
-                    fitted = self._tile_blit_cache.get(blit_key)
-                    if fitted is None:
-                        fitted = self._fit(tile, (tw, tw))
-                        if variant:
-                            fitted = pygame.transform.flip(
-                                fitted, variant in {1, 3}, variant == 2 and cell == "#"
-                            )
-                        fitted = self._opaque_tile(fitted)
-                        if len(self._tile_blit_cache) >= 256:
-                            self._tile_blit_cache.clear()
-                        self._tile_blit_cache[blit_key] = fitted
-                    tile = fitted
+                            try:
+                                tile = self._load(f"tiles/{pal}_{art_cell}.png")
+                            except Exception:
+                                pygame.draw.rect(surf, PALETTE["brown"], (px, py, tw, tw))
+                                continue
+                        variant = (x * 17 + y * 31 + sim.chapter_index * 13) % 4 if cell in {"#", "="} else 0
+                        blit_key = (fid, pal, art_cell, tw, variant)
+                        fitted = self._tile_blit_cache.get(blit_key)
+                        if fitted is None:
+                            fitted = self._fit(tile, (tw, tw))
+                            if variant:
+                                fitted = pygame.transform.flip(
+                                    fitted, variant in {1, 3}, variant == 2 and cell == "#"
+                                )
+                            fitted = self._opaque_tile(fitted)
+                            if len(self._tile_blit_cache) >= 256:
+                                self._tile_blit_cache.clear()
+                            self._tile_blit_cache[blit_key] = fitted
+                        tile = fitted
                     if cell == "I":
-                        green_key = f"invisible-green:{fid}:{pal}:{tw}"
+                        green_key = f"invisible-green:{fid}:{pal}:{tw}:{x % DECK_COLUMNS if patterned else 0}"
                         if green_key not in self.cache:
                             green = pygame.transform.grayscale(tile)
                             green.fill((48, 48, 48, 0), special_flags=pygame.BLEND_RGBA_ADD)
@@ -2211,7 +2563,7 @@ class Renderer:
                         tile = self.cache[green_key].copy()
                         tile.set_alpha(alpha)
                     surf.blit(tile, (px, py))
-                    if fid != "sixteen-bit" and cell == "#" and variant in {2, 3}:
+                    if not patterned and fid != "sixteen-bit" and cell == "#" and variant in {2, 3}:
                         pygame.draw.line(
                             surf,
                             (*PALETTE["accent"], 110),
@@ -2229,6 +2581,9 @@ class Renderer:
                     surf.blit(fitted_block, (px, py))
         for entity in sim.entities:
             if not entity.alive or entity.kind != "wind-column":
+                continue
+            if entity.extra.get("axis") == "horizontal":
+                crosswind_draw(surf, entity, (cam_x, cam_y), sim.tick, vs, reduced_motion)
                 continue
             px = int(entity.x * tw - cam_x * vs)
             py = int(entity.y * tw - cam_y * vs)
@@ -2263,7 +2618,7 @@ class Renderer:
         for entity in sim.entities:
             if not entity.alive or entity.kind not in {"tilt-platform", "moving-platform"}:
                 continue
-            span = max(4, int(entity.extra.get("width") or 4))
+            span = max(1, int(entity.extra.get("width") or 4))
             pivot = float(entity.extra.get("pivot", span / 2 - 0.5)) + 0.5
             center_x = int((entity.x * TILE + pivot * TILE - cam_x) * vs)
             center_y = int((entity.y * TILE - cam_y) * vs)
@@ -2272,15 +2627,26 @@ class Renderer:
             if (center_x + radius < 0 or center_x - radius > self._iw
                     or center_y + radius < 0 or center_y - radius > self._ih):
                 continue
-            plank_key = (fid, pal, span, vs)
+            # Anchor the pattern to the platform's rest position, so a moving
+            # plank carries its material with it.
+            atlas_start = int(entity.extra.get("base_x", entity.x)) % DECK_COLUMNS
+            material = "alloy" if entity.kind == "moving-platform" else traversal_material(pal)
+            plank_key = (fid, pal, material, span, vs, atlas_start)
             plank = self._platform_cache.get(plank_key)
             if plank is None:
                 plank = Surface((span * tw, 7 * vs), pygame.SRCALPHA)
                 try:
-                    deck_tile = self._fid_fit(sim, f"tiles/{pal}_=.png", (tw, 7 * vs))
                     for segment in range(span):
+                        tile = self._traversal_deck(sim, pal, material, atlas_start + segment, 0, sim.tiles)
+                        if tile is not None:
+                            # The static deck includes transparent space below
+                            # its face. Fit just the face into the narrower cab.
+                            bounds = tile.get_bounding_rect()
+                            deck_tile = self._fit(tile.subsurface(bounds), (tw, 7 * vs))
+                        else:
+                            deck_tile = self._fid_fit(sim, f"tiles/{pal}_=.png", (tw, 7 * vs))
                         plank.blit(deck_tile, (segment * tw, 0))
-                    pygame.draw.rect(plank, BRONZE, plank.get_rect(), max(1, vs))
+                    pygame.draw.rect(plank, BRONZE if material == "timber" else (108, 143, 149), plank.get_rect(), vs)
                 except Exception:
                     plank.fill((48, 40, 35, 255))
                     pygame.draw.rect(plank, BRONZE, plank.get_rect(), max(1, vs))
@@ -2302,35 +2668,92 @@ class Renderer:
             if entity.kind == "tilt-platform":
                 pygame.draw.circle(surf, PALETTE["yellow"], (center_x, center_y), 3 * vs)
                 pygame.draw.circle(surf, PALETTE["dark"], (center_x, center_y), max(1, vs))
+        material = traversal_material(pal)
+        for entity in sim.entities:
+            if not entity.alive or entity.kind not in {"crumble-platform", "pulse-trap", "phase-platform", "conveyor-deck", "spark-emitter"}:
+                continue
+            x, y = int(entity.x), int(entity.y)
+            px, py = round((x * TILE - cam_x) * vs), round((y * TILE - cam_y) * vs)
+            span_px = int(entity.extra.get("width") or 2) * tw
+            if px < -span_px or px > self._iw or py < -2 * tw or py > self._ih + 2 * tw:
+                continue
+            if entity.kind == "pulse-trap":
+                relay(surf, entity, (cam_x, cam_y), vs, reduced_motion)
+                continue
+            if entity.kind == "phase-platform":
+                phase_platform_draw(surf, entity, (cam_x, cam_y), vs, reduced_motion)
+                continue
+            if entity.kind == "conveyor-deck":
+                conveyor_deck_draw(surf, entity, (cam_x, cam_y), sim.tick, vs, reduced_motion)
+                continue
+            if entity.kind == "spark-emitter":
+                spark_emitter_draw(surf, entity, (cam_x, cam_y), vs, reduced_motion)
+                continue
+            down = int(entity.extra.get("down") or 0)
+            if not down:
+                for offset in (0, 1):
+                    deck = self._traversal_deck(sim, pal, material, x + offset, y, sim.tiles)
+                    if deck is None:
+                        deck = self._fid_fit(sim, f"tiles/{pal}_=.png", (tw, tw))
+                    surf.blit(deck, (px + offset * tw, py), (0, 0, tw, 8 * vs))
+            crumble_marks(surf, px, py, vs, int(entity.extra.get("strain") or 0), down)
         # Ladder rails must remain readable where a lift or seesaw crosses
         # their route. Draw both ordinary and walkable-deck ladder glyphs in a
         # small foreground tile pass, after dynamic platforms but before actors.
-        for _x, _y, px, py, cell in deferred_ladders:
-            key = f"tiles/{pal}_{cell}.png"
+        for x, y, px, py, cell in deferred_ladders:
+            if cell == "+":
+                deck = self._traversal_deck(sim, pal, material, x, y, sim.tiles)
+                if deck is not None:
+                    surf.blit(deck, (px, py))
+                    cell = "L"
             try:
-                tile = self._fid(sim, key)
-            except Exception:
+                key = f"tiles/{material}_L.png" if cell == "L" else f"tiles/{pal}_{cell}.png"
+                fitted = self._fid_fit(sim, key, (tw, tw))
+            except (FileNotFoundError, pygame.error):
                 try:
-                    tile = self._load(key)
-                except Exception:
+                    fitted = self._fid_fit(sim, f"tiles/{pal}_{cell}.png", (tw, tw))
+                except (FileNotFoundError, pygame.error):
                     pygame.draw.rect(surf, PALETTE["brown"], (px, py, tw, tw))
                     continue
-            ladder_key = (fid, pal, cell, tw, 0)
-            fitted = self._tile_blit_cache.get(ladder_key)
-            if fitted is None:
-                fitted = self._fit(tile, (tw, tw))
-                if len(self._tile_blit_cache) >= 256:
-                    self._tile_blit_cache.clear()
-                self._tile_blit_cache[ladder_key] = fitted
             surf.blit(fitted, (px, py))
+        # A translucent foreground wash identifies engulfed terrain, without
+        # hiding footholds, actors, or pickups during their warning period.
+        if front is not None:
+            edge = round((front.x - cam_x) * vs)
+            self._corruption_region(surf, sim, pygame.Rect(0, 0, max(0, edge), self._ih),
+                                    cam_x, cam_y, alpha=64)
+            if 0 <= edge < self._iw:
+                pygame.draw.line(surf, (222, 30, 40), (edge, 0), (edge, self._ih), max(1, vs))
         for entity in sim.entities:
             if not entity.alive:
                 continue
+            if entity.kind in PICKUP_KINDS:
+                age = int(entity.extra.get("corruption_age") or 0)
+                if not pickup_visible(age, reduced_motion=sim.accessibility.reduced_motion):
+                    continue
             if entity.kind == "boss" and (entity.extra.get("in_combat") or sim.scene == "chapter-complete"):
                 continue
             px = int(entity.x * tw - cam_x * vs + float(entity.extra.get("offset_x") or 0.0) * vs)
             py = int(entity.y * tw - cam_y * vs + float(entity.extra.get("offset_y") or 0.0) * vs)
-            if entity.kind == "penguin":
+            if entity.kind == "souvenir":
+                if -tw < px < self._iw and -tw < py < self._ih:
+                    festival_art.field_token(surf, sim.season, px, py, vs, 0 if reduced_motion else sim.tick)
+            elif entity.kind == "job-node":
+                kind = entity.extra["node"]
+                claimed = sim.job.complete or entity.extra["mark"] in sim.job.marks
+                frame = 0 if sim.accessibility.reduced_motion else (sim.tick // 10) % 4
+                if -tw < px < self._iw and -tw < py < self._ih:
+                    surf.blit(job_marker(kind, vs, frame, claimed), (px - 2 * vs, py - 2 * vs))
+                if not claimed and kind in ("package", "switch", "flag"):
+                    # Mark the ladder itself even when the shelf is offscreen.
+                    lx = round((entity.extra["ladder"] * TILE + 8 - cam_x) * vs)
+                    ly = round(((len(sim.tiles) - 4) * TILE - 32 - cam_y) * vs)
+                    if 0 < lx < self._iw and 32 * vs < ly < self._ih:
+                        color = PALETTE["yellow"] if kind == "package" else SHIFT_CYAN
+                        for dy, tint in ((1, PALETTE["dark"]), (0, color)):
+                            points = [(lx + dx*vs, ly + (h + dy)*vs) for dx, h in ((-4, 3), (0, -1), (4, 3))]
+                            pygame.draw.lines(surf, tint, False, points, 2 * vs)
+            elif entity.kind == "penguin":
                 surf.blit(self._fid_fit(sim, "items/penguin.png", (tw, tw)), (px, py))
             elif entity.kind == "logo":
                 bob = int(vs * __import__("math").sin(sim.tick / 8))
@@ -2339,6 +2762,8 @@ class Renderer:
                     glow.fill((158, 206, 106, 40))
                     surf.blit(glow, (px - 2 * vs, py - 2 * vs + bob))
                 surf.blit(self._fid_fit(sim, "items/omarchy-logo.png", (tw, tw)), (px, py + bob))
+            elif entity.kind == "gate" and entity.extra.get("lock"):
+                surf.blit(vault_lock(vs), (px, py))
             elif entity.kind == "item":
                 try:
                     item_name = str(entity.extra.get("item") or "logic-bomb")
@@ -2380,10 +2805,11 @@ class Renderer:
                     door = self._fid(sim, "items/omega-door.png")
                     dh = 52 * vs
                     dw = max(24 * vs, round(door.get_width() / max(1, door.get_height()) * dh))
-                    door = self._fit(door, (dw, dh))
+                    door = self._fid_fit(sim, "items/omega-door.png", (dw, dh))
+                    if entity.extra.get("exit"):
+                        door = self._cow_exit_door(sim, door)
                     bob = round(__import__("math").sin(sim.tick / 11.0) * vs)
                     surf.blit(door, (px + tw // 2 - dw // 2, py + tw - dh + bob))
-                    pygame.draw.ellipse(surf, (*LIME_MARK, 150), (px - 6 * vs, py + 11 * vs, tw + 12 * vs, 7 * vs), max(1, vs))
                     if entity.extra.get("exit"):
                         sign_h = 6 * vs
                         sign_w = 18 * vs
@@ -2476,23 +2902,27 @@ class Renderer:
                 rail_w = max(2 * vs, tw // 7)
                 # The raised door still needs an unmistakable frame; otherwise
                 # a fully open panel vanishes into the modeled background.
-                pygame.draw.rect(surf, (40, 30, 24), (px - rail_w, int(top_y), rail_w, opening_h))
-                pygame.draw.rect(surf, (232, 186, 124), (px - rail_w, int(top_y), rail_w, opening_h), max(1, vs))
-                pygame.draw.rect(surf, (40, 30, 24), (px + tw, int(top_y), rail_w, opening_h))
-                pygame.draw.rect(surf, (232, 186, 124), (px + tw, int(top_y), rail_w, opening_h), max(1, vs))
-                pygame.draw.rect(surf, PALETTE["yellow"], (px - rail_w, int(top_y) - 3 * vs, tw + rail_w * 2, 4 * vs))
+                rails = pygame.Rect(px - rail_w, int(top_y), tw + 2 * rail_w, opening_h)
+                if rails.colliderect(surf.get_rect()):
+                    self._boss_gate_frame(surf, sim, pal, rails, rail_w, tw)
                 lamp = (158, 206, 106) if state == "open" else (247, 118, 142)
-                pygame.draw.circle(surf, lamp, (px + tw // 2, int(top_y) - vs), max(2 * vs, tw // 9))
+                center = (px + tw // 2, int(top_y) - vs)
+                pygame.draw.circle(surf, (40, 30, 24), center, max(3 * vs, tw // 8))
+                pygame.draw.circle(surf, lamp, center, max(2 * vs, tw // 9))
             elif entity.kind in {"enemy", "boss"}:
+                stamp_hand = ""
                 if entity.kind == "boss":
                     boss_id = entity.extra.get("boss") or CAMPAIGN_ROSTER[sim.chapter_index].boss.id
                     goliath_stage = str(entity.extra.get("goliath_stage") or "")
-                    if boss_id == "goliath" and goliath_stage == "penguin":
-                        rel = self._boss_pose_rel(sim, "goliath-cyborg-penguin", defeated=bool(entity.extra.get("converted")) and not entity.extra.get("defeat_settling"), active=bool(entity.extra.get("ability_flash")), idle_motion=sim.scene != "boss-defeat")
-                    elif boss_id == "goliath" and goliath_stage == "minions" and sim.scene != "boss-defeat":
-                        rel = "bosses/goliath.png"
-                    else:
-                        rel = self._boss_pose_rel(sim, boss_id, defeated=bool(entity.extra.get("converted")) and not entity.extra.get("defeat_settling"), active=bool(entity.extra.get("ability_flash")), idle_motion=sim.scene != "boss-defeat")
+                    sprite_id = "goliath-cyborg-penguin" if goliath_stage == "penguin" else boss_id
+                    windup = int(entity.extra.get("ability_windup") or 0)
+                    release = int(entity.extra.get("ability_flash") or 0)
+                    defeated = bool(entity.extra.get("converted")) and not entity.extra.get("defeat_settling")
+                    active = bool(0 < windup <= 10 or release >= 7) and sim.scene != "boss-defeat"
+                    if boss_id == "package-bureaucrat" and sim.scene == "action" and release and not reduced_motion:
+                        stamp_hand = stamp_hand_pose(sim.stamp_volley, sim.tick)
+                        active = bool(stamp_hand) or windup > 0
+                    rel = self._boss_pose_rel(sim, sprite_id, defeated=defeated, active=active, idle_motion=False)
                 else:
                     variant = str(entity.extra.get("variant") or "dogma-sprite")
                     rel = mob_rel(variant, sim.tick, converted=bool(entity.extra.get("converted")), extra=entity.extra,
@@ -2525,6 +2955,13 @@ class Renderer:
                 scale_y = 1.0
                 if entity.kind == "enemy" and sim.scene == "action":
                     angle = mob_tilt(variant, entity.extra)
+                hit_react = sim.tick < int(entity.extra.get("hit_react_until") or 0)
+                if (entity.kind == "boss" and sim.scene == "action" and not entity.extra.get("converted")
+                        and not reduced_motion):
+                    if hit_react or release >= 12:
+                        angle = -4
+                    elif windup:
+                        angle = 2
                 if entity.kind == "enemy" and variant not in MOBS:
                     behavior = str(entity.extra.get("behavior") or "jump")
                     cadence = math.sin(phase * 2.2)
@@ -2552,11 +2989,17 @@ class Renderer:
                 scale_y = round(scale_y * 50) / 50
                 angle = round(angle)
                 animated_size = (max(1, round(ew * scale_x)), max(1, round(eh * scale_y)))
-                flip = (int(entity.extra.get("dir") or -1) > 0 if entity.kind == "boss"
-                        else mob_flip(variant, mob_facing(variant, entity.extra)))
-                transform_key = (fid, rel, animated_size, angle, flip)
+                if entity.kind == "boss":
+                    facing = sim.stamp_volley.facing if stamp_hand and sim.stamp_volley else int(entity.extra.get("dir") or -1)
+                    flip = facing > 0
+                else:
+                    flip = mob_flip(variant, mob_facing(variant, entity.extra))
+                empty_hand = stamp_hand == "release"
+                transform_key = (fid, rel, animated_size, angle, flip, empty_hand)
                 transformed = self._actor_transform_cache.get(transform_key)
                 if transformed is None:
+                    if empty_hand:
+                        image = empty_stamp_hand(image)
                     transformed = (
                         pygame.transform.scale(image, animated_size)
                         if fid == "sixteen-bit"
@@ -2587,19 +3030,43 @@ class Renderer:
                 if variant == "garden-glitch" and angle:
                     # Keep the original 24px body's center as the lean pivot.
                     draw_at = (px + tw // 2 - ew // 2, py + tw - animal_height * vs // 2 - eh // 2)
-                if entity.kind == "boss" and int(entity.extra.get("ability_flash") or 0) > 0:
-                    radius = max(12 * vs, ew // 2 + 4 * vs)
-                    center = (px + tw // 2, py + tw - eh // 2)
-                    pygame.draw.circle(surf, (*PALETTE["yellow"], 48), center, radius)
-                    pygame.draw.circle(surf, PALETTE["yellow"], center, radius, max(1, vs))
-                    ghost = image.copy()
-                    ghost.set_alpha(62)
-                    spread = (17 - int(entity.extra.get("ability_flash") or 0)) * vs
-                    surf.blit(ghost, (draw_at[0] - spread, draw_at[1]))
-                    surf.blit(ghost, (draw_at[0] + spread, draw_at[1]))
+                if entity.kind == "boss" and entity.extra.get("heated") and not entity.extra.get("converted") and sim.scene == "action":
+                    boss_heated_aura(surf, (px + tw // 2, py + tw - eh // 2), ew, eh, sim.tick, vs, reduced_motion)
+                if entity.kind == "boss" and (windup or release) and sim.scene == "action":
+                    style = "rubber-stamp" if boss_id == "package-bureaucrat" else entity.extra.get("ability")
+                    boss_energy(surf, (px + tw // 2, py + tw - eh // 2), ew, vs, windup, release,
+                                style, facing, reduced_motion)
+                elif variant == "garden-glitch" and sim.scene == "action":
+                    mob_trail(surf, entity, (px + tw // 2, py + tw - animal_height * vs // 2), vs, reduced_motion)
                 surf.blit(image, draw_at)
+                if hit_react and sim.scene == "action" and not reduced_motion and (sim.tick // 2) % 2 == 0:
+                    flash = image.copy()
+                    flash.fill((115, 105, 70, 0), special_flags=pygame.BLEND_RGBA_ADD)
+                    flash.set_alpha(145)
+                    surf.blit(flash, draw_at)
+                if entity.kind == "enemy" and sim.scene == "action" and not entity.extra.get("converted"):
+                    if variant == "firewall-sentinel":
+                        firewall_shield_bar(surf, entity, (px + tw // 2, py + tw - eh // 2), vs, reduced_motion)
+                    elif variant == "linker-drone":
+                        t_idx = int(entity.extra.get("tether_target", -1))
+                        if 0 <= t_idx < len(sim.entities):
+                            ally = sim.entities[t_idx]
+                            if ally.alive and not ally.extra.get("converted"):
+                                ax = round((ally.x * TILE + 8 - cam_x) * vs)
+                                ay = round((ally.y * TILE + 6 + float(ally.extra.get("offset_y") or 0.0) - cam_y) * vs)
+                                linker_tether_beam(surf, (px + tw // 2, py + tw - 4 * vs), (ax, ay), sim.tick, vs, reduced_motion)
+                    enemy_resolve_bar(
+                        surf,
+                        px + tw // 2,
+                        draw_at[1],
+                        float(entity.extra.get("hp") or 0.0),
+                        float(entity.extra.get("max_hp") or 0.0),
+                        vs,
+                    )
+                if entity.kind == "boss" and boss_id == "singularity":
+                    self._singularity_defeat_energy(surf, sim, px + tw // 2, py + tw)
                 if entity.kind == "enemy" and sim.scene == "action":
-                    draw_enemy_warning(surf, entity, sim.tick, (cam_x, cam_y), vs)
+                    draw_enemy_warning(surf, entity, sim.tick, (cam_x, cam_y), vs, reduced_motion)
         for p in getattr(sim, "particles", []):
             pygame.draw.rect(
                 surf,
@@ -2613,42 +3080,55 @@ class Renderer:
             sy = int((float(popup["y"]) - cam_y) * vs)
             self.fit_text(surf, str(popup["text"]), (sx // vs - 24, sy // vs, 48, 10), tuple(popup.get("color") or PALETTE["yellow"]), align="center", max_size=8, min_size=6, bold=True)
         for shot in getattr(sim, "projectiles", []):
+            if shot.get("ally"):
+                sx = int((float(shot["x"]) - cam_x) * vs)
+                sy = int((float(shot["y"]) - cam_y) * vs)
+                if shot.get("parried"):
+                    vx, vy = float(shot.get("vx", 0)), float(shot.get("vy", 0))
+                    tail = (round(sx - vx * 2.2 * vs), round(sy - vy * 2.2 * vs))
+                    pygame.draw.line(surf, (42, 168, 206), tail, (sx, sy), max(2, 3 * vs))
+                    pygame.draw.circle(surf, (24, 96, 128), (sx, sy), 6 * vs)
+                    pygame.draw.circle(surf, (125, 249, 255), (sx, sy), 4 * vs)
+                    pygame.draw.circle(surf, (242, 255, 255), (sx, sy), max(1, 2 * vs))
+                else:
+                    pygame.draw.circle(surf, (18, 38, 30), (sx, sy), 5 * vs)
+                    pygame.draw.circle(surf, LIME_MARK, (sx, sy), 3 * vs)
+                    pygame.draw.circle(surf, SHIFT_CYAN, (sx, sy), max(1, vs))
+                continue
             item_name = str(shot.get("item") or "logic-bomb")
             sh = (12 if item_name == "penguin-flock" else 9) * vs
             try:
                 icon = self._fid_fit(sim, f"items/{item_name}.png", (sh, sh))
                 sx = int((shot["x"] - cam_x) * vs - sh / 2)
                 sy = int((shot["y"] - cam_y) * vs - sh / 2)
+                center = (sx + sh // 2, sy + sh // 2)
+                vx, vy = float(shot.get("vx", 0)), float(shot.get("vy", 0))
+                if item_name == "logic-bomb":
+                    for age, color in ((3, (78, 144, 142)), (2, (124, 208, 190)), (1, (237, 199, 100))):
+                        trail = (round(center[0] - age * vx * vs), round(center[1] - age * vy * vs))
+                        pygame.draw.circle(surf, color, trail, (2 if age == 1 else 1) * vs)
+                else:
+                    pygame.draw.line(surf, SHIFT_CYAN, (center[0] - round(vx * vs), center[1]), center, vs)
                 surf.blit(icon, (sx, sy))
-                pygame.draw.line(surf, SHIFT_CYAN, (sx - int(shot.get("vx", 0) * vs), sy + sh // 2), (sx, sy + sh // 2), max(1, vs))
             except Exception:
-                if shot.get("ally"):
-                    sx = int((float(shot["x"]) - cam_x) * vs)
-                    sy = int((float(shot["y"]) - cam_y) * vs)
-                    pygame.draw.circle(surf, (18, 38, 30), (sx, sy), 5 * vs)
-                    pygame.draw.circle(surf, LIME_MARK, (sx, sy), 3 * vs)
-                    pygame.draw.circle(surf, SHIFT_CYAN, (sx, sy), max(1, vs))
+                pass
+        for x, y, start in sim.bomb_bursts:
+            bomb_burst(surf, round((x - cam_x) * vs), round((y - cam_y) * vs), sim.tick - start,
+                       vs, reduced_motion)
+        for x, y, start in sim.stamp_impacts:
+            stamp_impact(surf, round((x - cam_x) * vs), round((y - cam_y) * vs), sim.tick - start,
+                         vs, reduced_motion)
         for shot in getattr(sim, "enemy_projectiles", []):
             if shot.get("kind") == "beam" and sim.combat is not None:
                 continue
-            if draw_enemy_attack(surf, shot, (cam_x, cam_y), vs):
+            if draw_enemy_attack(surf, shot, (cam_x, cam_y), vs, reduced_motion, sim.stamp_volley):
                 continue
-            sx = int((float(shot["x"]) - cam_x) * vs)
-            sy = int((float(shot["y"]) - cam_y) * vs)
-            radius = max(2, 3 * vs)
-            style = str(shot.get("style") or "")
-            outer, inner = {
-                "forms": ((100, 74, 42), PALETTE["yellow"]),
-                "version-volley": ((22, 84, 52), LIME_MARK),
-                "banner-wave": ((102, 30, 40), PALETTE["accent"]),
-                "lock-pulse": ((34, 72, 118), SHIFT_CYAN),
-                "gravity-shard": ((68, 28, 102), GUM_PURPLE),
-                "argument-storm": ((116, 20, 28), PALETTE["red"]),
-                "malware-fish": ((62, 24, 84), (214, 92, 255)),
-            }.get(style, ((50, 110, 150), SHIFT_CYAN))
-            pygame.draw.circle(surf, outer, (sx, sy), radius + 2 * vs)
-            pygame.draw.circle(surf, inner, (sx, sy), radius)
-            pygame.draw.circle(surf, (245, 245, 248), (sx, sy), max(1, vs))
+            boss_projectile(surf, shot, (cam_x, cam_y), vs)
+        if front is not None and sim.scene == "action" and sim.combat is None:
+            if front.elapsed >= GRACE_TICKS - 300 and front.x > 0 and front.x < cam_x:
+                distance = max(0, round((sim.body.x - front.x) / TILE)) if sim.body else 0
+                self.fit_text(surf, f"CORRUPTION < {distance} tiles", (5, 33, 100, 8),
+                              PALETTE["red"], max_size=5, min_size=4)
         if sim.scene in {"flight", "edit"}:
             self._edit_ghost(surf, sim, cam_x, cam_y)
         if sim.scene in {"flight", "edit", "turn"} or sim.combat is not None or sim.cannon_loaded:
@@ -2671,7 +3151,18 @@ class Renderer:
             # it into the platform plane so the bracing hand/hip read as a
             # surface slide rather than a low airborne kick.
             py += SLIDE_WORLD_DROP * vs
+        if sim.hurt_ticks > 0 and not reduced_motion and (sim.hurt_ticks // 3) % 2 == 0:
+            sprite = sprite.copy()
+            sprite.set_alpha(150)
+        if sim.season and len(sim.souvenirs) == 12:
+            # A tiny constellation follows the player after the last find.
+            for i in range(3):
+                phase = i*2.094 + (0 if reduced_motion else sim.tick*.06)
+                festival_art.sparkle(surf, px + nw//2 + round(math.cos(phase)*10*vs),
+                                     py + round((1 + math.sin(phase)*3)*vs), vs, sim.season.color)
         surf.blit(sprite, (px, py))
+        for arc in getattr(sim, "kick_arcs", []):
+            kick_arc(surf, arc, (cam_x, cam_y), vs, reduced_motion)
         if sim.debug_hitboxes:
             combat_box = sim.player_hitbox()
             pygame.draw.rect(surf, (255, 195, 80),
@@ -2758,47 +3249,71 @@ class Renderer:
         py += round(float(ghost_data.get("visual_drop") or 0.0) * self._vs)
         surf.blit(sprite, (px, py))
 
-    def _hud(self, surf: Surface, sim: GameSim) -> None:
-        bar = self._solid_overlay((self._iw, 28 * self._vs), (10, 12, 20, 200 if self._fid_cur == "sixteen-bit" else 220))
-        surf.blit(bar, (0, 0))
-        if self._fid_cur != "sixteen-bit":
-            pygame.draw.line(surf, LIME_MARK, (0, 28 * self._vs), (self._iw, 28 * self._vs), self._vs)
+    def _hud_identity(self, sim: GameSim) -> Surface:
+        letters = "".join(letter for letter in OMEGA_LETTERS if letter in sim.omega_letters)
+        key = (self._vs, sim.hud_wordmark, letters)
+        badge = self._hud_brand_cache.get(key)
+        if badge is not None:
+            return badge
+        badge = Surface(self._lp(66, 21), pygame.SRCALPHA)
+        self._omega_modifier(badge, 0, 0, letters)
         try:
             logo_name = "oligarchy-logo-hud.png" if sim.hud_wordmark == "OLIGARCHY" else "omarchy-logo-hud.png"
             logo = self._load(f"ui/{logo_name}")
             bounds = logo.get_bounding_rect(min_alpha=8)
             if bounds.width and bounds.height:
-                logo = logo.subsurface(bounds).copy()
-            target_w = 64 * self._vs
-            target_h = 11 * self._vs
+                logo = logo.subsurface(bounds)
+            target_w = 63 * self._vs
+            target_h = 10 * self._vs
             scale = min(target_w / logo.get_width(), target_h / logo.get_height())
             logo = self._fit(logo, (max(1, round(logo.get_width() * scale)), max(1, round(logo.get_height() * scale))))
-            surf.blit(logo, self._lp(5, 14))
-        except Exception:
-            self.fit_text(surf, sim.hud_wordmark, (5, 14, 64, 10), PALETTE["bright_green"], max_size=7, min_size=5, bold=True)
-        self._omega_modifier(surf, 6 * self._vs, 2 * self._vs, sim.omega_letters)
-        self.blit_text(surf, f"{sim.score:07d}", (76, 8), PALETTE["yellow"])
-        if sim.combo_name and sim.combo_ticks > 0:
-            self.fit_text(surf, sim.combo_name, (76, 18, 104, 7), LIME_MARK, max_size=5, min_size=4, bold=True)
+            badge.blit(logo, self._lp(0, 10))
+        except (FileNotFoundError, pygame.error):
+            self.fit_text(badge, sim.hud_wordmark, (0, 10, 63, 10), PALETTE["bright_green"], max_size=7, min_size=5, bold=True)
+        if len(self._hud_brand_cache) >= 64:
+            self._hud_brand_cache.clear()
+        self._hud_brand_cache[key] = badge
+        return badge
+
+    def _hud(self, surf: Surface, sim: GameSim) -> None:
+        surf.blit(header_chassis(self._vs, self._iw), (0, 0))
+        surf.blit(self._hud_identity(sim), self._lp(8, 4))
+        combo_active = (sim.combo_name or sim.combo >= 2) and sim.combo_ticks > 0
+        self.fit_text(surf, f"{sim.score:07d}", (83, 4 if combo_active else 7, 57, 13),
+                      PALETTE["yellow"], align="center", max_size=11, bold=True)
+        if combo_active:
+            combo_label = sim.combo_name if sim.combo_name else f"COMBO x{sim.combo}"
+            combo_color = (
+                LIME_MARK
+                if sim.combo_name
+                else (
+                    (255, 130, 96)
+                    if sim.combo >= 8
+                    else (PALETTE["yellow"] if sim.combo >= 6 else (LIME_MARK if sim.combo >= 4 else SHIFT_CYAN))
+                )
+            )
+            self.fit_text(surf, combo_label, (83, 15, 57, 7), combo_color, align="center",
+                          max_size=5, min_size=4, bold=True)
+            ratio = max(0.0, min(1.0, sim.combo_ticks / max(1, COMBO_WINDOW_TICKS)))
+            bar_w = max(1, round(49 * ratio))
+            pygame.draw.rect(surf, (24, 30, 42), self._lr(87, 22, 49, 2))
+            pygame.draw.rect(surf, combo_color, self._lr(87, 22, bar_w, 2))
         try:
             penguin = self._fid_fit(sim, "items/penguin.png", (14 * self._vs, 14 * self._vs))
-            surf.blit(penguin, self._lp(146, 6))
-            self.blit_text(surf, f"{sim.penguins:02d}", (162, 8), PALETTE["fg"])
-        except Exception:
+            surf.blit(penguin, self._lp(149, 7))
+            self.fit_text(surf, f"{sim.penguins:02d}", (165, 7, 17, 14),
+                          PALETTE["fg"], align="center", max_size=10, bold=True)
+        except (FileNotFoundError, pygame.error):
             self.blit_text(surf, f"p{sim.penguins:02d}", (148, 8), PALETTE["fg"])
 
-        # Two boxed loadout slots echo Zelda's immediately readable item/action
-        # treatment while retaining Omarchy's own bronze terminal framing.
         for x, label in (
             (194, sim.prompt_binding("item", compact=True)),
-            (252, sim.prompt_binding("action", compact=True)),
+            (259, sim.prompt_binding("action", compact=True)),
         ):
-            pygame.draw.rect(surf, (42, 47, 64), self._lr(x, 3, 52, 22))
-            pygame.draw.rect(surf, BRONZE if self._fid_cur == "ultra" else LIME_MARK, self._lr(x, 3, 52, 22), max(1, self._vs))
             self.fit_text(
                 surf,
                 label,
-                (x + 2, 7, 14, 13),
+                (x + 1, 7, 13, 14),
                 PALETTE["yellow"],
                 align="center",
                 max_size=7,
@@ -2808,18 +3323,21 @@ class Renderer:
         try:
             item = sim.current_item
             icon = self._fid_fit(sim, f"items/{item}.png", (16 * self._vs, 16 * self._vs))
-            surf.blit(icon, self._lp(208, 6))
-            pygame.draw.rect(surf, (20, 24, 31), self._lr(226, 8, 15, 10))
-            pygame.draw.rect(surf, SHIFT_CYAN, self._lr(227, 9 + (8 - round(8 * sim.item_strength / 100)), 13, max(1, round(8 * sim.item_strength / 100))))
-            pygame.draw.rect(surf, BRONZE, self._lr(226, 8, 15, 10), max(1, self._vs))
-        except Exception:
+            surf.blit(icon, self._lp(214, 6))
+        except (FileNotFoundError, pygame.error):
             self.blit_text(surf, "--", (216, 9), PALETTE["fg"])
+        power = round(12 * max(0, min(100, sim.item_strength)) / 100)
+        if power:
+            surf.fill((75, 163, 192), self._lr(241, 20 - power, 4, power))
+            surf.fill(SHIFT_CYAN, self._lr(241, 20 - power, 4, 1))
         try:
             kick = self._fid_fit(sim, "items/kick.png", (17 * self._vs, 17 * self._vs))
-            surf.blit(kick, self._lp(269, 6))
-        except Exception:
-            self.blit_text(surf, "K", (271, 8), PALETTE["cyan"])
+            surf.blit(kick, self._lp(282, 6))
+        except (FileNotFoundError, pygame.error):
+            self.blit_text(surf, "K", (288, 8), PALETTE["cyan"])
 
+        if sim.scene == "action" and sim.tiles and sim.body and sim.map_index != sim.secret_map_index:
+            self._route_strip(surf, sim)
         # Mega Man-style field telemetry stays at the viewport edges instead
         # of consuming another header slot. Player BS rises from the bottom;
         # an arena boss's resolve falls as direct side-view hits land.
@@ -2835,20 +3353,100 @@ class Renderer:
             ),
             None,
         )
+        footer = sim.messages[-1] if sim.messages else ""
+        if sim.scene == "action" and not sim.dispatch_ticks and not sim.combat:
+            footer = ""
+            if sim.map_index != sim.secret_map_index:
+                if sim.season:
+                    footer = sim.season_status(sim.chapter_index)
+                elif sim.chapter_index == 0 and sim.body and sim.body.x < 44*TILE:
+                    jump = sim.prompt_binding("jump", compact=True)
+                    kick = sim.prompt_binding("action", compact=True)
+                    footer = f"{jump} twice to double jump   /   {kick} kick or parry   /   double-tap to sprint"
+                elif sim.chapter_index == 2 and sim.map_index < len(sim.chapter.get("maps", [])) - 1:
+                    footer = "Find the network link   /   Check below the high shelves"
+                elif not sim.job.complete:
+                    footer = sim.job_brief.instruction
         if active_boss is not None:
             hp = float(active_boss.extra.get("hp") or 0.0)
             maximum = max(1.0, float(active_boss.extra.get("max_hp") or BOSS_FIELD_HEALTH))
             label = "PENGUIN" if active_boss.extra.get("goliath_stage") == "penguin" else "BOSS"
             self._side_meter(surf, 310, 37, hp, maximum, label, PALETTE["yellow"], label_left=True)
+            if sim.scene == "action":
+                extra = active_boss.extra
+                pattern = current_pattern(extra)
+                ready = sim.debate_ready(active_boss, manual=True)
+                needed = extra.get("opening_length", 3)
+                released = extra.get("ability_count", 0)
+                name = pattern.name.upper() if pattern else "OPENING"
+                if ready:
+                    name = (f"{sim.prompt_binding('interact', compact=True)}  DEBATE"
+                            if sim._boss_in_debate_range(active_boss) else "CLOSE IN TO DEBATE")
+                    if pattern:
+                        footer = f"{pattern.name.upper()}   /   {pattern.hint}"
+                elif pattern:
+                    tip = f"Parry or deal {EARLY_PRESSURE} damage"
+                    if extra.get("ability") == "rubber-stamp":
+                        tip = ("Move two tiles to counter" if pattern.name == "Filed"
+                               else f"Kick or throw for {EARLY_PRESSURE} damage")
+                    footer = f"{pattern.hint}   /   {tip}"
+                self._panel(surf, (91, 29, 138, 12), fill=(11, 12, 24))
+                for i in range(needed):
+                    color = LIME_MARK if i < released else (PALETTE["yellow"] if i == released else (77, 85, 111))
+                    pygame.draw.rect(surf, color, self._lr(96 + 6*i, 33, 4, 4))
+                self.fit_text(surf, name, (116, 31, 108, 8), LIME_MARK if ready else SHIFT_CYAN,
+                              align="center", max_size=7, min_size=5, bold=True)
         elif getattr(sim, "goliath_stage", "") == "minions":
             minions = [entity for entity in sim.entities if entity.extra.get("goliath_minion")]
             hp = sum(max(0.0, float(entity.extra.get("hp") or 0.0)) for entity in minions)
             maximum = sum(max(1.0, float(entity.extra.get("max_hp") or 5.0)) for entity in minions)
             self._side_meter(surf, 310, 37, hp, maximum, "MINIONS", PALETTE["yellow"], label_left=True)
-        if sim.messages and sim.scene != "boss-defeat":
-            foot = self._solid_overlay((self._iw, 14 * self._vs), (10, 12, 20, 220))
-            surf.blit(foot, (0, 166 * self._vs))
-            self.fit_text(surf, sim.messages[-1], (8, 167, 304, 12), PALETTE["yellow"], max_size=9, min_size=6)
+        elif sim.scene == "action" and sim.map_index != sim.secret_map_index:
+            job = sim.job
+            brief = sim.job_brief
+            if job.timer or job.banner or job.hint:
+                count = job.count(sim.chapter_index, sim.rebuttals)
+                label = f"{brief.title.upper()}   {count}/{brief.goal}"
+                if job.timer:
+                    label = f"REACH THE FLAG   {(job.timer + 5) // 6 / 10:.1f}s"
+                elif job.complete:
+                    label = f"JOB DONE   +500   /   -1 WAVE   +{JOB_FOCUS} FOCUS"
+                    footer = brief.payoff
+                elif job.hint:
+                    label = job.hint.upper() + f"   {count}/{brief.goal}"
+                elif job.banner:
+                    footer = brief.instruction
+                self._panel(surf, (77, 29, 166, 12), fill=(11, 12, 24))
+                self.fit_text(surf, label, (80, 31, 160, 8), LIME_MARK if job.complete else SHIFT_CYAN,
+                              align="center", max_size=7, min_size=5, bold=True)
+        if footer and sim.scene != "boss-defeat":
+            surf.blit(footer_chassis(self._vs, self._iw), (0, 166 * self._vs))
+            self.fit_text(surf, footer, (8, 167, 304, 12), PALETTE["yellow"], max_size=9, min_size=6)
+
+    def _route_strip(self, surf, sim):
+        """Mark this map's player, retreat point, pursuer and optional detours."""
+        width = len(sim.tiles[0]) * TILE
+
+        def at(px):
+            return min(314, max(5, 5 + round(309 * px / width)))
+
+        surf.fill((11, 16, 28), self._lr(4, 26, 312, 3))
+        surf.fill((68, 84, 104), self._lr(5, 27, 310, 1))
+        player = at(sim.body.center[0])
+        surf.fill((91, 149, 102), self._lr(5, 27, player-4, 1))
+        front = sim.active_corruption_front
+        if front and front.x > 0:
+            surf.fill(PALETTE["red"], self._lr(5, 27, at(front.x)-4, 1))
+        stop = sim.rest_stops.get(sim.map_index)
+        if stop:
+            surf.fill(SHIFT_CYAN, self._lr(at(stop[0]*TILE), 26, 2, 3))
+        if sim.season:
+            for i, (m, x, _) in enumerate(sim.season.pair(sim.chapter_index, sim.world.identity.difficulty)):
+                if m == sim.map_index and sim.chapter_index*2 + i not in sim.souvenirs:
+                    festival_art.sparkle(surf, at(x*TILE)*self._vs, 27*self._vs,
+                                         self._vs, PALETTE["yellow"])
+        surf.fill(LIME_MARK, self._lr(player-1, 26, 3, 3))
+        surf.fill((255, 255, 245), self._lr(player, 26, 1, 2))
 
     def _side_meter(
         self,
@@ -2862,24 +3460,20 @@ class Renderer:
         *,
         label_left: bool = False,
     ) -> None:
-        # Fifteen four-pixel segments make the visible bar almost exactly 25%
-        # shorter than the original 20-segment telemetry without changing its
-        # width, anchoring, or fill direction.
-        segments = 15
-        segment_h = 4
-        height = segments * segment_h + 3
-        pygame.draw.rect(surf, (3, 5, 11), self._lr(x, y, 7, height))
-        pygame.draw.rect(surf, BRONZE, self._lr(x, y, 7, height), max(1, self._vs))
-        filled = max(0, min(segments, math.ceil(segments * float(value) / max(1.0, float(maximum)))))
-        for index in range(filled):
-            sy = y + height - 3 - (index + 1) * segment_h
-            pygame.draw.rect(surf, color, self._lr(x + 2, sy, 3, segment_h - 1))
-        label_x = x - 27 if label_left else x - 2
-        label_w = 27 if label_left else 12
+        empty, lit = meter_chassis(self._vs, color)
+        surf.blit(empty, self._lp(x, y))
+        filled = max(0, min(METER_STEPS, math.ceil(METER_STEPS * value / max(1.0, maximum))))
+        if filled:
+            start = (METER_HEIGHT - 1 - filled * METER_PITCH) * self._vs
+            changed = pygame.Rect(2 * self._vs, start, 5 * self._vs, filled * METER_PITCH * self._vs)
+            surf.blit(lit, (x * self._vs + changed.x, y * self._vs + start), changed)
+        label_w = 31 if label_left else 13
+        label_x = x + METER_WIDTH - label_w if label_left else x - 2
+        surf.blit(meter_label_plate(self._vs, label_w), self._lp(label_x, y - 8))
         self.fit_text(
             surf,
             label,
-            (label_x, y - 8, label_w, 7),
+            (label_x + 2, y - 8, label_w - 4, 7),
             color,
             align="right" if label_left else "center",
             max_size=5,
@@ -2891,6 +3485,15 @@ class Renderer:
         if not sim.combat:
             return
         self._battle_ui(surf, sim, tactical=False)
+
+    def _battle_meter(self, surf: Surface, x: int, y: int, width: int, value: float,
+                      color: tuple[int, int, int]) -> None:
+        vs = self._vs
+        empty, lit = battle_meter_chassis(vs, width, color)
+        surf.blit(empty, self._lp(x, y))
+        filled = round((width - 2) * vs * max(0.0, min(1.0, value / 100)))
+        if filled:
+            surf.blit(lit, self._lp(x + 1, y + 1), (vs, vs, filled, 4 * vs))
 
     def _battle_actor_blit(
         self,
@@ -2960,37 +3563,25 @@ class Renderer:
 
         self._panel(surf, (8, 5, 304, 20), fill=(7, 9, 17))
         title = f"{foe.name}  ·  ROUND {battle.round_index + 1:02d}"
-        self.fit_text(surf, title, (18, 8, 224, 13), PALETTE["bright_green"], max_size=9, min_size=6, bold=True)
-        self.fit_text(surf, f"FOCUS {battle.focus:02d}", (244, 8, 58, 13), SHIFT_CYAN, align="right", max_size=8, min_size=6)
-        intent = str(battle.foe_intent or "entrench")
-        counter = INTENT_COUNTERS.get(intent, "reason")
-        counter_label = "SHOW" if counter == "demonstrate" else counter.upper()
-        self._panel(surf, (78, 27, 164, 15), fill=(11, 7, 16))
-        self.fit_text(
-            surf,
-            f"INTENT: {intent.replace('-', ' ').upper()}  ·  READ: {counter_label}",
-            (83, 30, 154, 9),
-            PALETTE["yellow"],
-            align="center",
-            max_size=6,
-            min_size=4,
-            bold=True,
-        )
-
+        self.fit_text(surf, title, (18, 8, 210, 13), PALETTE["bright_green"], max_size=9, min_size=6, bold=True)
+        tier = focus_tier(battle.focus)
+        focus_label = f"{'MAX' if tier == 'BREAKTHROUGH' else tier} {battle.focus:02d}" if tier else f"FOCUS {battle.focus:02d}"
+        focus_color = PALETTE["yellow"] if tier == "BREAKTHROUGH" else (LIME_MARK if tier == "FLOW" else SHIFT_CYAN)
+        self.fit_text(surf, focus_label, (230, 8, 72, 13), focus_color, align="right", max_size=8, min_size=5, bold=bool(tier))
         try:
             if battle.boss_id and foe.id == "goliath-cyborg-penguin":
                 foe_rel = self._boss_pose_rel(sim, "goliath-cyborg-penguin", active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False)
             else:
                 foe_rel = self._boss_pose_rel(sim, battle.boss_id, active=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, idle_motion=False) if battle.boss_id else mob_rel(foe.id, sim.tick, acting=sim.battle_actor == "foe" and sim.battle_delay_ticks > 0, facing=-1)
             foe_img = self._fid(sim, foe_rel)
-            fh = (82 if battle.boss_id else 58) * self._vs
+            fh = (76 if battle.boss_id else 58) * self._vs
             fw = max(1, round(foe_img.get_width() / max(1, foe_img.get_height()) * fh))
             foe_img = self._fid_fit(sim, foe_rel, (fw, fh), flip=not battle.boss_id and mob_flip(foe.id, -1))
             self._battle_actor_blit(
                 surf,
                 sim,
                 foe_img,
-                (250 * self._vs - fw // 2, 104 * self._vs - fh),
+                (259 * self._vs - fw // 2, 104 * self._vs - fh),
                 "foe",
             )
         except Exception:
@@ -3040,6 +3631,25 @@ class Renderer:
             except Exception:
                 pass
 
+        intent = str(battle.foe_intent or "entrench")
+        counter = battle.counter_for_intent(has_evidence=sim.penguins > 0)
+        counter_label = "SHOW" if counter == "demonstrate" else (counter or "—").upper()
+        streak_suffix = f"  ·  x{battle.read_streak}" if battle.read_streak >= 2 else ""
+        self._panel(surf, (70, 27, 146, 15), fill=(11, 7, 16))
+        self.fit_text(
+            surf,
+            f"INTENT: {intent.replace('-', ' ').upper()}  ·  READ: {counter_label}{streak_suffix}",
+            (76, 30, 134, 9),
+            PALETTE["yellow"],
+            align="center",
+            max_size=6,
+            min_size=4,
+            bold=True,
+        )
+
+        if battle.foe_ready_to_recruit and not sim.battle_actor:
+            self.fit_text(surf, f"{sim.prompt_binding('interact')}   RECRUIT NOW", (72, 43, 142, 10),
+                          LIME_MARK, align="center", max_size=8, bold=True)
         if sim.battle_actor:
             actor_label = {
                 "player": f"{battle.player.name.upper()} ACTS",
@@ -3052,7 +3662,7 @@ class Renderer:
             self.fit_text(
                 surf,
                 actor_label,
-                (76, 44, 168, 10),
+                (72, 43, 142, 10),
                 PALETTE["yellow"],
                 align="center",
                 max_size=7,
@@ -3073,33 +3683,40 @@ class Renderer:
                 remaining = max(1, round((segment_w - 3) * min(1.0, sim.battle_delay_ticks / 24)))
                 pygame.draw.rect(surf, PALETTE["fg"], self._lr(x + 1, 108, remaining, 2))
 
-        for popup in getattr(sim, "floaters", []):
-            if popup.get("space") != "battle":
-                continue
-            x = 72 if popup.get("side") == "player" else 250
-            y = int(popup.get("y", 42))
-            self.fit_text(surf, str(popup["text"]), (x - 34, y, 68, 11), tuple(popup.get("color") or PALETTE["yellow"]), align="center", max_size=9, min_size=6, bold=True)
+        # Action queues can advance before the previous numbers expire. Give
+        # each side its own lane between the actors, showing its latest change.
+        changes = {p["side"]: p for p in sim.floaters if p.get("space") == "battle"}
+        if changes:
+            surf.blit(self._scene_box((146*self._vs, 11*self._vs), (6, 7, 16, 205)), self._lp(70, 54))
+            for side, popup in changes.items():
+                if len(changes) == 1:
+                    x, w = 72, 142
+                else:
+                    x, w = (72, 42) if side == "player" else (116, 98)
+                self.fit_text(surf, str(popup["text"]), (x, 54, w, 11),
+                              tuple(popup.get("color") or PALETTE["yellow"]), align="center",
+                              max_size=8, min_size=5, bold=True)
 
         self._panel(surf, (8, 114, 194, 61), fill=(7, 9, 18))
         self._panel(surf, (205, 114, 107, 61), fill=(7, 9, 18))
-        self.fit_text(
-            surf,
-            battle.player.name.upper(),
-            (18, 117, 168, 8),
-            PALETTE["fg"],
-            max_size=7,
-            min_size=4,
-            bold=True,
-        )
-        self.fit_text(surf, "BS METER", (18, 126, 50, 8), PALETTE["red"], max_size=7, min_size=5)
-        pygame.draw.rect(surf, (38, 22, 32), self._lr(70, 127, 114, 6))
-        pygame.draw.rect(surf, PALETTE["red"], self._lr(70, 127, max(1, round(114 * battle.player.bs / 100)), 6))
-        meters = (("TRUST", foe.trust, LIME_MARK), ("DOGMA", foe.corruption, PALETTE["yellow"]))
-        for i, (label, value, color) in enumerate(meters):
-            y = 135 + i * 7
-            self.fit_text(surf, label, (18, y, 38, 8), color, max_size=7, min_size=6)
-            pygame.draw.rect(surf, (28, 32, 46), self._lr(58, y + 1, 126, 6))
-            pygame.draw.rect(surf, color, self._lr(58, y + 1, max(1, round(126 * value / 100)), 6))
+        self.fit_text(surf, battle.player.name.upper(), (18, 118, 55, 8), PALETTE["fg"],
+                      max_size=7, min_size=4, bold=True)
+        self.fit_text(surf, f"BS {battle.player.bs}", (75, 118, 31, 8), PALETTE["red"], max_size=6)
+        self._battle_meter(surf, 106, 119, 78, battle.player.bs, PALETTE["red"])
+        meters = (("TRUST", foe.trust, RECRUIT_TRUST, LIME_MARK),
+                  ("DOGMA", foe.corruption, RECRUIT_DOGMA, PALETTE["yellow"]),
+                  ("FOE BS", foe.bs, RECRUIT_BS, SHIFT_CYAN))
+        for i, (label, value, goal, color) in enumerate(meters):
+            y = 128 + i*7
+            met = value >= goal if i == 0 else value <= goal
+            target = f"{goal}+" if i == 0 else f"{goal} max"
+            self.fit_text(surf, label, (18, y, 31, 8), color, max_size=7, min_size=5)
+            self.fit_text(surf, str(value), (48, y, 16, 8), PALETTE["fg"], align="right", max_size=6)
+            self._battle_meter(surf, 68, y+1, 78, value, color)
+            marker = 69 + round(76 * goal / 100)
+            surf.fill((252, 247, 223), self._lr(marker, y+1, 1, 6))
+            self.fit_text(surf, "OK" if met else target, (150, y, 34, 8),
+                          LIME_MARK if met else PALETTE["fg"], max_size=6, bold=met)
         log = battle.log[-1] if battle.log else f"{foe.name} is weighing the argument."
         self.wrapped_text(
             surf,
@@ -3111,24 +3728,31 @@ class Renderer:
         )
 
         commands = (
-            (sim.prompt_binding("jump", compact=True), "REASON"),
-            (sim.prompt_binding("action", compact=True), "PATCH"),
-            ("<", "FORK"),
-            (">", "SHOW"),
-            (sim.prompt_binding("item", compact=True), "ITEM"),
-            (sim.prompt_binding("turn", compact=True), "REUSE"),
-            (sim.prompt_binding("interact", compact=True), "RECRUIT"),
+            (sim.prompt_binding("jump", compact=True), "REASON", "reason"),
+            (sim.prompt_binding("action", compact=True), "PATCH", "patch"),
+            ("<", "FORK", "fork"),
+            (">", "SHOW", "demonstrate"),
+            (sim.prompt_binding("item", compact=True), "ITEM", "item"),
+            (sim.prompt_binding("turn", compact=True), "REUSE", "reuse"),
+            (sim.prompt_binding("interact", compact=True), "RECRUIT", "recruit"),
         )
-        for i, (key, name) in enumerate(commands):
+        synergies = companion_combo_actions(companions)
+        for i, (key, name, action_id) in enumerate(commands):
             col, row = divmod(i, 4)
             x = 211 + col * 48
             y = 122 + row * 11
             ready = name == "RECRUIT" and battle.foe_ready_to_recruit
+            is_counter = not battle.foe_ready_to_recruit and action_id == counter
             if ready:
                 pygame.draw.rect(surf, LIME_MARK, self._lr(x - 1, y, 46, 10))
-            color = PALETTE["dark"] if ready else PALETTE["cyan"]
+            elif is_counter:
+                pygame.draw.rect(surf, (38, 32, 16), self._lr(x - 1, y, 46, 10))
+                pygame.draw.rect(surf, PALETTE["yellow"], self._lr(x - 1, y, 46, 10), max(1, self._vs))
+            color = PALETTE["dark"] if ready else (PALETTE["yellow"] if is_counter else PALETTE["cyan"])
             self.fit_text(surf, key, (x, y, 8, 10), PALETTE["yellow"] if not ready else color, align="center", max_size=7, min_size=5, bold=True)
-            self.fit_text(surf, name, (x + 9, y, 36, 10), color, max_size=6, min_size=4)
+            self.fit_text(surf, name, (x + 9, y, 33, 10), color, max_size=6, min_size=4)
+            if action_id in synergies and not ready:
+                pygame.draw.rect(surf, LIME_MARK, self._lr(x + 42, y + 3, 2, 4))
 
     def _pause(self, surf: Surface, sim: GameSim) -> None:
         fid = self._fid_cur
@@ -3136,7 +3760,8 @@ class Renderer:
         self.blit_text(surf, "PAUSED", (58, 32), PALETTE["bright_green"], fid=fid)
         disp = getattr(sim, "display", "clean")
         row_ids = sim.pause_rows()
-        self.blit_text(surf, "SYSTEM + LOADOUT", (58, 44 if len(row_ids) > 4 else 47), GUM_PURPLE, fid=fid)
+        if len(row_ids) <= 11:
+            self.blit_text(surf, "SYSTEM + LOADOUT", (58, 44 if len(row_ids) > 4 else 47), GUM_PURPLE, fid=fid)
         crt = dict(sim.settings.get("crt") or {})
         values = {
             "fidelity": ("FIDELITY", fid),
@@ -3147,9 +3772,10 @@ class Renderer:
             "reroll": ("NEW WORLD", "confirm"),
             "omega-code": ("OMEGA CODE", "export"),
             "credits": ("CREDITS", "roll"),
+            "feedback": ("FEEDBACK", "F / report"),
         }
         row_h = 7 if len(row_ids) > 10 else (8 if len(row_ids) > 4 else 14)
-        start_y = 54 if len(row_ids) > 4 else 60
+        start_y = 50 if len(row_ids) > 11 else (54 if len(row_ids) > 4 else 60)
         for i, row_id in enumerate(row_ids):
             y = start_y + i * row_h
             active = sim.pause_cursor == i
@@ -3188,29 +3814,37 @@ class Renderer:
             surf.blit(self._fit(port, (ph, ph)), (228 * self._vs, 41 * self._vs))
         except Exception:
             pass
-        help_y = 139 if len(row_ids) > 9 else (128 if len(row_ids) > 8 else 119)
-        select_key = sim.prompt_binding("jump", compact=True)
-        pause_key = sim.prompt_binding("pause", compact=True)
-        directions = "D-pad" if sim.last_input_device == "gamepad" else "Arrows"
-        self.fit_text(
-            surf,
-            f"{directions} change · {select_key} select · {pause_key} resume",
-            (58, help_y, 204, 11),
-            PALETTE["fg"],
-            max_size=7,
-            min_size=5,
-        )
-        if len(row_ids) <= 8:
-            self.fit_text(
-                surf,
-                "Item menu · save/load · customize · mute",
-                (58, help_y + 13, 204, 11),
-                PALETTE["cyan"],
-                max_size=7,
-                min_size=5,
-            )
-        if sim.omega_text:
-            self.fit_text(surf, "code ready", (198, 145, 64, 8), PALETTE["cyan"], align="right", max_size=6, min_size=5)
+        medals = sim.mastery_medals
+        for i, (label, tip) in enumerate((("REFLEX", "2 parry / 4 dodge"), ("BUILD", "Workshop cache"),
+                                          ("JOB", "Chapter job"), ("RESOLVE", "3 reads / half HP"))):
+            earned = label in medals
+            y = 85 + i * 11
+            surf.blit(medal_art(label, self._vs, earned), self._lp(204, y-1))
+            self.fit_text(surf, label if earned else tip, (216, y, 57, 8),
+                          LIME_MARK if earned else PALETTE["fg"], max_size=6, min_size=4)
+        brief = sim.job_brief
+        progress = sim.job.count(sim.chapter_index, sim.rebuttals)
+        self.fit_text(surf, f"{brief.title.upper()}  {progress}/{brief.goal}", (124, 29, 142, 9),
+                      LIME_MARK if sim.job.complete else SHIFT_CYAN, align="right", max_size=7, bold=True)
+        self.fit_text(surf, "5500 PTS   S 2 / S+ 3 MEDALS", (119, 38, 103, 8),
+                      PALETTE["yellow"], align="center", max_size=6)
+        self._panel(surf, (36, 164, 248, 14), fill=(8, 10, 18))
+        hint = f"JOB DONE   /   One fewer wave   +{JOB_FOCUS} focus" if sim.job.complete else brief.instruction
+        self.fit_text(surf, hint, (40, 166, 240, 10), SHIFT_CYAN, align="center", max_size=7, min_size=5)
+        def key(name):
+            return sim.prompt_binding(name, compact=True)
+
+        hint = f"{key('jump')} select    {key('pause')} resume    {key('turn')} load"
+        if row_ids[sim.pause_cursor] not in {"credits", "feedback", "items", "audio", "omega-code"}:
+            hint += f"    {key('action')} save"
+        if sim.save_notice_ticks:
+            hint = sim.save_notice
+        elif sim.omega_text and row_ids[sim.pause_cursor] == "omega-code":
+            hint = "Code ready"
+        self.fit_text(surf, hint, (51, 136, 218, 12), SHIFT_CYAN, align="center", max_size=8, min_size=5)
+        if len(row_ids) <= 10:
+            label = sim.season_status(sim.chapter_index) if sim.season else "Left / right to change     F to report a bug"
+            self.fit_text(surf, label, (53, 126, 214, 10), PALETTE["fg"], align="center", max_size=7)
 
     def _audio_settings(self, surf: Surface, sim: GameSim) -> None:
         shade = Surface((self._iw, self._ih), pygame.SRCALPHA)
@@ -3479,6 +4113,181 @@ class Renderer:
             self.fit_text(surf, f"adopted={receipt.get('adopted')} {receipt.get('treatment', '')}", (24, 87, 270, 12), PALETTE["cyan"], max_size=8, min_size=6)
             self.wrapped_text(surf, str(receipt.get("reason", "")), (24, 102, 270, 28), PALETTE["fg"], max_lines=2, logical_size=8)
 
+    def _cow_exit_door(self, sim: GameSim, door: Surface) -> Surface:
+        """A bounded, static window onto the saved return location, not another world tick."""
+        target = sim.secret_return_map
+        if not 0 <= target < len(sim.chapter_map_tiles):
+            return door
+        tiles = sim.chapter_map_tiles[target]
+        palette = sim.chapter_map_palettes[target]
+        key = (id(sim.world), id(tiles), sim.secret_visit, target,
+               sim.secret_return_position, self._fid_cur, door.get_size())
+        cached = self._portal_view_cache.get(key)
+        if cached is not None:
+            return cached
+        # A close crop makes the return terrain legible in a narrow doorway.
+        # Draw only this small postcard; never render or simulate a second map
+        # every frame. Re-entry and fidelity changes invalidate the cache.
+        vs = self._vs
+        width, height = 64, 160
+        view = Surface((width * vs, height * vs))
+        view.fill((10, 12, 28))
+        x, y = sim.secret_return_position
+        cx = max(0, min(len(tiles[0]) * TILE - width, x + 5 - width / 2))
+        cy = max(0, min(len(tiles) * TILE - height, y + 18 - height * .76))
+        for layer_index in range(3 if self._fid_cur != "sixteen-bit" else 2):
+            rel = f"bg/{palette}/parallax-{layer_index}.png"
+            try:
+                background = self._fid_fit(sim, rel, (width * 2 * vs, height * vs))
+                offset = round(cx * (.05 + layer_index * .03)) % (width * vs)
+                view.blit(background, (-offset, 0))
+            except (FileNotFoundError, pygame.error):
+                pass
+        for ty in range(max(0, int(cy // TILE)), min(len(tiles), int((cy + height) // TILE) + 1)):
+            for tx in range(max(0, int(cx // TILE)), min(len(tiles[ty]), int((cx + width) // TILE) + 1)):
+                cell = tiles[ty][tx]
+                if cell not in {"#", "=", "^", "D", "G", "L", "+"}:
+                    continue
+                tile = (self._traversal_deck(sim, palette, traversal_material(palette), tx, ty, tiles)
+                        if cell == "=" else self._terrain_pattern(sim, palette, cell, tx, ty, tiles))
+                if tile is None:
+                    tile = self._fid_fit(sim, f"tiles/{palette}_{cell}.png", (TILE * vs, TILE * vs))
+                view.blit(tile, (round((tx * TILE - cx) * vs), round((ty * TILE - cy) * vs)))
+        # Aperture follows the inside edge of the accepted 128x192 door art.
+        # The frame, steps, lighting and all entrance imagery remain intact.
+        dw, dh = door.get_size()
+        aperture = Surface((dw, dh), pygame.SRCALPHA)
+        points = [(40, 173), (40, 72), (43, 59), (49, 49), (58, 43),
+                  (67, 41), (78, 45), (87, 55), (92, 70), (92, 173)]
+        pygame.draw.polygon(aperture, (255, 255, 255, 255),
+                            [(round(x * dw / 128), round(y * dh / 192)) for x, y in points])
+        scene = Surface((dw, dh), pygame.SRCALPHA)
+        rect = pygame.Rect(round(40 * dw / 128), round(41 * dh / 192),
+                           round(53 * dw / 128), round(133 * dh / 192))
+        scene.blit(self._fit(view, rect.size), rect)
+        scene.blit(aperture, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        cached = door.copy()
+        cached.blit(scene, (0, 0))
+        if len(self._portal_view_cache) >= 6:
+            self._portal_view_cache.clear()
+        self._portal_view_cache[key] = cached
+        return cached
+
+    def _cow_reveal(self, surf: Surface, sim: GameSim) -> None:
+        from .sim import COW_REVEAL_TICKS
+        elapsed = COW_REVEAL_TICKS - sim.cow_reveal_ticks
+        reduced = bool(sim.settings.get("reducedMotion") or sim.accessibility.reduced_motion)
+        # A gentle 1.5 Hz color flash, never a full-screen strobe. Reduced
+        # Motion holds the same cream title for the entire three-second cue.
+        phase = 0 if reduced else elapsed // 20 % 2
+        key = (self._vs, phase)
+        title = self._cow_title_cache.get(key)
+        if title is None:
+            text = "SECRET COW LEVEL!!!"
+            size = 20
+            font = self._omarchy_font(size)
+            while font.size(text)[0] > 280 * self._vs and size > 8:
+                size -= 1
+                font = self._omarchy_font(size)
+            glyph = font.render(text, False, (255, 246, 206) if phase == 0 else LIME_MARK)
+            outline = font.render(text, False, (29, 18, 48))
+            pillow = font.render(text, False, (148, 80, 178))
+            pad = 4 * self._vs
+            title = Surface((glyph.get_width() + pad * 2, glyph.get_height() + pad * 2), pygame.SRCALPHA)
+            for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 3), (-1, -1), (1, -1), (-1, 2), (1, 2)):
+                title.blit(outline, (pad + dx * self._vs, pad + dy * self._vs))
+            title.blit(pillow, (pad, pad + 2 * self._vs))
+            title.blit(glyph, (pad, pad))
+            self._cow_title_cache[key] = title
+        y = 42 * self._vs
+        if not reduced and elapsed < 20:
+            y -= round((1 - elapsed / 20) ** 2 * 14 * self._vs)
+        surf.blit(title, ((self._iw - title.get_width()) // 2, y))
+
+    def _singularity_defeat_energy(self, surf: Surface, sim: GameSim,
+                                   center_x: int, feet_y: int) -> None:
+        """A contained landing ripple and deterministic, dissipating core sparks."""
+        defeat_scene = sim.scene == "boss-defeat" or (
+            sim.scene == "pause" and sim.paused_from == "boss-defeat")
+        age = sim.boss_defeat_ticks - BOSS_SETTLE_TICKS
+        if (not defeat_scene or sim.boss_defeat.get("bossId") != "singularity"
+                or not 0 <= age < 48 or sim.settings.get("reducedMotion")
+                or sim.accessibility.reduced_motion):
+            return
+        vs = self._vs
+        size = (128 * vs, 84 * vs)
+        destination = pygame.Rect(center_x - 64 * vs, feet_y - 78 * vs, *size)
+        if not destination.colliderect(surf.get_rect()):
+            return
+        # Reuse one small RGB plate. Additive black is transparent, so fading
+        # never darkens the scenery or allocates a full-screen alpha layer.
+        if self._defeat_energy is None or self._defeat_energy.get_size() != size:
+            self._defeat_energy = Surface(size)
+        energy = self._defeat_energy
+        energy.fill((0, 0, 0))
+        floor = 78 * vs
+        for delay in (0, 8):
+            elapsed = age - delay
+            if not 0 <= elapsed < 30:
+                continue
+            phase = elapsed / 30
+            radius = round((6 + 54 * phase) * vs)
+            height = max(2 * vs, round((3 + 7 * phase) * vs))
+            color = tuple(round(c * (1 - phase) ** 2) for c in (192, 128, 245))
+            pygame.draw.ellipse(energy, color,
+                                (64 * vs - radius, floor - height // 2,
+                                 radius * 2, height), vs)
+        fade = (1 - age / 48) ** 2
+        for index in range(12):
+            angle = (index + .5) * math.pi / 12
+            speed = 1.2 + (index % 3) * .35
+            vx, vy = math.cos(angle) * speed, -math.sin(angle) * speed
+            # The eye in the accepted fallen pose is slightly left of center.
+            x = round((56 + vx * age) * vs)
+            y = round((69 + vy * age + .018 * age * age) * vs)
+            if y >= floor:
+                continue
+            color = tuple(round(c * fade) for c in (
+                (176, 112, 255) if index % 3 else (158, 206, 106)))
+            previous = max(0, age - 3)
+            tail = (round((56 + vx * previous) * vs),
+                    round((69 + vy * previous + .018 * previous * previous) * vs))
+            pygame.draw.line(energy, color, tail, (x, y), vs)
+            pygame.draw.rect(energy, color, (x, y, 2 * vs, 2 * vs))
+        surf.blit(energy, destination, special_flags=pygame.BLEND_RGB_ADD)
+
+    def _boss_gate_frame(self, surf: Surface, sim: GameSim, palette: str, frame: pygame.Rect,
+                         rail_w: int, tile_px: int) -> None:
+        """Continue the modeled door metal onto its fixed frame."""
+        vs = self._vs
+        key = (self._fid_cur, "gate-frame", palette, rail_w, tile_px)
+        trim = self._tile_blit_cache.get(key)
+        beam_h = 4 * vs
+        header = pygame.Rect(frame.x, frame.y - 3 * vs, frame.width, beam_h)
+        for x in (frame.left, frame.right - rail_w):
+            pygame.draw.rect(surf, (40, 30, 24), (x, frame.top, rail_w, frame.height))
+        pygame.draw.rect(surf, BRONZE, header)
+        if trim is None:
+            try:
+                swatch = self._fid_fit(sim, f"tiles/{palette}_G.png", (tile_px, tile_px))
+            except (FileNotFoundError, pygame.error):
+                return
+            rail = swatch.subsurface((0, 0, rail_w, tile_px))
+            beam = self._fit(pygame.transform.rotate(rail, 90), (frame.width, beam_h))
+            trim = Surface((frame.width, tile_px + beam_h), pygame.SRCALPHA)
+            trim.blit(beam, (0, 0))
+            trim.blit(rail, (0, beam_h))
+            trim.blit(pygame.transform.flip(rail, True, False), (frame.width - rail_w, beam_h))
+            self._tile_blit_cache[key] = trim
+        # The base color maintains an intact frame even if rail art has small
+        # transparent slots. Draw only segments that touch the screen.
+        surf.blit(trim, header.topleft, (0, 0, frame.width, beam_h))
+        first = max(0, -frame.top // tile_px)
+        last = min(frame.height // tile_px, (surf.get_height() - frame.top + tile_px - 1) // tile_px)
+        segment = pygame.Rect(0, beam_h, frame.width, tile_px)
+        for index in range(first, last):
+            surf.blit(trim, (frame.x, frame.y + index * tile_px), segment)
+
     def _ring_portal(self, surf: Surface, sim: GameSim, x: float, feet_y: float, *, scale: float = 1.0) -> None:
         size = (round(32 * scale * self._vs), round(12 * scale * self._vs))
         pad = self._fid_fit(sim, "items/ring-pad.png", size)
@@ -3596,82 +4405,161 @@ class Renderer:
 
     def _ots(self, surf: Surface, sim: GameSim) -> None:
         fid = self._fid_cur
+        vs = self._vs
+        tw = TILE * vs
+        cam_x = int(sim.cam_x)
+        cam_y = int(sim.cam_y)
         ots, ots_x, ots_y = self._ots_layout(sim)
-        shade = self._solid_overlay((self._iw, self._ih), (0, 0, 0, 50 if fid == "sixteen-bit" else 80))
+        shade = self._solid_overlay((self._iw, self._ih), (0, 0, 0, 50 if fid == "sixteen-bit" else 76))
         surf.blit(shade, (0, 0))
+
+        # 1. Live Reachability Forecast Overlay: highlight newly opened route cells.
+        if sim.edit_new_reachable:
+            reach_tint = self._solid_overlay((tw - 2 * vs, tw - 2 * vs), (110, 232, 178, 52))
+            for rx_tile, ry_tile in sim.edit_new_reachable:
+                sx = int(rx_tile * tw - cam_x * vs)
+                sy = int(ry_tile * tw - cam_y * vs)
+                if -tw < sx < self._iw and -tw < sy < self._ih:
+                    surf.blit(reach_tint, (sx + vs, sy + vs))
+                    pygame.draw.circle(surf, LIME_MARK, (sx + tw // 2, sy + tw // 2), max(1, vs))
+
+        # 2. Live Tactical Threat Overlay: mark hostile mobs and active hazards in view.
+        for entity in sim.entities:
+            if not entity.alive:
+                continue
+            if entity.kind == "enemy" and not entity.extra.get("converted"):
+                ex = int(entity.x * tw - cam_x * vs)
+                ey = int(entity.y * tw - cam_y * vs)
+                if -tw < ex < self._iw and -tw < ey < self._ih:
+                    pygame.draw.rect(surf, (255, 130, 96), (ex, ey - 8 * vs, tw, 24 * vs), max(1, vs))
+                    facing = -1 if int(entity.extra.get("dir") or -1) < 0 else 1
+                    line_end = ex + tw // 2 + facing * 3 * tw
+                    pygame.draw.line(surf, (247, 118, 142), (ex + tw // 2, ey + 4 * vs), (line_end, ey + 4 * vs), max(1, vs))
+            elif entity.kind in {"pulse-trap", "spark-emitter"}:
+                hx = int(entity.x * tw - cam_x * vs)
+                hy = int(entity.y * tw - cam_y * vs)
+                if -tw < hx < self._iw and -tw < hy < self._ih:
+                    box_y = hy - tw if entity.kind == "pulse-trap" else hy + tw
+                    pygame.draw.rect(surf, PALETTE["yellow"], (hx + vs, box_y, tw - 2 * vs, tw), max(1, vs))
+
         cursor_rect = self._lr(round(sim.edit_cursor[0] * TILE - sim.cam_x), round(sim.edit_cursor[1] * TILE - sim.cam_y), TILE, TILE)
         if cursor_rect.colliderect(ots.get_rect(topleft=(ots_x, ots_y))):
             ots = ots.copy()
             ots.set_alpha(65)
         surf.blit(ots, (ots_x, ots_y))
-        controls_y = 30 if cursor_rect.bottom > 128 * self._vs else 126
-        panel = self._solid_overlay((230 * self._vs, 54 * self._vs), (8, 13, 20, 222))
-        surf.blit(panel, self._lp(86, controls_y - 2))
-        tile = ("=", "L", "^")[getattr(sim, "edit_tile_index", 0) % 3]
-        try:
-            pal = str(sim.chapter.get("palette") or CAMPAIGN_ROSTER[sim.chapter_index].palette)
-            preview = self._fid(sim, f"tiles/{pal}_{tile}.png")
-            preview = self._fit(preview, (16 * self._vs, 16 * self._vs))
-            surf.blit(preview, self._lp(88, controls_y))
-            pygame.draw.rect(surf, PALETTE["bright_green"], self._lr(88, controls_y, 16, 16), max(1, self._vs))
-        except Exception:
-            pass
+
+        controls_y = 26 if cursor_rect.bottom > 118 * vs else 118
+        panel = self._solid_overlay((234 * vs, 62 * vs), (8, 13, 20, 228))
+        surf.blit(panel, self._lp(84, controls_y - 2))
+        pygame.draw.rect(surf, (62, 92, 108), self._lr(84, controls_y - 2, 234, 62), max(1, vs))
+
+        # 3. Five-tile visual tactical palette strip.
+        pal = sim.active_palette
+        active_idx = getattr(sim, "edit_tile_index", 0) % len(EDIT_PALETTE)
+        tile = EDIT_PALETTE[active_idx]
+        tile_labels = {"=": "DECK", "L": "LADDER", "^": "BUMPER", "#": "COVER", "D": "CRACK"}
+        for idx, glyph in enumerate(EDIT_PALETTE):
+            bx = 88 + idx * 45
+            by = controls_y
+            selected = idx == active_idx
+            pygame.draw.rect(surf, (22, 36, 46) if selected else (12, 18, 28), self._lr(bx, by, 42, 14))
+            pygame.draw.rect(surf, PALETTE["bright_green"] if selected else (54, 68, 84), self._lr(bx, by, 42, 14), max(1, vs))
+            try:
+                icon = self._fid_fit(sim, f"tiles/{pal}_{glyph}.png", (10 * vs, 10 * vs))
+                surf.blit(icon, self._lp(bx + 2, by + 2))
+            except Exception:
+                self.fit_text(surf, glyph, (bx + 2, by + 2, 10, 10), PALETTE["yellow"], align="center", max_size=7, min_size=5, bold=True)
+            self.fit_text(
+                surf,
+                tile_labels[glyph],
+                (bx + 13, by + 3, 28, 9),
+                PALETTE["bright_green"] if selected else PALETTE["fg"],
+                max_size=6,
+                min_size=4,
+                bold=selected,
+            )
+
         self.fit_text(
             surf,
-            f"EDIT {tile}  {sim.prompt_binding('turn', compact=True)} tile · "
+            f"{sim.prompt_binding('turn', compact=True)} tile · "
             f"{sim.prompt_binding('action', compact=True)} paint · "
             f"{sim.prompt_binding('item', compact=True)} erase · "
-            f"{sim.prompt_binding('jump', compact=True)} seal",
-            (108, controls_y + 3, 204, 13),
-            PALETTE["bright_green"],
-            max_size=8,
-            min_size=6,
-        )
-        self.fit_text(
-            surf,
-            f"{sim.prompt_binding('interact', compact=True)} undo/cancel · "
-            f"{sim.prompt_binding('turn', compact=True)}+{sim.prompt_binding('interact', compact=True)} redo · "
-            f"{sim.prompt_binding('customize', compact=True)} reset",
-            (90, controls_y + 17, 222, 12),
+            f"{sim.prompt_binding('jump', compact=True)} seal · "
+            f"{sim.prompt_binding('interact', compact=True)} undo",
+            (88, controls_y + 16, 226, 10),
             PALETTE["cyan"],
             max_size=7,
-            min_size=6,
+            min_size=5,
         )
-        self.fit_text(surf, f"{sim.edit_placed_used}/16 tiles · {sim.edit_budget_used}/24 changes · hold to paint",
-                      (90, controls_y + 29, 222, 11), PALETTE["cyan"], max_size=7, min_size=6)
+        summary = sim.edit_tactical_summary()
+        tags = []
+        if summary["clean_patch"]:
+            tags.append("CLEAN PATCH +250")
+        elif sim.edit_reward is not None and sim.edit_placed_used <= 5:
+            tags.append("PAR <=5")
+        if summary["kinetic_route"]:
+            tags.append("KINETIC +200")
+        if summary["insulated_hazards"]:
+            tags.append(f"INSULATED x{summary['insulated_hazards']}")
+        if summary["cover_blocks"]:
+            tags.append(f"COVER x{summary['cover_blocks']}")
+        tag_str = (" · " + " · ".join(tags)) if tags else ""
+        self.fit_text(
+            surf,
+            f"{sim.edit_placed_used}/16 tiles · {sim.edit_budget_used}/24 ops{tag_str}",
+            (88, controls_y + 28, 226, 10),
+            PALETTE["yellow"] if tags else PALETTE["cyan"],
+            max_size=6,
+            min_size=4,
+            bold=bool(tags),
+        )
         if sim.edit_reward is not None:
             gx, gy = sim.edit_reward
             px, py = gx * TILE - sim.cam_x + 8, gy * TILE - sim.cam_y + 8
             color = PALETTE["bright_green"] if sim.edit_goal_ready else PALETTE["yellow"]
             marker_x, marker_y = max(8, min(312, px)), max(40, min(114, py))
-            pygame.draw.circle(surf, color, self._lp(marker_x, marker_y), 7 * self._vs, self._vs)
+            pygame.draw.circle(surf, color, self._lp(marker_x, marker_y), 7 * vs, vs)
             if py < 40 or py > 114:
                 dy = -1 if py < 40 else 1
                 pygame.draw.lines(surf, color, False,
                                   [self._lp(marker_x - 3, marker_y), self._lp(marker_x, marker_y + 4 * dy),
-                                   self._lp(marker_x + 3, marker_y)], self._vs)
-            status = "Cache connected · seal and climb" if sim.edit_goal_ready else "Build a route to the gold cache · +300"
+                                   self._lp(marker_x + 3, marker_y)], vs)
+            status = "Route connected · seal and climb!" if sim.edit_goal_ready else "Build a route to the gold cache · +300"
             if sim.edit_forecast_job is not None:
                 status = "Checking the route · keep building"
             if sim.edit_seal_job is not None:
                 status = f"Checking safe passage · {sim.prompt_binding('interact', compact=True)} cancel"
-            self.fit_text(surf, status, (90, controls_y + 40, 222, 11), color, max_size=7, min_size=6)
+            self.fit_text(surf, status, (88, controls_y + 40, 226, 10), color, max_size=7, min_size=5, bold=sim.edit_goal_ready)
         elif sim.edit_seal_job is not None:
             self.fit_text(surf, f"Checking safe passage · {sim.prompt_binding('interact', compact=True)} cancel",
-                          (90, controls_y + 40, 222, 11), PALETTE["cyan"], max_size=7, min_size=6)
+                          (88, controls_y + 40, 226, 10), PALETTE["cyan"], max_size=7, min_size=5)
+        else:
+            self.fit_text(
+                surf,
+                f"{sim.prompt_binding('customize', compact=True)} reset · place # cover or insulate relays for bonuses",
+                (88, controls_y + 40, 226, 10),
+                PALETTE["fg"],
+                max_size=6,
+                min_size=4,
+            )
+
+        # 4. Cursor cell with translucent ghost tile preview.
         cx, cy = sim.edit_cursor
         if sim.body:
-            cam_x = int(sim.cam_x)
-            cam_y = int(sim.cam_y)
-            vs = self._vs
-            tw = TILE * vs
             rx = int(cx * tw - cam_x * vs)
             ry = int(cy * tw - cam_y * vs)
             blocked = (cx, cy) in sim.edit_reserved_cells()
+            if not blocked:
+                try:
+                    ghost_tile = self._fid_fit(sim, f"tiles/{pal}_{tile}.png", (tw, tw)).copy()
+                    ghost_tile.set_alpha(150)
+                    surf.blit(ghost_tile, (rx, ry))
+                except Exception:
+                    pass
             cursor_color = PALETTE["red"] if blocked else PALETTE["bright_green"]
             pygame.draw.rect(surf, cursor_color, (rx, ry, tw, tw), vs)
             if fid != "sixteen-bit":
-                overlay = self._solid_overlay((tw, tw), (247, 118, 142, 82) if blocked else (158, 206, 106, 60))
+                overlay = self._solid_overlay((tw, tw), (247, 118, 142, 82) if blocked else (158, 206, 106, 48))
                 surf.blit(overlay, (rx, ry))
             if blocked:
                 pygame.draw.line(surf, cursor_color, (rx + 3 * vs, ry + 3 * vs), (rx + tw - 3 * vs, ry + tw - 3 * vs), max(1, vs))
@@ -3742,15 +4630,15 @@ class Renderer:
         self.wrapped_text(
             surf,
             spec.boss.converted_line,
-            (46, 67, 228, 34),
+            (46, 63, 228, 24),
             PALETTE["fg"],
-            max_lines=4,
+            max_lines=3,
             logical_size=7,
         )
         self.fit_text(
             surf,
             f"SCORE {sim.chapter_tally_score():07d}   PENGUINS {sim.chapter_tally_penguins():02d}",
-            (46, 105, 228, 12),
+            (46, 87, 228, 11),
             PALETTE["yellow"],
             align="center",
             max_size=9,
@@ -3758,13 +4646,43 @@ class Renderer:
         )
         if not sim.chapter_complete_ready():
             return
+        grade, rank_title = sim.chapter_rank()
+        rank_color = (
+            PALETTE["yellow"]
+            if grade.startswith("S")
+            else (LIME_MARK if grade == "A" else (SHIFT_CYAN if grade == "B" else PALETTE["fg"]))
+        )
+        highlights = [f"RANK {grade} · {rank_title}"]
+        if sim.best_combo >= 2:
+            highlights.append(f"PEAK x{sim.best_combo}")
+        if sim.rebuttals:
+            highlights.append(f"PARRIES {sim.rebuttals}")
+        if sim.close_calls:
+            highlights.append(f"DODGES {sim.close_calls}")
+        self.fit_text(
+            surf,
+            "   ".join(highlights),
+            (38, 100, 244, 10),
+            rank_color,
+            align="center",
+            max_size=7,
+            min_size=5,
+            bold=True,
+        )
+        self.fit_text(surf, f"{sim.rank_points} PTS", (38, 111, 48, 10), SHIFT_CYAN, max_size=7, min_size=5)
+        for i, mark in enumerate(MEDALS):
+            x = 88 + 43*i
+            earned = mark in sim.mastery_medals
+            surf.blit(medal_art(mark, self._vs, earned), self._lp(x, 111))
+            self.fit_text(surf, mark, (x+11, 111, 31, 10), LIME_MARK if earned else (145, 151, 177),
+                          max_size=6, min_size=5, bold=earned)
         jump = self._binding_pair(sim, "jump")
         action = self._binding_pair(sim, "action")
         turn = self._binding_pair(sim, "turn")
         self.fit_text(
             surf,
-            f"{jump} credits   {action} save",
-            (46, 121, 228, 11),
+            sim.save_notice if sim.save_notice_ticks else f"{jump} credits   {action} save",
+            (46, 122, 228, 10),
             PALETTE["fg"],
             align="center",
             max_size=8,
@@ -3772,12 +4690,8 @@ class Renderer:
         )
         self.fit_text(
             surf,
-            (
-                "NATIVE BUILD HAS DEVELOPMENT CHAPTERS"
-                if sim.web_chapter_one
-                else f"{turn} {'CONTINUE DEVELOPMENT CHAPTERS' if sim.chapter_index == 0 else 'RETURN TO ROUTE MAP'}"
-            ),
-            (42, 134, 236, 11),
+            sim.chapter_continue_hint or f"{turn} RETURN TO ROUTE MAP",
+            (42, 134, 236, 10),
             PALETTE["accent"],
             align="center",
             max_size=8,
@@ -3825,7 +4739,14 @@ class Renderer:
         self._panel(surf, (38, 32, 244, 116), fill=(12, 8, 14))
         self.fit_text(surf, "BS METER MAXED", (52, 49, 216, 18), PALETTE["accent"], align="center", max_size=13, min_size=8, bold=True)
         self.fit_text(surf, "The argument overloaded. Nobody was deleted.", (52, 76, 216, 12), PALETTE["fg"], align="center", max_size=8, min_size=6)
-        self.fit_text(surf, "Retry from the last checkpoint. Score -100.", (52, 94, 216, 12), PALETTE["yellow"], align="center", max_size=8, min_size=6)
+        if sim.boss_checkpoint:
+            destination = "Boss gate   /   Fresh encounter"
+        elif sim._field_landing():
+            destination = f"Field checkpoint   /   Tile {sim.rest_stops[sim.map_index][0]}"
+        else:
+            destination = "Map entrance"
+        self.fit_text(surf, f"{destination}   /   -{min(100, sim.score)} pts", (52, 94, 216, 12),
+                      PALETTE["yellow"], align="center", max_size=8, min_size=6)
         jump = self._binding_pair(sim, "jump")
         interact = self._binding_pair(sim, "interact")
         self.fit_text(

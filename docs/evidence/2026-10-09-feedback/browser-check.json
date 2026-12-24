@@ -1,0 +1,45 @@
+{
+  "date": "2026-10-09",
+  "baseCommit": "1e3e8db",
+  "workingTreeChanges": true,
+  "browser": "Codex Chromium in-app browser",
+  "preview": "http://127.0.0.1:8865/play/",
+  "checks": {
+    "installerReport": true,
+    "gameplayTileContext": true,
+    "keyboardEscapeClose": true,
+    "githubLoginWithDraftQuery": true,
+    "signedInIssueSubmission": "not attempted",
+    "downloadUI": "prepared report; browser automation download event timed out; payload verified by Node unit harness",
+    "startupWaitsForConfirmation": true,
+    "startupFeedbackTick": 0,
+    "startupFreshEnterDoesNotSubmitGreeter": true,
+    "startupClickDoesNotSubmitGreeter": true
+  },
+  "creditsPause": {
+    "before": {
+      "capturedUTC": "2026-10-09T18:51:22+00:00",
+      "tick": 1802,
+      "creditsSeconds": 8.88
+    },
+    "afterResumeAndImmediateReport": {
+      "capturedUTC": "2026-10-09T18:51:40+00:00",
+      "tick": 1803,
+      "creditsSeconds": 8.88
+    }
+  },
+  "seedSelection": {
+    "presets": [
+      "fork-in-the-road",
+      "penguin-parade"
+    ],
+    "generated": [
+      "omega-f49192b8948f",
+      "omega-ad54116e5177"
+    ],
+    "reviewBeforeContinue": true,
+    "confirmationMatches": true,
+    "installationCompleted": true,
+    "finalBuildFeedbackSeed": "omega-e6fff42c1178"
+  }
+}

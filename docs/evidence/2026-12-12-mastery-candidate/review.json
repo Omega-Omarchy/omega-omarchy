@@ -1,0 +1,985 @@
+{
+  "generator": "3.20.0",
+  "campaigns": [
+    {
+      "seed": "fork-in-the-road",
+      "worldIdentity": "sha256:ac54ad65fb426443b02966db3f7f62da7e523a34193925a7093891cb3406a76a",
+      "parry": false,
+      "complete": true,
+      "ticks": 73658,
+      "retries": {},
+      "saveRestores": 5,
+      "openings": [
+        {
+          "boss": "package-bureaucrat",
+          "releases": 3
+        },
+        {
+          "boss": "dependency-hydra",
+          "releases": 3
+        },
+        {
+          "boss": "distro-commander",
+          "releases": 3
+        },
+        {
+          "boss": "garden-gatekeeper",
+          "releases": 3
+        },
+        {
+          "boss": "singularity",
+          "releases": 3
+        },
+        {
+          "boss": "goliath-cyborg-penguin",
+          "releases": 3
+        },
+        {
+          "boss": "goliath",
+          "releases": 3
+        }
+      ],
+      "chapters": [
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 5079,
+          "job": false,
+          "chapterScore": 4269,
+          "bestCombo": 5,
+          "rebuttals": 0,
+          "closeCalls": 1
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 8482,
+          "job": false,
+          "chapterScore": 7192,
+          "bestCombo": 6,
+          "rebuttals": 0,
+          "closeCalls": 2
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 5685,
+          "job": false,
+          "chapterScore": 5055,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 0
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 7035,
+          "job": false,
+          "chapterScore": 5865,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 4
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 8635,
+          "job": false,
+          "chapterScore": 7435,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 2
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 13310,
+          "job": false,
+          "chapterScore": 12590,
+          "bestCombo": 3,
+          "rebuttals": 0,
+          "closeCalls": 1
+        }
+      ]
+    },
+    {
+      "seed": "omega-fixture-1",
+      "worldIdentity": "sha256:b3c24bb2f4f0ee99f7a10503771b734aee9aa17587fdb577c7ce6a03c23ecbaa",
+      "parry": false,
+      "complete": true,
+      "ticks": 80596,
+      "retries": {},
+      "saveRestores": 5,
+      "openings": [
+        {
+          "boss": "package-bureaucrat",
+          "releases": 3
+        },
+        {
+          "boss": "dependency-hydra",
+          "releases": 3
+        },
+        {
+          "boss": "distro-commander",
+          "releases": 3
+        },
+        {
+          "boss": "garden-gatekeeper",
+          "releases": 2
+        },
+        {
+          "boss": "singularity",
+          "releases": 3
+        },
+        {
+          "boss": "goliath-cyborg-penguin",
+          "releases": 3
+        },
+        {
+          "boss": "goliath",
+          "releases": 3
+        }
+      ],
+      "chapters": [
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 7225,
+          "job": false,
+          "chapterScore": 6295,
+          "bestCombo": 5,
+          "rebuttals": 0,
+          "closeCalls": 3
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 8310,
+          "job": false,
+          "chapterScore": 7710,
+          "bestCombo": 5,
+          "rebuttals": 0,
+          "closeCalls": 0
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 6810,
+          "job": false,
+          "chapterScore": 6030,
+          "bestCombo": 3,
+          "rebuttals": 0,
+          "closeCalls": 2
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "JOB",
+            "RESOLVE"
+          ],
+          "gradePoints": 11154,
+          "job": true,
+          "chapterScore": 9234,
+          "bestCombo": 6,
+          "rebuttals": 0,
+          "closeCalls": 5
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 9510,
+          "job": false,
+          "chapterScore": 7650,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 3
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 16414,
+          "job": false,
+          "chapterScore": 14284,
+          "bestCombo": 6,
+          "rebuttals": 0,
+          "closeCalls": 1
+        }
+      ]
+    },
+    {
+      "seed": "penguin-parade",
+      "worldIdentity": "sha256:2af7aed2ca240ed143d4eb24b53a6d5ff724782f15445d6168af76771654f31e",
+      "parry": false,
+      "complete": true,
+      "ticks": 77483,
+      "retries": {},
+      "saveRestores": 5,
+      "openings": [
+        {
+          "boss": "package-bureaucrat",
+          "releases": 3
+        },
+        {
+          "boss": "dependency-hydra",
+          "releases": 3
+        },
+        {
+          "boss": "distro-commander",
+          "releases": 3
+        },
+        {
+          "boss": "garden-gatekeeper",
+          "releases": 2
+        },
+        {
+          "boss": "singularity",
+          "releases": 3
+        },
+        {
+          "boss": "goliath-cyborg-penguin",
+          "releases": 3
+        },
+        {
+          "boss": "goliath",
+          "releases": 3
+        }
+      ],
+      "chapters": [
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 6410,
+          "job": false,
+          "chapterScore": 5810,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 2
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 6450,
+          "job": false,
+          "chapterScore": 5610,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 1
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 9621,
+          "job": false,
+          "chapterScore": 7881,
+          "bestCombo": 8,
+          "rebuttals": 0,
+          "closeCalls": 3
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "JOB",
+            "RESOLVE"
+          ],
+          "gradePoints": 11625,
+          "job": true,
+          "chapterScore": 9825,
+          "bestCombo": 9,
+          "rebuttals": 0,
+          "closeCalls": 2
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 7075,
+          "job": false,
+          "chapterScore": 5995,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 0
+        },
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 15260,
+          "job": false,
+          "chapterScore": 13910,
+          "bestCombo": 5,
+          "rebuttals": 0,
+          "closeCalls": 0
+        }
+      ]
+    },
+    {
+      "seed": "fork-in-the-road",
+      "worldIdentity": "sha256:ac54ad65fb426443b02966db3f7f62da7e523a34193925a7093891cb3406a76a",
+      "parry": true,
+      "complete": true,
+      "ticks": 70766,
+      "retries": {},
+      "saveRestores": 5,
+      "openings": [
+        {
+          "boss": "package-bureaucrat",
+          "releases": 1
+        },
+        {
+          "boss": "dependency-hydra",
+          "releases": 2
+        },
+        {
+          "boss": "distro-commander",
+          "releases": 3
+        },
+        {
+          "boss": "garden-gatekeeper",
+          "releases": 1
+        },
+        {
+          "boss": "singularity",
+          "releases": 1
+        },
+        {
+          "boss": "goliath-cyborg-penguin",
+          "releases": 1
+        },
+        {
+          "boss": "goliath",
+          "releases": 3
+        }
+      ],
+      "chapters": [
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 6634,
+          "job": false,
+          "chapterScore": 5374,
+          "bestCombo": 5,
+          "rebuttals": 3,
+          "closeCalls": 1
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 9171,
+          "job": false,
+          "chapterScore": 7371,
+          "bestCombo": 7,
+          "rebuttals": 3,
+          "closeCalls": 1
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 7459,
+          "job": false,
+          "chapterScore": 6309,
+          "bestCombo": 5,
+          "rebuttals": 2,
+          "closeCalls": 0
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 9024,
+          "job": false,
+          "chapterScore": 6754,
+          "bestCombo": 7,
+          "rebuttals": 4,
+          "closeCalls": 3
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 9996,
+          "job": false,
+          "chapterScore": 8336,
+          "bestCombo": 5,
+          "rebuttals": 2,
+          "closeCalls": 1
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 18975,
+          "job": false,
+          "chapterScore": 15645,
+          "bestCombo": 9,
+          "rebuttals": 9,
+          "closeCalls": 0
+        }
+      ]
+    },
+    {
+      "seed": "omega-fixture-1",
+      "worldIdentity": "sha256:b3c24bb2f4f0ee99f7a10503771b734aee9aa17587fdb577c7ce6a03c23ecbaa",
+      "parry": true,
+      "complete": true,
+      "ticks": 74296,
+      "retries": {},
+      "saveRestores": 5,
+      "openings": [
+        {
+          "boss": "package-bureaucrat",
+          "releases": 1
+        },
+        {
+          "boss": "dependency-hydra",
+          "releases": 2
+        },
+        {
+          "boss": "distro-commander",
+          "releases": 2
+        },
+        {
+          "boss": "garden-gatekeeper",
+          "releases": 1
+        },
+        {
+          "boss": "singularity",
+          "releases": 2
+        },
+        {
+          "boss": "goliath-cyborg-penguin",
+          "releases": 1
+        },
+        {
+          "boss": "goliath",
+          "releases": 1
+        }
+      ],
+      "chapters": [
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 6985,
+          "job": false,
+          "chapterScore": 6055,
+          "bestCombo": 5,
+          "rebuttals": 0,
+          "closeCalls": 3
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 9732,
+          "job": false,
+          "chapterScore": 8402,
+          "bestCombo": 6,
+          "rebuttals": 2,
+          "closeCalls": 1
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 10454,
+          "job": false,
+          "chapterScore": 8624,
+          "bestCombo": 6,
+          "rebuttals": 3,
+          "closeCalls": 1
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "JOB",
+            "RESOLVE"
+          ],
+          "gradePoints": 19517,
+          "job": true,
+          "chapterScore": 14557,
+          "bestCombo": 9,
+          "rebuttals": 14,
+          "closeCalls": 3
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 11273,
+          "job": false,
+          "chapterScore": 8843,
+          "bestCombo": 5,
+          "rebuttals": 3,
+          "closeCalls": 3
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 21278,
+          "job": false,
+          "chapterScore": 16788,
+          "bestCombo": 9,
+          "rebuttals": 10,
+          "closeCalls": 1
+        }
+      ]
+    },
+    {
+      "seed": "penguin-parade",
+      "worldIdentity": "sha256:2af7aed2ca240ed143d4eb24b53a6d5ff724782f15445d6168af76771654f31e",
+      "parry": true,
+      "complete": true,
+      "ticks": 75217,
+      "retries": {},
+      "saveRestores": 5,
+      "openings": [
+        {
+          "boss": "package-bureaucrat",
+          "releases": 1
+        },
+        {
+          "boss": "dependency-hydra",
+          "releases": 1
+        },
+        {
+          "boss": "distro-commander",
+          "releases": 1
+        },
+        {
+          "boss": "garden-gatekeeper",
+          "releases": 1
+        },
+        {
+          "boss": "singularity",
+          "releases": 1
+        },
+        {
+          "boss": "goliath-cyborg-penguin",
+          "releases": 3
+        },
+        {
+          "boss": "goliath",
+          "releases": 1
+        }
+      ],
+      "chapters": [
+        {
+          "rank": "A",
+          "medals": [
+            "RESOLVE"
+          ],
+          "gradePoints": 6520,
+          "job": false,
+          "chapterScore": 5920,
+          "bestCombo": 4,
+          "rebuttals": 0,
+          "closeCalls": 2
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 8223,
+          "job": false,
+          "chapterScore": 6723,
+          "bestCombo": 5,
+          "rebuttals": 3,
+          "closeCalls": 0
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 11735,
+          "job": false,
+          "chapterScore": 9305,
+          "bestCombo": 9,
+          "rebuttals": 3,
+          "closeCalls": 0
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "JOB",
+            "RESOLVE"
+          ],
+          "gradePoints": 12965,
+          "job": true,
+          "chapterScore": 10905,
+          "bestCombo": 9,
+          "rebuttals": 1,
+          "closeCalls": 3
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 8480,
+          "job": false,
+          "chapterScore": 7000,
+          "bestCombo": 4,
+          "rebuttals": 2,
+          "closeCalls": 0
+        },
+        {
+          "rank": "S",
+          "medals": [
+            "REFLEX",
+            "RESOLVE"
+          ],
+          "gradePoints": 17410,
+          "job": false,
+          "chapterScore": 15310,
+          "bestCombo": 5,
+          "rebuttals": 3,
+          "closeCalls": 0
+        }
+      ]
+    }
+  ],
+  "stagedClimbs": [
+    {
+      "seed": "fork-in-the-road",
+      "ticks": [
+        103,
+        75,
+        73,
+        92,
+        75
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "penguin-parade",
+      "ticks": [
+        94,
+        56,
+        101,
+        129,
+        131
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "omega-fixture-1",
+      "ticks": [
+        103,
+        132,
+        64,
+        92,
+        75
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-3",
+      "ticks": [
+        56,
+        66,
+        92,
+        54,
+        103
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-4",
+      "ticks": [
+        94,
+        131,
+        92,
+        101,
+        122
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-5",
+      "ticks": [
+        131,
+        132,
+        101,
+        101,
+        131
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-6",
+      "ticks": [
+        75,
+        75,
+        129,
+        101,
+        103
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-7",
+      "ticks": [
+        94,
+        75,
+        86,
+        92,
+        75
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-8",
+      "ticks": [
+        66,
+        75,
+        86,
+        64,
+        75
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-9",
+      "ticks": [
+        103,
+        103,
+        129,
+        73,
+        94
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-10",
+      "ticks": [
+        103,
+        103,
+        92,
+        129,
+        103
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-11",
+      "ticks": [
+        94,
+        94,
+        352,
+        64,
+        131
+      ],
+      "debates": 1
+    },
+    {
+      "seed": "circuit-12",
+      "ticks": [
+        132,
+        66,
+        101,
+        73,
+        103
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-13",
+      "ticks": [
+        94,
+        59,
+        54,
+        54,
+        56
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-14",
+      "ticks": [
+        103,
+        131,
+        94,
+        129,
+        94
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-15",
+      "ticks": [
+        94,
+        103,
+        54,
+        92,
+        75
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-16",
+      "ticks": [
+        103,
+        94,
+        92,
+        92,
+        66
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-17",
+      "ticks": [
+        94,
+        103,
+        129,
+        101,
+        75
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-18",
+      "ticks": [
+        132,
+        103,
+        92,
+        64,
+        103
+      ],
+      "debates": 0
+    },
+    {
+      "seed": "circuit-19",
+      "ticks": [
+        132,
+        75,
+        54,
+        129,
+        66
+      ],
+      "debates": 0
+    }
+  ],
+  "archives": {
+    "bootstrap": {
+      "bytes": 29237027,
+      "file": "packs/bootstrap-2e27df7fe6a639830cc909e71054803d04358585f1fdf55475e6f55a281c290e.zip",
+      "sha256": "2e27df7fe6a639830cc909e71054803d04358585f1fdf55475e6f55a281c290e"
+    },
+    "packs": {
+      "cast-high": {
+        "bytes": 3581652,
+        "file": "packs/cast-high-5178c328c7a5028d44aa6a303378b0796f6f123c9d0c87456ede4f4477d4e043.zip",
+        "sha256": "5178c328c7a5028d44aa6a303378b0796f6f123c9d0c87456ede4f4477d4e043"
+      },
+      "cast-sixteen-bit": {
+        "bytes": 1875492,
+        "file": "packs/cast-sixteen-bit-eb7bcfb4d936cf0979fdb41b38bdc77864c950a93fea3a3816c15d520a96c4bd.zip",
+        "sha256": "eb7bcfb4d936cf0979fdb41b38bdc77864c950a93fea3a3816c15d520a96c4bd"
+      },
+      "cast-ultra": {
+        "bytes": 5222083,
+        "file": "packs/cast-ultra-08148cdb43105a1300c60562fb252322e6380eeaa1f3684412384eb376c2cb48.zip",
+        "sha256": "08148cdb43105a1300c60562fb252322e6380eeaa1f3684412384eb376c2cb48"
+      },
+      "cow": {
+        "bytes": 6095750,
+        "file": "packs/cow-62e74040a8f1f0150ac48d55a434b25deec6e8a8a51710daafca5b6ad6b3ddf5.zip",
+        "sha256": "62e74040a8f1f0150ac48d55a434b25deec6e8a8a51710daafca5b6ad6b3ddf5"
+      },
+      "credits-roll": {
+        "bytes": 5961243,
+        "file": "packs/credits-roll-c9dcda120b8205f3ded5e00faf0a0f8a7a651e1bfccfbd6988bee2bc04a45d2c.zip",
+        "sha256": "c9dcda120b8205f3ded5e00faf0a0f8a7a651e1bfccfbd6988bee2bc04a45d2c"
+      },
+      "front": {
+        "bytes": 8649848,
+        "file": "packs/front-d89264145246703a2ac3a6503b8cb6094bbb696671ed82b013053442a571ebd0.zip",
+        "sha256": "d89264145246703a2ac3a6503b8cb6094bbb696671ed82b013053442a571ebd0"
+      },
+      "garden": {
+        "bytes": 5285515,
+        "file": "packs/garden-0a3b25d1247f0727c87582bca6a2b1b2c1eeb2c29375d5a68079f605af09eb6c.zip",
+        "sha256": "0a3b25d1247f0727c87582bca6a2b1b2c1eeb2c29375d5a68079f605af09eb6c"
+      },
+      "goliath": {
+        "bytes": 4854528,
+        "file": "packs/goliath-3d0b7d442390551681970a2bafd4a82033775cbfe908180fef0d5aabece379f1.zip",
+        "sha256": "3d0b7d442390551681970a2bafd4a82033775cbfe908180fef0d5aabece379f1"
+      },
+      "singularity": {
+        "bytes": 5770875,
+        "file": "packs/singularity-afcb59c0a08f3647069a51009bf5749140e73a1616acbff979f2bb789600ec26.zip",
+        "sha256": "afcb59c0a08f3647069a51009bf5749140e73a1616acbff979f2bb789600ec26"
+      },
+      "wilderness": {
+        "bytes": 6357965,
+        "file": "packs/wilderness-8f88b11e6f51ce75dfb8aeae399e392e2bb65adbb8872574217e89a644afe48d.zip",
+        "sha256": "8f88b11e6f51ce75dfb8aeae399e392e2bb65adbb8872574217e89a644afe48d"
+      }
+    }
+  }
+}

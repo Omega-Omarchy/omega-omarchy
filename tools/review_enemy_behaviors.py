@@ -7,6 +7,7 @@ import shutil
 import zipfile
 from omega_omarchy.generation import generate_world
 from enemy_encounter_lab import CHOICES
+from omega_omarchy.web_build import open_game_archive
 
 
 def build(game, out):
@@ -30,8 +31,8 @@ document.getElementById('cover').onchange=function(){window.enemyCover=this.chec
 document.getElementById('restart').onclick=()=>{window.enemyRestart++;focusGame();};
 document.getElementById('pause').onclick=function(){window.enemyPaused=!window.enemyPaused;this.textContent=window.enemyPaused?'Resume':'Pause';focusGame();};
 setInterval(()=>{document.getElementById('enemy-status').textContent=window.enemyStatus;if(window.enemyReport){const r=JSON.parse(window.enemyReport),o=document.getElementById('enemy-report');o.textContent='Render '+r.render.medianMs+' ms (p95 '+r.render.p95Ms+') | Simulation '+r.simulation.medianMs+' ms (p95 '+r.simulation.p95Ms+') | '+r.frames+' frames';o.title=window.enemyReport;}},250);</script>'''.replace('OPTIONS', options)
-    (out/'index.html').write_text(page)
-    with zipfile.ZipFile(game/'omega-omarchy.apk') as source, zipfile.ZipFile(out/'omega-omarchy.apk','w',zipfile.ZIP_STORED) as target:
+    with open_game_archive(game) as (source, bootstrap), zipfile.ZipFile(out/'omega-omarchy.apk','w',zipfile.ZIP_STORED) as target:
+        (out/'index.html').write_text(page.replace(bootstrap, "omega-omarchy.apk"))
         for info in source.infolist():
             if info.filename != 'assets/main.py':
                 target.writestr(info,source.read(info.filename))

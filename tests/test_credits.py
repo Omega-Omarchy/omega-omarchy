@@ -111,6 +111,25 @@ def test_manifest_is_reproducible_and_contains_every_pinned_name_and_accepted_ca
     assert [name for row in first["rows"] if row.get("compact") for name in row["names"]] == [name.upper() for name in extended]
 
 
+def test_generated_cast_contains_actors_once_and_every_conversion_pose_exists():
+    manifest = compile_credits()
+    root = Path(__file__).resolve().parents[1]
+    mobs = [mob for card in manifest["castCards"] if card["kind"] == "mobs" for mob in card["cast"]]
+    ids = [mob["id"] for mob in mobs]
+    assert len(ids) == len(set(ids))
+    assert {"cache-gremlin", "justice-signaler", "detractabot", "garden-glitch"} <= set(ids)
+    assert all("-frame-" not in identity and not identity.endswith(("-converted", "-left", "-right"))
+               for identity in ids)
+    for fidelity in ("sixteen-bit", "high", "ultra"):
+        for identity in ids:
+            for suffix in ("", "-converted"):
+                assert (root / "assets/fidelity" / fidelity / "enemies" / f"{identity}{suffix}.png").is_file()
+    cast_seconds = sum(card["seconds"] for card in manifest["castCards"])
+    audio = json.loads((root / "assets/audio/audio-manifest.json").read_text())
+    assert cast_seconds < min(audio["cues"]["credits-theme"]["durations"].values())
+    assert sum(row.get("role") == "CACHE GREMLIN" for row in manifest["rows"]) == 1
+
+
 def test_omacom_foundation_snapshot_is_not_stale():
     """Unlike Git-derived credits, the foundation/patrons roster is a hand-copied
     snapshot of external pages (see omacom-foundation.json's `sources`). Nothing
@@ -513,8 +532,11 @@ def test_patron_compaction_absorbs_credit_growth_without_changing_other_type(stu
     from omega_omarchy import credits_render
     _, renderer = studio
     manifest = copy.deepcopy(credit_manifest())
-    # Start with enough slack to exercise the unchanged 8px default.
-    manifest["music"]["duration"] += 12
+    # Give the live roster enough time for the 8px default plus a small
+    # margin, even as public membership grows between releases.
+    probe = credits_render.CreditsRenderer(renderer)
+    full_height = sum(probe.measure_row(row, "David")[1] for row in manifest["rows"])
+    manifest["music"]["duration"] = (full_height + 105) / ROLL_TARGET_SPEED + 12
     monkeypatch.setattr(credits_render, "credit_manifest", lambda: manifest)
     first, first_height = credits_render.CreditsRenderer(renderer).layout("David")
     assert {row["fontSize"] for _, _, row in first if row.get("compact")} == {8}
@@ -628,7 +650,7 @@ def test_starring_first_pixel_and_later_roll_keep_the_original_music_frames(stud
         assert offsets[:181] == [start] * 181
         assert all(b >= a for a, b in zip(offsets, offsets[1:]))
         epsilon = .0001
-        speed = (height + 105) / credit_manifest()["music"]["duration"]
+        speed = 7446 / 429.863991  # Original opening, independent of the patron count.
         end = roll_opening_offset(opening["join"], height, start, opening["join"])
         near_end = roll_opening_offset(opening["join"] - epsilon, height, start, opening["join"])
         assert (end - near_end) / epsilon == pytest.approx(speed, abs=.01)
@@ -640,10 +662,12 @@ def test_fallback_letters_share_the_primary_baseline_without_clipping(studio):
     credits = CreditsRenderer(renderer)
     for scale in (1, 2, 3):
         for size in (6.5, 7, 8, 11):
-            main, fallback = credits.font(size, scale), credits.fallback_font(size, scale)
-            shift = main.get_ascent() - fallback.get_ascent()
-            assert shift >= 0
+            main = credits.font(size, scale)
             for letter in credits._PRIMARY_FONT_GAPS:
+                fallback = credits._char_font(letter, size, scale)
+                assert fallback is not main
+                shift = main.get_ascent() - fallback.get_ascent()
+                assert shift >= 0
                 image = credits._render_text("A" + letter + "B", size, scale, (255, 255, 255))
                 glyphs = [font.render(ch, True, "white") for font, ch in ((main, "A"), (fallback, letter), (main, "B"))]
                 expected = pygame.Surface(image.get_size())
@@ -673,9 +697,9 @@ def test_patron_culling_matches_unculled_pixels_at_every_detail(studio, size):
             credits.draw_row(actual, row, top)
             credits._roll_text = False
             y = top
-            for grid, count in zip(row["grid"], row["gridLineCounts"]):
+            for grid, count, width in zip(row["grid"], row["gridLineCounts"], row["gridWidths"]):
                 for col, lines in enumerate(grid):
-                    x = 18 + (284 / row["columnCount"]) * (col + .5)
+                    x = 18 + width * (col + .5)
                     for i, line in enumerate(lines):
                         credits.text(expected, line, x, y + i * row["lineHeight"], size)
                 y += count * row["lineHeight"]
@@ -694,12 +718,13 @@ def test_patron_compaction_has_a_legible_floor_and_wraps_long_names(studio, monk
     assert (height + 105) / 100 > ROLL_TARGET_SPEED  # floor wins over target
     for _, row_height, row in entries:
         assert row["fontSize"] == min(PATRON_FONT_SIZES)
-        col_width = 284 / row["columnCount"]
         flat_wrapped = [lines for grid_row in row["grid"] for lines in grid_row]
+        assert len(flat_wrapped) == len(row["names"])
         for original, lines in zip(row["names"], flat_wrapped):
             assert "".join("".join(lines).split()) == "".join(original.split())
-            assert all(r.font(row["fontSize"], 4).size(line)[0] <= (col_width - 4) * 4 for line in lines)
-        for grid_row, line_count in zip(row["grid"], row["gridLineCounts"]):
+        for grid_row, line_count, width in zip(row["grid"], row["gridLineCounts"], row["gridWidths"]):
+            assert width * len(grid_row) <= 284
+            assert all(r._measure_text(line, row["fontSize"], 4) <= (width - 4) * 4 for lines in grid_row for line in lines)
             assert line_count == max(len(lines) for lines in grid_row)
         assert row_height >= sum(row["gridLineCounts"]) * row["lineHeight"]
     for scale in (1, 2, 3):

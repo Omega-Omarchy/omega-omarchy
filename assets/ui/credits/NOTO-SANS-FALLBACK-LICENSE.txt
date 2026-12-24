@@ -4,6 +4,11 @@ credits-sans.otf font does not include a glyph for (this only affects a
 handful of real contributor names in the credit roll).
 
 Copyright 2015 Google LLC. All Rights Reserved.
+
+credits-tc.otf (Omega Credits TC) is a three-glyph subset of Noto Sans CJK TC
+Regular for names in the public patron roster.
+Copyright 2014-2021 Adobe (http://www.adobe.com/).
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL

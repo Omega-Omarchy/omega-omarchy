@@ -1,0 +1,110 @@
+{
+  "before": {
+    "mixer": {
+      "scene": "credits",
+      "available": true,
+      "unlocked": true,
+      "fidelity": "ultra",
+      "cue": "credits-roll",
+      "deferred": "",
+      "error": "",
+      "settings": {
+        "masterVolume": 0.8,
+        "musicVolume": 0.65,
+        "effectsVolume": 0.8,
+        "uiVolume": 0.75,
+        "muted": false,
+        "captions": false
+      },
+      "attempt": {
+        "cue": "credits-roll",
+        "path": "/data/data/omega-omarchy/assets/assets/audio/sixteen-bit/music/credits-roll.ogg",
+        "result": true
+      },
+      "mixer": [
+        48000,
+        -16,
+        2
+      ],
+      "busy": true,
+      "position": 176649,
+      "volume": 0.421875
+    },
+    "contexts": [
+      {
+        "index": 0,
+        "state": "running",
+        "time": 176.92,
+        "sampleRate": 48000,
+        "rms": 0,
+        "peak": 0,
+        "outputs": []
+      },
+      {
+        "index": 1,
+        "state": "suspended",
+        "time": 0,
+        "sampleRate": 48000,
+        "rms": 0,
+        "peak": 0,
+        "outputs": [
+          "ScriptProcessorNode"
+        ]
+      }
+    ]
+  },
+  "after": {
+    "mixer": {
+      "scene": "credits",
+      "available": true,
+      "unlocked": true,
+      "fidelity": "ultra",
+      "cue": "credits-roll",
+      "deferred": "",
+      "error": "",
+      "settings": {
+        "masterVolume": 0.8,
+        "musicVolume": 0.65,
+        "effectsVolume": 0.8,
+        "uiVolume": 0.75,
+        "muted": false,
+        "captions": false
+      },
+      "attempt": {
+        "cue": "credits-roll",
+        "path": "/data/data/omega-omarchy/assets/assets/audio/sixteen-bit/music/credits-roll.ogg",
+        "result": true
+      },
+      "mixer": [
+        48000,
+        -16,
+        2
+      ],
+      "busy": true,
+      "position": 176051,
+      "volume": 0.421875
+    },
+    "contexts": [
+      {
+        "index": 0,
+        "state": "running",
+        "time": 176.59,
+        "sampleRate": 48000,
+        "rms": 0,
+        "peak": 0,
+        "outputs": []
+      },
+      {
+        "index": 1,
+        "state": "running",
+        "time": 176.55,
+        "sampleRate": 48000,
+        "rms": 0.050683,
+        "peak": 0.127491,
+        "outputs": [
+          "ScriptProcessorNode"
+        ]
+      }
+    ]
+  }
+}

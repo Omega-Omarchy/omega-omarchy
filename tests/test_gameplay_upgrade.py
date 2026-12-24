@@ -54,7 +54,7 @@ def test_side_item_is_a_projectile_and_awards_score_on_conversion():
     target = Entity(
         "enemy",
         int((cx + 42) // TILE),
-        int(cy // TILE),
+        int(cy // TILE) - 2,  # the airborne target lies on the Logic Bomb's rising arc
         extra={"hp": 2, "variant": "hydra-node", "home": int((cx + 42) // TILE), "dir": 1},
     )
     sim.entities = [target]
@@ -114,6 +114,7 @@ def test_new_sessions_default_to_ultra_and_crt_exposes_independent_controls():
         "reroll",
         "omega-code",
         "credits",
+        "feedback",
     )
     sim.scene = "pause"
     before_scanline = float(sim.settings["crt"]["scanline"])
@@ -508,8 +509,9 @@ def test_stage_selection_uses_powered_artifact_emblem_and_shorter_side_meter():
     meter.fill((0, 0, 0))
     renderer._vs = 1
     renderer._side_meter(meter, 3, 37, 100, 100, "BS", (255, 0, 0))
-    assert meter.get_at((3, 37 + 62))[:3] != (0, 0, 0)
-    assert meter.get_at((3, 37 + 63))[:3] == (0, 0, 0)
+    # Check the center because the new frame has transparent chamfered corners.
+    assert meter.get_at((7, 37 + 62))[:3] != (0, 0, 0)
+    assert meter.get_at((7, 37 + 63))[:3] == (0, 0, 0)
 
     renderer._fid_cur = "sixteen-bit"
     assert renderer._legible_text_color((100, 80, 60)) == (115, 92, 69)
@@ -590,7 +592,7 @@ def test_ladders_are_deferred_until_after_dynamic_platform_art():
     renderer._vs = 1
     renderer._iw, renderer._ih = 320, 180
     renderer._world(pygame.Surface((320, 180)), sim)
-    deck = next(index for index, rel in enumerate(calls) if rel.endswith("_=.png"))
+    deck = next(index for index, rel in enumerate(calls) if rel.endswith(("_=.png", "_deck-atlas.png")))
     ladder = next(index for index, rel in enumerate(calls) if rel.endswith("_L.png"))
     assert deck < ladder
     pygame.quit()

@@ -407,12 +407,13 @@ def test_animals_keep_their_frolic_and_reverse_patrol(variant):
     assert not sim.enemy_projectiles
 
 
-def test_warning_and_active_rendering_are_read_only_and_reuse_cached_stamp(monkeypatch):
+def test_warning_and_active_rendering_are_read_only_and_reuse_cached_stamp():
     import os
     os.environ.setdefault("SDL_VIDEODRIVER","dummy")
     os.environ.setdefault("SDL_AUDIODRIVER","dummy")
     import pygame
-    from omega_omarchy.enemy_visuals import attack, warning, _stamp
+    from omega_omarchy.enemy_visuals import attack, warning
+    from omega_omarchy.field_effects import _stamp_sprite, _stamp_target
     pygame.init();pygame.display.set_mode((320,180))
     for variant in ("cache-gremlin", "packet-wasp", "consensus-crier", "justice-signaler", "lint-launcher", *sorted(LASERS)):
         sim, actor = arena(variant)
@@ -430,14 +431,14 @@ def test_warning_and_active_rendering_are_read_only_and_reuse_cached_stamp(monke
         for shot in sim.enemy_projectiles:
             assert attack(surface,shot,(0,0),1)
         assert sim.enemy_projectiles==shots
-    stamp=dict(kind="stamp",x=100,y=30,ground_y=160,warning=24)
-    for scale in (2,3,4):
+    stamp = dict(kind="stamp", x=100, y=62, ground_y=160, warning=24, radius=10)
+    for scale in (1, 2, 3):
         surface=pygame.Surface((320*scale,180*scale))
         attack(surface,stamp,(0,0),scale)
-    warmed=_stamp.cache_info()
-    for scale in (2,3,4):
+    warmed = (_stamp_sprite.cache_info().misses, _stamp_target.cache_info().misses)
+    for scale in (1, 2, 3):
         attack(surface,stamp,(0,0),scale)
-    assert _stamp.cache_info().misses==warmed.misses
+    assert (_stamp_sprite.cache_info().misses, _stamp_target.cache_info().misses) == warmed
     pygame.quit()
 
 

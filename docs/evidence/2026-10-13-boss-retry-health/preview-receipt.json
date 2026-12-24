@@ -1,0 +1,9 @@
+{
+  "boss": "package-bureaucrat",
+  "beforeHp": 15.0,
+  "afterHp": 30.0,
+  "maximumHp": 30,
+  "fieldDamageAfter": 0.0,
+  "reentry": "closing",
+  "freshRpgEncounter": true
+}

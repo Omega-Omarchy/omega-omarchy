@@ -2,7 +2,7 @@
 
 MOBS = frozenset({"cache-gremlin", "packet-wasp", "lint-launcher", "garden-glitch",
                   "void-orbiter", "justice-signaler", "consensus-crier", "detractabot",
-                  "cow", "llama", "goliath-fragment"})
+                  "cow", "llama", "goliath-fragment", "firewall-sentinel", "linker-drone"})
 
 # Reviewed sheet orientations. Direction belongs to the actor, not the pose:
 # every frame in a sheet shares the same source-facing convention.
@@ -68,17 +68,19 @@ def mob_pose(variant, tick, *, extra=None, acting=None):
         phase = int(float(extra.get("home") or 0) * 7)
         return (0, 1, 0, 2)[((tick + phase) // 10) % 4]
     state = extra.get("attack_state")
+    if not extra.get("converted") and tick < int(extra.get("hit_react_until") or 0):
+        return 2
     if variant == "garden-glitch" and state in {"windup", "active", "recover"}:
         return ((1, 3, 2, 3) if state == "active" else (0, 1, 0, 2))[(tick // 5) % 4]
     if state == "windup":
         elapsed = int(extra.get("attack_duration", 1)) - int(extra.get("attack_ticks", 0))
         if variant in {"goliath-fragment", "void-orbiter"}:
             return min(3, elapsed * 4 // max(1, int(extra.get("attack_duration", 1))))
-        return 2 if variant == "cache-gremlin" else 1
+        return (2 if variant == "cache-gremlin" else 1) if elapsed * 3 >= int(extra.get("attack_duration", 1)) else 0
     if state == "active":
         return 3
     if state == "recover" and variant != "packet-wasp":
-        return 0
+        return 1 if int(extra.get("attack_ticks") or 0) % 12 >= 6 else 0
     behavior = str(extra.get("behavior") or "jump")
     if (_firing(extra)
             or behavior == "jump" and float(extra.get("offset_y") or 0) < -1):

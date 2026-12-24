@@ -1,0 +1,3 @@
+play: sources match workspace; entry compiles.
+corruption-boss-review-14: sources match workspace; entry compiles.
+corruption-retry-review-14: sources match workspace; entry compiles.

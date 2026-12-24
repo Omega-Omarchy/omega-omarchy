@@ -1,0 +1,11 @@
+{
+  "changed": [
+    "assets/fidelity/high/bosses/singularity-converted.png",
+    "assets/fidelity/high/bosses/singularity-defeated.png",
+    "assets/fidelity/sixteen-bit/bosses/singularity-converted.png",
+    "assets/fidelity/sixteen-bit/bosses/singularity-defeated.png",
+    "assets/fidelity/ultra/bosses/singularity-converted.png",
+    "assets/fidelity/ultra/bosses/singularity-defeated.png"
+  ],
+  "otherBossPosesUnchanged": 84
+}

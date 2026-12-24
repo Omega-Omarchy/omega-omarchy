@@ -18,7 +18,16 @@ simulation state. RPG actors still animate only during their own turns.
 | Packet Wasp | Gains altitude and roams a seven-tile-wide region. Three alert rays precede a 32-tick accelerating dive toward the committed target. It attempts one sting, then climbs back to cruising height with its wings still beating. Cover interrupts the dive; a low ceiling prevents ground-level attack launches. |
 | Void Orbiter | Hovers locally, charges through its poses for 40 ticks, then fires separate eye and stalk beams for 18 ticks. The two rays bracket the committed target and count as one damaging volley. |
 | Detractabot | Retains its current talking-point attack and companion redirection. It can redirect waves and cannonballs, but cannot capture a sustained beam or a falling stamp. |
-| Package Bureaucrat | Replaces the three falling forms with one rubber stamp. A fixed column is marked for 36 ticks before the stamp falls under gravity. The player can dodge after the target is committed. |
+| Package Bureaucrat | Targets the current position, leads the run, then drops two staggered stamps with space between. A clean sidestep on the first stamp opens early debate. |
+| Dependency Hydra | A broad fan splits into two branches, then narrows to a burst at different speeds. |
+| Distro Commissar | Low banners, split lanes and a high crossing reward changing stance. |
+| Garden Gatekeeper | Eight spokes give way to a two-level wall, then six offset spokes. |
+| Singularity | A seeking pair splits around a fast center shot, followed by a straight fan. |
+| Remote penguin | Aimed fish, a low shoal and a high crest. |
+| Goliath | A broad argument, a two-way echo off the arena walls and a tighter final fan. |
+
+The arena panel shows each pattern during windup. The [controls guide](controls.md)
+covers early debate and job rewards.
 
 Timing is in fixed 60 Hz simulation ticks. Preparation is harmless; aim is
 committed at the start of preparation. Shots begin at pose-specific points on

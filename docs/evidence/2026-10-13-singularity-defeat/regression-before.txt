@@ -1,0 +1,69 @@
+FFF.                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter[sixteen-bit] _
+
+fid = 'sixteen-bit'
+
+    @pytest.mark.parametrize("fid", FIDELITIES)
+    def test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter(fid):
+        folder = asset_dir() / "fidelity" / fid / "bosses"
+        defeated = Image.open(folder / "singularity-defeated.png").convert("RGBA")
+        # The collapsed body and loose armor are centered together. A fragment of
+        # the active pose used to appear alone within this otherwise clear gutter.
+        alpha = defeated.getchannel("A")
+>       assert alpha.crop((0, 0, defeated.width // 16, defeated.height)).getbbox() is None
+E       assert (1, 28, 3, 32) is None
+E        +  where (1, 28, 3, 32) = getbbox()
+E        +    where getbbox = <PIL.Image.Image image mode=L size=3x48 at 0x7998CE997410>.getbbox
+E        +      where <PIL.Image.Image image mode=L size=3x48 at 0x7998CE997410> = crop((0, 0, 3, 48))
+E        +        where crop = <PIL.Image.Image image mode=L size=48x48 at 0x7998CE9972F0>.crop
+
+tests/test_refinement.py:94: AssertionError
+___ test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter[high] ___
+
+fid = 'high'
+
+    @pytest.mark.parametrize("fid", FIDELITIES)
+    def test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter(fid):
+        folder = asset_dir() / "fidelity" / fid / "bosses"
+        defeated = Image.open(folder / "singularity-defeated.png").convert("RGBA")
+        # The collapsed body and loose armor are centered together. A fragment of
+        # the active pose used to appear alone within this otherwise clear gutter.
+        alpha = defeated.getchannel("A")
+>       assert alpha.crop((0, 0, defeated.width // 16, defeated.height)).getbbox() is None
+E       assert (1, 41, 4, 47) is None
+E        +  where (1, 41, 4, 47) = getbbox()
+E        +    where getbbox = <PIL.Image.Image image mode=L size=4x72 at 0x7998CBD97440>.getbbox
+E        +      where <PIL.Image.Image image mode=L size=4x72 at 0x7998CBD97440> = crop((0, 0, 4, 72))
+E        +        where crop = <PIL.Image.Image image mode=L size=72x72 at 0x7998CBD96AB0>.crop
+
+tests/test_refinement.py:94: AssertionError
+__ test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter[ultra] ___
+
+fid = 'ultra'
+
+    @pytest.mark.parametrize("fid", FIDELITIES)
+    def test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter(fid):
+        folder = asset_dir() / "fidelity" / fid / "bosses"
+        defeated = Image.open(folder / "singularity-defeated.png").convert("RGBA")
+        # The collapsed body and loose armor are centered together. A fragment of
+        # the active pose used to appear alone within this otherwise clear gutter.
+        alpha = defeated.getchannel("A")
+>       assert alpha.crop((0, 0, defeated.width // 16, defeated.height)).getbbox() is None
+E       assert (6, 75, 8, 81) is None
+E        +  where (6, 75, 8, 81) = getbbox()
+E        +    where getbbox = <PIL.Image.Image image mode=L size=8x128 at 0x7998CA1D1D30>.getbbox
+E        +      where <PIL.Image.Image image mode=L size=8x128 at 0x7998CA1D1D30> = crop((0, 0, 8, 128))
+E        +        where crop = <PIL.Image.Image image mode=L size=128x128 at 0x7998CA1D20C0>.crop
+
+tests/test_refinement.py:94: AssertionError
+=============================== warnings summary ===============================
+tests/test_refinement.py::test_singularity_atlas_cut_preserves_disconnected_defeat_parts
+  tests/test_refinement.py:113: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    colors = [rgb for *rgb, alpha in defeated.getdata() if alpha > 128]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_refinement.py::test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter[sixteen-bit]
+FAILED tests/test_refinement.py::test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter[high]
+FAILED tests/test_refinement.py::test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter[ultra]

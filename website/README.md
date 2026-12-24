@@ -6,9 +6,9 @@ Omarchy's Tokyo Night colors, the block wordmark, a pixel field, monospaced
 copy, large sans-serif headings, and a theme shortcut. The game copy is
 original. Attribution to the operating system stays visible in the footer.
 
-The site presents the actual launch scope: playable Chapter 1, a browser game,
-a Linux source build, three built-in characters, and an agent character kit.
-It does not advertise the five development chapters as a finished campaign.
+The initial release covered Chapter 1. The current site source accompanies
+the six-chapter browser build, the Linux source build, three built-in
+characters, and an agent character kit.
 
 ## Local build and preview
 

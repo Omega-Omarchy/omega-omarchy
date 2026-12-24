@@ -253,10 +253,11 @@ def verify(archive: Path, checksum: Path, *, require_clean: bool = False) -> dic
             or "limitless_library" in path.relative_to(root).as_posix()
             or "cryptography" in path.relative_to(root).as_posix()
             or "jsonschema" in path.relative_to(root).as_posix()
+            or path.name.startswith("_imagingmath.")
             or path.name in {".git", "OMEGA-OMARCHY-GAME-DESIGN.md", "ONE-SHOT-DEVELOPMENT-GOAL.md"}
         ]
         if forbidden:
-            raise ArtifactVerificationError(f"artifact contains private/source-only material: {forbidden}")
+            raise ArtifactVerificationError(f"artifact contains excluded material: {forbidden}")
         build_info = json.loads((root / "BUILD-INFO.json").read_text(encoding="utf-8"))
         dependencies = json.loads((root / "DEPENDENCIES.json").read_text(encoding="utf-8"))
         if build_info.get("artifactFormat") != ARTIFACT_FORMAT:

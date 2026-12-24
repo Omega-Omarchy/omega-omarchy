@@ -7,7 +7,7 @@ from bisect import bisect_right
 from collections import OrderedDict
 import pygame
 
-from .credits import FPS, PATRON_FONT_SIZES, ROLL_OPENING_HOLD, ROLL_TARGET_SPEED, cast_card, credit_manifest, roll_offset, roll_opening_offset
+from .credits import FPS, PATRON_FONT_SIZES, ROLL_OPENING_HOLD, ROLL_OPENING_SPEED, ROLL_TARGET_SPEED, cast_card, credit_manifest, roll_offset, roll_opening_offset
 
 WHITE = (255, 255, 255)
 
@@ -43,22 +43,26 @@ class CreditsRenderer:
             self.fonts[key] = pygame.font.Font(str(self.r.root / "ui/credits/credits-sans-fallback.ttf"), round(size * scale))
         return self.fonts[key]
 
-    # credits-sans.otf's cmap has no glyph for these five Latin Extended-A/B
-    # codepoints used by real contributor names (Roman Frołow, Barış
-    # Girişmen, Emir Beganović, ...), verified against the shipped .otf via
-    # fontTools' cmap. Detecting coverage at runtime through
+    # Verified against the pinned roster and the shipped fonts' cmaps.
+    # Detecting coverage at runtime through
     # pygame.font.Font.metrics() matched this ground truth exactly on the
     # native SDL_ttf build (a missing glyph reports an all-zero bounding
     # box there), but the web build rendered these letters blank instead of
     # falling back, which only happens if metrics() disagrees under
     # pygbag's WebAssembly SDL_ttf/FreeType. A fixed, verified set
     # sidesteps that per-platform font-backend inconsistency entirely.
-    _PRIMARY_FONT_GAPS = frozenset("ĆİŁŘŞ")
+    _TC_GLYPHS = frozenset("陳冠廷")
+    _PRIMARY_FONT_GAPS = frozenset("ĆĘİŁŘŞŠȚʙᴅᴛᴜ") | _TC_GLYPHS
 
     def _has_glyph(self, ch):
         return ch.isspace() or ch not in self._PRIMARY_FONT_GAPS
 
     def _char_font(self, ch, size, scale):
+        if ch in self._TC_GLYPHS:
+            key = ("tc", size, scale)
+            if key not in self.fonts:
+                self.fonts[key] = pygame.font.Font(str(self.r.root / "ui/credits/credits-tc.otf"), round(size * scale))
+            return self.fonts[key]
         return self.font(size, scale) if self._has_glyph(ch) else self.fallback_font(size, scale)
 
     def _fully_covered(self, text, size, scale):
@@ -195,8 +199,7 @@ class CreditsRenderer:
             starring = next((y for y, _, row in entries if row.get("text") == "STARRING"), None)
             opening = None
             if logo is not None and first_text is not None and starring is not None:
-                speed = (height + 105.0) / float(credit_manifest()["music"]["duration"])
-                join = max(0.0, (starring - 180 + 105) / speed)
+                join = max(0.0, (starring - 180 + 105) / ROLL_OPENING_SPEED)
                 image, mark_top = self._wordmark_image()
                 ink = image.get_bounding_rect()
                 center = (ink.y + ink.height / 2 - mark_top) / self.r._vs
@@ -215,6 +218,13 @@ class CreditsRenderer:
         fixed = [None if row.get("compact") and row["kind"] == "names" else self.measure_row(row, character) for row in rows]
         budget = float(manifest["music"]["duration"]) * ROLL_TARGET_SPEED - 105.0
         for size in PATRON_FONT_SIZES:
+            # Skip expensive wrapping passes when even one line per row
+            # cannot fit. This matters on the first frame in a browser.
+            if size != PATRON_FONT_SIZES[-1] and sum(
+                cached[1] if cached else math.ceil(len(row["names"]) / self._patron_columns(size)) * 11 * size / 8
+                for row, cached in zip(rows, fixed)
+            ) > budget:
+                continue
             measured = [cached if cached is not None else self.measure_row(row, character, name_size=size) for row, cached in zip(rows, fixed)]
             if sum(height for _, height in measured) <= budget:
                 break
@@ -254,10 +264,22 @@ class CreditsRenderer:
             ratio = name_size / 8
             row["fontSize"], row["lineHeight"] = name_size, 11 * ratio
             cols = self._patron_columns(name_size)
-            col_width = 284 / cols
             names = row["names"]
-            grid_rows = [names[i:i + cols] for i in range(0, len(names), cols)]
-            wrapped = [[self.wrap(name, col_width - 4, name_size) for name in grid_row] for grid_row in grid_rows]
+            wrapped, widths = [], []
+            index = 0
+            while index < len(names):
+                # Keep names in source order. Give a long name a wider
+                # column instead of adding a blank line to all its neighbors.
+                count = cols
+                if source.get("compact"):
+                    while count > 1 and any(self._measure_text(n, name_size, 4) > (284 / count - 4) * 4
+                                            for n in names[index:index + count]):
+                        count -= 1
+                width = 284 / count
+                widths.append(width)
+                wrapped.append([self.wrap(n, width - 4, name_size) for n in names[index:index + count]])
+                index += count
+            row["gridWidths"] = widths
             row["columnCount"] = cols
             row["grid"] = wrapped
             row["gridLineCounts"] = [max((len(w) for w in grid_row), default=1) for grid_row in wrapped]
@@ -287,8 +309,6 @@ class CreditsRenderer:
             for i, line in enumerate(row["columns"][0]): self.text(surf, line, 152, y + i * 11, 7, "right")
             for i, line in enumerate(row["columns"][1]): self.text(surf, line, 168, y + i * 11, 8, "left")
         elif kind == "names":
-            cols = row["columnCount"]
-            col_width = 284 / cols
             # One patron group can span many screens. Visit only its
             # visible rows, including font-height spill across the top edge.
             font_height = max(self.font(row["fontSize"], self.r._vs).get_height(),
@@ -300,6 +320,7 @@ class CreditsRenderer:
                 if cursor_y >= viewport:
                     break
                 grid_row = row["grid"][index]
+                col_width = row["gridWidths"][index]
                 for col, lines in enumerate(grid_row):
                     x = 18 + col_width * (col + 0.5)
                     for i, line in enumerate(lines):

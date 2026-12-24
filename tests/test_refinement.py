@@ -84,6 +84,40 @@ def test_bosses_have_distinct_active_and_visibly_lower_defeated_frames(fid):
         assert abs(boxes[2][3] - boxes[0][3]) <= 2, (boss, boxes)
 
 
+@pytest.mark.parametrize("fid", FIDELITIES)
+def test_singularity_defeat_has_no_neighboring_pose_in_its_left_gutter(fid):
+    folder = asset_dir() / "fidelity" / fid / "bosses"
+    defeated = Image.open(folder / "singularity-defeated.png").convert("RGBA")
+    # The collapsed body and loose armor are centered together. A fragment of
+    # the active pose used to appear alone within this otherwise clear gutter.
+    alpha = defeated.getchannel("A")
+    # Ignore the <=8-alpha resampling fringe of the correctly centered body.
+    assert alpha.crop((0, 0, defeated.width // 16, defeated.height)).getextrema()[1] <= 8
+    converted = Image.open(folder / "singularity-converted.png").convert("RGBA")
+    assert converted.tobytes() == defeated.tobytes()
+
+
+def test_singularity_atlas_cut_preserves_disconnected_defeat_parts(tmp_path):
+    from PIL import ImageDraw
+    from omega_omarchy.refinement_art import boss_masters
+
+    sheet = Image.new("RGBA", (2172, 724), (0, 255, 255, 255))
+    pen = ImageDraw.Draw(sheet)
+    pen.rectangle((50, 80, 650, 650), fill="purple")
+    pen.rectangle((760, 80, 1445, 650), fill="purple")
+    pen.rectangle((1448, 460, 1453, 468), fill="red")  # adjacent active pose
+    pen.rectangle((1600, 338, 2100, 600), fill="purple")
+    pen.rectangle((1501, 625, 1530, 658), fill="lime")  # fallen, detached armor
+    path = tmp_path / "singularity-v1.png"
+    sheet.save(path)
+    defeated = boss_masters(str(path))[2]
+    pixels = defeated.load()
+    colors = [pixels[x, y][:3] for y in range(defeated.height)
+              for x in range(defeated.width) if pixels[x, y][3] > 128]
+    assert not any(r > 200 and g < 40 and b < 40 for r, g, b in colors)
+    assert any(g > 200 and r < 40 and b < 40 for r, g, b in colors)
+
+
 def test_articulated_robot_links_keep_their_lengths_and_reduced_motion_is_still():
     for right in (False, True):
         poses = [custodian_pose(94, 122, tick, right=right) for tick in range(0, 480, 11)]

@@ -1,0 +1,119 @@
+{
+  "backend": "web-audio-effects",
+  "contextState": "running",
+  "readyEffects": 60,
+  "sdlMusicBufferSamples": 512,
+  "sdlMusicBufferMs": 10.67,
+  "lastPlay": {
+    "cue": "land",
+    "tier": "sixteen-bit",
+    "inputToRequestMs": null,
+    "sourceStartDelayMs": 0,
+    "readyEffects": 60,
+    "activeVoices": 1,
+    "baseLatencyMs": 10.67,
+    "outputLatencyMs": 40
+  },
+  "recent": [
+    {
+      "cue": "ui",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 48
+    },
+    {
+      "cue": "jump",
+      "tier": "ultra",
+      "inputToRequestMs": 4.5,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 56
+    },
+    {
+      "cue": "land",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 64
+    },
+    {
+      "cue": "jump",
+      "tier": "ultra",
+      "inputToRequestMs": 8.2,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 56
+    },
+    {
+      "cue": "ui",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 56
+    },
+    {
+      "cue": "ui",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 40
+    },
+    {
+      "cue": "ui",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 2,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 40
+    },
+    {
+      "cue": "ui",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 40
+    },
+    {
+      "cue": "double-jump",
+      "tier": "sixteen-bit",
+      "inputToRequestMs": 2.7,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 60,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 48
+    },
+    {
+      "cue": "land",
+      "tier": "sixteen-bit",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 60,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 40
+    }
+  ]
+}

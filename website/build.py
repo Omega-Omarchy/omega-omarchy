@@ -21,6 +21,7 @@ def build(out: Path, *, game_dir: Path | None = None, with_game: bool = True) ->
         if (SOURCE / name).is_file():
             shutil.copyfile(SOURCE / name, out / name)
     shutil.copytree(SOURCE / "assets", out / "assets", dirs_exist_ok=True)
+    shutil.copyfile(ROOT / "assets/character-creation/agent-kit.zip", out / "assets/character-agent-kit.zip")
     announcement = latest_announcement(SOURCE)
     index_path = out / "index.html"
     page = index_path.read_text()

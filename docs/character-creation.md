@@ -12,8 +12,9 @@ David records retain their previous serialized form and identity.
 **Create with your agent** explains the workflow and, on native builds, copies
 the portable kit to `character-agent-kit.zip` in the game's user data folder
 (`~/.local/share/omega-omarchy/` by default). The browser has a kit download and
-an **Import character ZIP** control below the game. The agent choice remains
-on character setup until the player selects an actual character.
+an **Import character ZIP** control below the game during character setup.
+Selecting **Create with your agent** scrolls to those controls. Up or Down
+returns to selection. Choose a character to continue.
 
 ## The complete replacement contract
 

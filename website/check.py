@@ -1,6 +1,7 @@
 """Check the exported site's links, preview media, metadata, and play payload."""
 from __future__ import annotations
 import argparse
+from hashlib import file_digest
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -76,7 +77,9 @@ def check(root: Path, *, require_game=True) -> dict:
     for name in re.findall(r'url\([\'"]?([^\)\'\"]+)', (root / 'style.css').read_text()):
         if not (root / name).is_file():
             errors.append(f'Missing stylesheet asset: {name}')
-    previews = [root / f'assets/{scene}-{fid}.webp' for scene in ('gameplay', 'prologue', 'battle') for fid in ('sixteen-bit', 'high', 'ultra')]
+    previews = [root / f'assets/{scene}-{fid}.webp'
+                for scene in ('gameplay', 'prologue', 'battle', 'pie', 'pumpkin', 'present')
+                for fid in ('sixteen-bit', 'high', 'ultra')]
     for preview in previews:
         if not preview.is_file() or preview.stat().st_size < 100:
             errors.append(f'Missing preview: {preview.name}')
@@ -100,9 +103,32 @@ def check(root: Path, *, require_game=True) -> dict:
         if kit.testzip():
             errors.append('Invalid character kit ZIP')
     if require_game:
-        for name in ('index.html', 'omega-omarchy.apk', 'browserfs.min.js', 'character-agent-kit.zip'):
+        play = root / 'play'
+        for name in ('index.html', 'browserfs.min.js', 'character-agent-kit.zip'):
             if not (root / 'play' / name).is_file():
                 errors.append(f'Missing game payload: {name}')
+        kit_path = play / 'character-agent-kit.zip'
+        if kit_path.is_file() and kit_path.read_bytes() != (root / 'assets/character-agent-kit.zip').read_bytes():
+            errors.append('Website and game character kits differ')
+        index = play / 'asset-index.json'
+        if index.is_file():
+            catalog = json.loads(index.read_text())
+            bootstrap = catalog['bootstrap']['file']
+            if bootstrap not in (play / 'index.html').read_text():
+                errors.append('Launcher is missing the indexed bootstrap URL')
+            for record in [catalog['bootstrap'], *catalog['packs'].values()]:
+                relative = record['file']
+                path = play / relative
+                if not re.fullmatch(r'packs/[a-z0-9-]+-[0-9a-f]{64}\.zip', relative) or not path.is_file():
+                    errors.append(f'Missing or invalid game pack: {relative}')
+                    continue
+                with path.open('rb') as asset:
+                    digest = file_digest(asset, 'sha256').hexdigest()
+                if (digest != record['sha256'] or not relative.endswith(f'-{digest}.zip')
+                        or path.stat().st_size != record['bytes']):
+                    errors.append(f'Game pack differs from asset index: {relative}')
+        elif not (play / 'omega-omarchy.apk').is_file():
+            errors.append('Missing game payload: asset-index.json')
     text = '\n'.join((root / name).read_text() for name in ('index.html', 'style.css', 'site.js', 'theme.js', 'motion.js', 'motion-model.mjs', 'news.js', 'news-model.mjs'))
     if re.search(r'localhost|127\.0\.0\.1|file://', text):
         errors.append('Local-only reference in production page')

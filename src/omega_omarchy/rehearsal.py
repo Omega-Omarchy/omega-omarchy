@@ -22,6 +22,14 @@ STATE_DECIMALS = 9
 
 
 class DraftGameSim(GameSim):
+    @property
+    def chapter_continue_hint(self) -> str:
+        return "RETURN TO THE WORKSHOP TO CHOOSE ANOTHER MAP"
+
+    def _continue_development_chapters(self):
+        self.messages.append("Return to the workshop to choose another map.")
+        self.note("ui")
+
     def save_to_disk(self):
         self.messages.append("Draft play: saves are disabled.")
 
@@ -62,14 +70,22 @@ def checked_draft(record, draft):
 
 
 def state_record(sim):
+    appeal = sim.appeal
     return {"tick": sim.tick, "scene": sim.scene,
+                        "passport": sim.passport, "stageCursor": sim.stage_cursor,
+                        "appeal": None if not appeal else {
+                            "phase": appeal.phase, "elapsed": appeal.elapsed,
+                            "intermission": appeal.intermission, "recovery": appeal.recovery,
+                            "remaining": appeal.remaining,
+                            "seals": appeal.seals, "strikes": appeal.strikes,
+                            "court": state_record(appeal.game)},
                         "body": asdict(sim.body) if sim.body else None,
                         "tiles": sim.tiles, "entities": [asdict(e) for e in sim.entities],
                         "camera": [sim.cam_x, sim.cam_y],
                         "combat": sim.combat.to_record() if sim.combat else None,
                         "battleQueue": sim.battle_queue, "battleDelay": sim.battle_delay_ticks,
                         "projectiles": sim.projectiles, "enemyProjectiles": sim.enemy_projectiles,
-                        "editOps": sim.edit_ops,
+                        "editOps": sim.edit_ops, "raceTicks": sim.job.timer,
                         "progress": sim.progress_record()}
 
 
@@ -146,7 +162,6 @@ class Rehearsal:
         self.sim.fidelity, self.sim.display = migrate_quality(self.sim.quality, self.sim.settings)
         self.sim._restore_audio()
         self.sim._restore_accessibility()
-        self.sim.web_chapter_one = True
         self.sim._load_chapter(chapter_index)
         self.sim.scene = "action"
         start = self.fixture.get("start", "spawn")
@@ -244,4 +259,5 @@ async def run_browser_rehearsal():
         await run_game_async(rehearsal=session)
     except Exception as exc:
         window.omegaDraftStatus = f"Draft could not start: {exc}"
+        window.omegaLoadingError()
         raise

@@ -1,5 +1,19 @@
 [
   {
+    "id": "the-twelve-bugs-of-christmas",
+    "type": "news",
+    "date": "2026-12-25T00:00:00-05:00",
+    "title": "Omega Omarchy 0.5.0 • The Twelve Bugs of Christmas",
+    "paragraphs": [
+      "Merry Christmas, Omarchs. I got you a perfectly good computer. Then I installed something on it.",
+      "Omega Omarchy 0.5.0 opens all six chapters for a public playtest on Linux and in your desktop browser. Build a shortcut, talk a boss out of a perfectly terrible idea, then take them back to Appeals Court. Your passport keeps your best grades and 24 medals worth chasing.",
+      "From December 20 through 31, press C on the installer welcome screen to start Super Key Sleigh. There are twelve presents tucked away in the campaign. Look for one on a landing and one in the air in every chapter. Find both and you’ve got yourself a penguin flock. The shipping department regrets the noise.",
+      "Missed Christmas? Use Left and Right on that same screen year-round. Pi Day (March 14) and Halloween (October 20–31) have their own routes, prizes and save slots. Press R to load a saved game.",
+      "The game is still in development. If something breaks, makes no sense or could be more fun, press F right there. You can review the game details before sharing. Thanks for helping make the next installation a little less corrupted."
+    ],
+    "url": "/news/#the-twelve-bugs-of-christmas"
+  },
+  {
     "id": "version-0-1-2-a-smoother-revolution",
     "type": "news",
     "date": "2026-09-13T00:26:11-04:00",

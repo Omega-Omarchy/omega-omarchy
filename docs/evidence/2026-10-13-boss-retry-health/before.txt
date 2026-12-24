@@ -1,0 +1,377 @@
+FFFFFFFFFFFFFFFF                                                         [100%]
+=================================== FAILURES ===================================
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-0] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 0, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-1] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 1, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-2] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 2, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-3] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 3, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-4] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 4, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-5] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 5, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-0] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 0, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-1] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 1, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-2] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 2, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-3] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 3, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-4] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 4, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-5] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 5, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+>       assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+E       assert 27.0 == 30
+
+tests/test_boss_checkpoint.py:103: AssertionError
+__ test_retry_resets_goliath_stage_health_and_keeps_inventory_and_companions ___
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...cannon_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='duel', goliath_minions_defeated=0)
+
+    def test_retry_resets_goliath_stage_health_and_keeps_inventory_and_companions(sim):
+        gate = enter_arena(sim, 5)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._start_goliath_duel(boss)
+        boss.extra["hp"] = 7
+        sim.converted.append("justice-signaler")
+        sim.inventory.append("checksum-key")
+        sim._retry_checkpoint()
+        assert sim.goliath_stage == "duel"
+>       assert boss.extra["hp"] == BOSS_FIELD_HEALTH and not boss.extra["arena_ready"]
+E       assert (7 == 30)
+
+tests/test_boss_checkpoint.py:125: AssertionError
+___ test_goliath_proxy_stage_restarts_at_full_strength_and_waits_for_reentry ___
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='minions', goliath_minions_defeated=1)
+
+    def test_goliath_proxy_stage_restarts_at_full_strength_and_waits_for_reentry(sim):
+        gate = enter_arena(sim, 5)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._start_goliath_minion_phase(boss)
+        proxies = [entity for entity in sim.entities if entity.extra.get("goliath_minion")]
+        sim._damage_side_enemy(proxies[0], 5)
+        sim._damage_side_enemy(proxies[1], 2)
+        sim._retry_checkpoint()
+        proxies = [entity for entity in sim.entities if entity.extra.get("goliath_minion")]
+        assert len(proxies) == GOLIATH_MINION_COUNT
+>       assert all(entity.alive and entity.extra["hp"] == entity.extra["max_hp"] == 5
+                   and not entity.extra.get("converted") for entity in proxies)
+E       assert False
+E        +  where False = all(<generator object test_goliath_proxy_stage_restarts_at_full_strength_and_waits_for_reentry.<locals>.<genexpr> at 0x72de64d0dcb0>)
+
+tests/test_boss_checkpoint.py:143: AssertionError
+______ test_saved_loss_restarts_the_stage_without_an_overload_loop[False] ______
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='minions', goliath_minions_defeated=1)
+tmp_path = PosixPath('test-output/test_saved_loss_restarts_the_s0')
+paused = False
+
+    @pytest.mark.parametrize("paused", (False, True))
+    def test_saved_loss_restarts_the_stage_without_an_overload_loop(sim, tmp_path, paused):
+        enter_arena(sim, 5)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._start_goliath_minion_phase(boss)
+        proxy = next(entity for entity in sim.entities if entity.extra.get("goliath_minion"))
+        sim._damage_side_enemy(proxy, 5)
+        sim.player_bs = 100
+        sim.score = 500
+        sim._enter_recovery()
+        if paused:
+            sim.paused_from, sim.scene = sim.scene, "pause"
+        sim.save_path = tmp_path / "lost-boss.json"
+        sim.save_to_disk()
+        sim.load_from_disk()
+>       assert sim.scene == "action" and sim.player_bs == 0 and sim.score == 400
+E       AssertionError: assert ('action' == 'action'
+E
+E           action and 100 == 0)
+E        +  where 100 = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='minions', goliath_minions_defeated=1).player_bs
+
+tests/test_boss_checkpoint.py:172: AssertionError
+______ test_saved_loss_restarts_the_stage_without_an_overload_loop[True] _______
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='minions', goliath_minions_defeated=1)
+tmp_path = PosixPath('test-output/test_saved_loss_restarts_the_s1')
+paused = True
+
+    @pytest.mark.parametrize("paused", (False, True))
+    def test_saved_loss_restarts_the_stage_without_an_overload_loop(sim, tmp_path, paused):
+        enter_arena(sim, 5)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._start_goliath_minion_phase(boss)
+        proxy = next(entity for entity in sim.entities if entity.extra.get("goliath_minion"))
+        sim._damage_side_enemy(proxy, 5)
+        sim.player_bs = 100
+        sim.score = 500
+        sim._enter_recovery()
+        if paused:
+            sim.paused_from, sim.scene = sim.scene, "pause"
+        sim.save_path = tmp_path / "lost-boss.json"
+        sim.save_to_disk()
+        sim.load_from_disk()
+>       assert sim.scene == "action" and sim.player_bs == 0 and sim.score == 400
+E       AssertionError: assert ('action' == 'action'
+E
+E           action and 100 == 0)
+E        +  where 100 = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='minions', goliath_minions_defeated=1).player_bs
+
+tests/test_boss_checkpoint.py:172: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-0]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-1]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-2]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-3]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-4]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-5]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-0]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-1]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-2]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-3]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-4]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-5]
+FAILED tests/test_boss_checkpoint.py::test_retry_resets_goliath_stage_health_and_keeps_inventory_and_companions
+FAILED tests/test_boss_checkpoint.py::test_goliath_proxy_stage_restarts_at_full_strength_and_waits_for_reentry
+FAILED tests/test_boss_checkpoint.py::test_saved_loss_restarts_the_stage_without_an_overload_loop[False]
+FAILED tests/test_boss_checkpoint.py::test_saved_loss_restarts_the_stage_without_an_overload_loop[True]
+16 failed, 16 deselected in 5.99s

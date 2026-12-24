@@ -1,10 +1,9 @@
 # Browser build
 
-The browser target is a playable Chapter 1 alpha using the same `GameSim`,
-renderer, input mapping, installer/prologue, and collision rules as native
-play. It is no longer the old independent canvas mock-up. To keep first load
-bounded, its package includes Chapter 1 and Cow Level art; later development
-chapters and external content-pack installation remain native-only.
+The browser build includes the full six-chapter development campaign, the
+Cow Level, and the Goliath finale. It uses the same simulation, renderer,
+input mapping, installer, and collision rules as native play. External content
+packs can be installed in the native game.
 
 ## Build and run locally
 
@@ -22,23 +21,30 @@ loopback port. Opening `index.html` through `file://` does not work.
 
 `./scripts/omega web` stages source into `build/web-stage/`, validates runtime
 audio as browser-safe Ogg, and writes the deployable output to `dist/web/`.
-Pass `--web-out PATH` for a disposable build. Source masters and unrelated
-zone backgrounds are not copied into the browser archive.
+Pass `--web-out PATH` for a disposable build. The archive contains the runtime
+art for the built-in campaign and contains no source masters.
 
 ## What is packaged
 
 - the authoritative Python simulation and renderer;
-- all three visual-fidelity tiers for Chapter 1 and Cow Level;
+- all three visual-fidelity tiers for every chapter and the Cow Level;
 - installer, prologue, map, UI, character, enemy, boss, item, tile, and effect
   assets needed by those paths;
 - all three independently selectable Ogg sound tiers and the runtime cue manifest;
 - localStorage-backed saves and reroll archives;
 - the selected Omega Omarchy application icon.
 
-The three soundtrack tiers increase the current archive from the earlier 24
-MiB build to approximately 38 MiB. It remains an intentionally stored ZIP:
-PNG and Ogg files are already compressed, and applying DEFLATE again made
-CPython/WebAssembly startup stall for little size benefit.
+The production launcher downloads a content-hashed startup ZIP of about
+27.5 MiB. It contains the installer, shared assets, and Chapter 1. Selecting
+a later chapter loads that chapter’s art in all three tiers. The Cow Level
+loads on entry. Credits audio loads when the sequence opens. The browser
+continues to use the lightweight Super Key Love stream for the roll.
+
+The loader waits for required assets before advancing the scene and can retry
+an interrupted download without resetting play. The game reuses previously
+mounted packs within a session. `asset-index.json` lists the exact archives and
+hashes included in a build. The workshop player still uses one local archive
+so a draft can start in any supported chapter.
 
 ## Runtime and current boundaries
 
@@ -52,11 +58,12 @@ packaged entry point directly, bypassing an upstream dependency-scanner stall
 with larger local import graphs. These workarounds are covered by tests and
 should be removed when an upstream release is qualified.
 
-Desktop Chromium has been smoke-tested through installer input. Firefox,
-Safari, mobile layout/touch, controllers, long-session memory, audio autoplay,
-resume/suspend, and production-host caching remain unqualified. The browser
-stops at the Chapter 1 completion boundary rather than entering unfinished
-later chapters. Do not describe this as six-chapter feature parity.
+Desktop Chromium has been smoke-tested through installer input and the Goliath
+arena. Firefox, Safari, mobile layout/touch, controllers, long-session memory,
+audio autoplay, resume/suspend, and production-host caching remain unqualified.
+Loading a Chapter 1 save expands it when the saved generator, built-in content,
+and first chapter match. Existing progress carries over to the route map. A
+save from an older generator may need a new world to access later chapters.
 
 ## Focused verification
 
@@ -74,7 +81,7 @@ Manual smoke checklist:
 4. Play Now reaches the prologue and ordinary advance/skip behavior works;
 5. Chapter 1 starts, moves, jumps, pauses, and resumes;
 6. a save survives a same-origin reload;
-7. Chapter 1 completion stays at the explicit web boundary.
+7. Chapter 1 completion opens the route map, and the next chapter loads.
 8. the first accepted key gesture unlocks music, Pause → Sound changes tiers,
    and mute/captions continue working after a same-origin reload.
 
@@ -91,5 +98,7 @@ and a screenshot. Do not attach browser profiles or storage databases.
   reachable, and inspect the console for `[omega-web]` milestones.
 - Stale code after rebuilding: close the old tab or use a cache-busting query
   parameter; Pygbag retains WebAssembly resources between loads.
+- A campaign download failed: use **Retry download**. On a deployed site,
+  confirm the indexed ZIP is present in the shared pack directory.
 - Saves missing: keep the same scheme/host/port. Browser persistence is scoped
   to the page origin and is separate from native save files.

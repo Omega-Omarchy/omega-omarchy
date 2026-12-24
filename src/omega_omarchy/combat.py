@@ -10,6 +10,9 @@ from .canonical import sha256_json
 from .character import DEFAULT_CHARACTER_NAME
 
 MAX_BS = 100
+RECRUIT_TRUST = 60
+RECRUIT_DOGMA = 20
+RECRUIT_BS = 25
 TURN_ACTIONS = ("reason", "patch", "fork", "demonstrate", "reuse", "abstain", "recruit")
 ACTION_ITEMS = (
     "logic-bomb",
@@ -22,6 +25,22 @@ ACTION_ITEMS = (
     "touch-grass-usb",
 )
 ACTION_ATTACKS = ("reason", "patch-strike", "fork-pulse")
+
+DEFAULT_INTENTS = ("entrench", "repeat-claim", "spike-bs")
+BOSS_INTENTS = {
+    "package-bureaucrat": ("entrench", "repeat-claim", "entrench", "spike-bs"),
+    "dependency-hydra": ("repeat-claim", "repeat-claim", "spike-bs", "entrench"),
+    "distro-commander": ("spike-bs", "repeat-claim", "spike-bs", "entrench"),
+    "garden-gatekeeper": ("entrench", "spike-bs", "entrench", "repeat-claim"),
+    "singularity": ("spike-bs", "entrench", "repeat-claim", "spike-bs", "repeat-claim"),
+    "goliath-cyborg-penguin": ("repeat-claim", "spike-bs", "repeat-claim", "entrench"),
+    "goliath": ("spike-bs", "repeat-claim", "entrench", "spike-bs", "entrench"),
+}
+INTENT_COUNTERS = {
+    "entrench": "demonstrate",
+    "repeat-claim": "reason",
+    "spike-bs": "fork",
+}
 
 ENEMY_ARCHETYPES: dict[str, tuple[str, str, int, int, int, int]] = {
     # name, capability, conviction, coherence, corruption, trust
@@ -42,6 +61,8 @@ ENEMY_ARCHETYPES: dict[str, tuple[str, str, int, int, int, int]] = {
     "justice-signaler": ("Justice Signaler", "faction-truce", 74, 44, 68, 8),
     "detractabot": ("Detractabot", "reclaim", 72, 58, 70, 7),
     "consensus-crier": ("Consensus Crier", "reclaim", 66, 52, 64, 9),
+    "firewall-sentinel": ("Firewall Sentinel", "firewall-shell", 78, 66, 68, 6),
+    "linker-drone": ("Linker Drone", "compat-shim", 64, 72, 58, 12),
 }
 
 
@@ -88,6 +109,7 @@ class CombatState:
     last_action: str | None = None
     focus: int = 0
     foe_intent: str = "entrench"
+    read_streak: int = 0
 
     def to_record(self) -> dict[str, Any]:
         return {
@@ -102,6 +124,7 @@ class CombatState:
             "roundIndex": self.round_index,
             "focus": self.focus,
             "foeIntent": self.foe_intent,
+            "readStreak": self.read_streak,
         }
 
     def digest(self) -> str:
@@ -111,13 +134,19 @@ class CombatState:
     def player_overloaded(self) -> bool:
         return self.player.bs >= MAX_BS
 
+    def counter_for_intent(self, *, has_evidence: bool) -> str | None:
+        counter = INTENT_COUNTERS.get(self.foe_intent)
+        if counter == "demonstrate" and not has_evidence and "provenance-pass" not in self.player.capabilities:
+            return "patch"
+        return counter
+
     @property
     def foe_ready_to_recruit(self) -> bool:
         return (
             not self.foe.converted
-            and self.foe.corruption <= 20
-            and self.foe.trust >= 60
-            and self.foe.bs <= 25
+            and self.foe.corruption <= RECRUIT_DOGMA
+            and self.foe.trust >= RECRUIT_TRUST
+            and self.foe.bs <= RECRUIT_BS
         )
 
 
@@ -208,7 +237,9 @@ def make_foe(boss_id: str, *, as_boss: bool = False) -> Combatant:
 
 
 def start_encounter(player: Combatant, foe: Combatant, *, boss_id: str | None = None, mode: str = "action") -> CombatState:
-    return CombatState(player=player, foe=foe, mode=mode, boss_id=boss_id, log=(f"{foe.name} refuses to update its beliefs.",))
+    intents = BOSS_INTENTS.get(foe.id, DEFAULT_INTENTS) if boss_id else DEFAULT_INTENTS
+    return CombatState(player=player, foe=foe, mode=mode, boss_id=boss_id,
+                       foe_intent=intents[0], log=(f"{foe.name} refuses to update its beliefs.",))
 
 
 def apply_action_item(state: CombatState, item: str, *, strength: float = 1.0) -> CombatState:
@@ -320,6 +351,36 @@ def apply_companion_assist(state: CombatState, companion_id: str) -> CombatState
     return replace(state, foe=foe, player=player, log=state.log + (note,))
 
 
+def focus_tier(focus: int) -> str:
+    """Return the readable tactical focus band for HUD/battle feedback."""
+
+    if focus >= 90:
+        return "BREAKTHROUGH"
+    if focus >= 60:
+        return "FLOW"
+    if focus >= 36:
+        return "FOCUSED"
+    return ""
+
+
+def companion_combo_actions(companions: Iterable[str]) -> set[str]:
+    """Return the set of turn actions that trigger a named companion combo."""
+
+    active = set(companions)
+    actions: set[str] = set()
+    if "justice-signaler" in active:
+        actions.update({"reason", "demonstrate"})
+    if "detractabot" in active:
+        actions.add("patch")
+    if "cow" in active:
+        actions.add("reuse")
+    if "llama" in active:
+        actions.add("fork")
+    if {"justice-signaler", "detractabot"}.issubset(active):
+        actions.add("reuse")
+    return actions
+
+
 def apply_companion_combo(
     state: CombatState,
     companion_id: str,
@@ -392,7 +453,8 @@ def apply_player_turn(
     evidence = state.evidence
     varied = state.last_action is None or state.last_action != action
     focus = _clamp(state.focus + (12 if varied else -8))
-    focus_bonus = 3 if focus >= 36 else 0
+    focus_bonus = 7 if focus >= 90 else (5 if focus >= 60 else (3 if focus >= 36 else 0))
+    focus_calm = 3 if focus >= 90 else (1 if focus >= 60 else 0)
     note = action
     if action == "reason":
         foe = _with(
@@ -402,20 +464,41 @@ def apply_player_turn(
             trust=_clamp(foe.trust + 10 + focus_bonus),
             bs=_clamp(foe.bs - 8),
         )
-        player = _with(player, bs=_clamp(player.bs - 3))
+        player = _with(player, bs=_clamp(player.bs - 3 - focus_calm))
         note = "You reason out loud. It almost sounds like kindness."
     elif action == "patch":
-        foe = _with(foe, corruption=_clamp(foe.corruption - 16 - focus_bonus), coherence=_clamp(foe.coherence + 10), bs=_clamp(foe.bs - 6))
+        foe = _with(
+            foe,
+            corruption=_clamp(foe.corruption - 16 - focus_bonus),
+            coherence=_clamp(foe.coherence + 10),
+            bs=_clamp(foe.bs - 6 - focus_calm),
+        )
+        if focus_calm:
+            player = _with(player, bs=_clamp(player.bs - focus_calm))
         note = "A bad default is patched in place."
     elif action == "fork":
-        foe = _with(foe, conviction=_clamp(foe.conviction - 8), trust=_clamp(foe.trust + 14), corruption=_clamp(foe.corruption - 8))
+        foe = _with(
+            foe,
+            conviction=_clamp(foe.conviction - 8 - focus_bonus),
+            trust=_clamp(foe.trust + 14 + focus_bonus),
+            corruption=_clamp(foe.corruption - 8),
+        )
+        if focus_calm:
+            player = _with(player, bs=_clamp(player.bs - focus_calm))
         note = "You keep what works and fork the rest."
     elif action == "demonstrate":
         if not has_evidence and "provenance-pass" not in player.capabilities:
             player = _with(player, bs=_clamp(player.bs + 8))
             note = "You gesture at missing evidence. The foe smirks."
         else:
-            foe = _with(foe, trust=_clamp(foe.trust + 18), conviction=_clamp(foe.conviction - 10), bs=_clamp(foe.bs - 10))
+            foe = _with(
+                foe,
+                trust=_clamp(foe.trust + 18 + focus_bonus),
+                conviction=_clamp(foe.conviction - 10 - focus_bonus),
+                bs=_clamp(foe.bs - 10),
+            )
+            if focus_calm:
+                player = _with(player, bs=_clamp(player.bs - focus_calm))
             evidence = evidence + ("demonstration",)
             note = "Working code appears. Rhetoric shrinks."
     elif action == "reuse":
@@ -423,16 +506,21 @@ def apply_player_turn(
             player = _with(player, bs=_clamp(player.bs + 6))
             note = "Nothing verified to reuse. Fresh work it is."
         else:
-            foe = _with(foe, trust=_clamp(foe.trust + 12), corruption=_clamp(foe.corruption - 12), bs=_clamp(foe.bs - 8))
+            foe = _with(
+                foe,
+                trust=_clamp(foe.trust + 12 + focus_bonus),
+                corruption=_clamp(foe.corruption - 12 - focus_bonus),
+                bs=_clamp(foe.bs - 8),
+            )
+            if focus_calm:
+                player = _with(player, bs=_clamp(player.bs - focus_calm))
             note = "A verified method lands instead of a lecture."
     elif action == "abstain":
         player = _with(player, bs=_clamp(player.bs - 6), coherence=_clamp(player.coherence + 4))
         note = "You refuse the unsafe move and step back."
         return replace(state, player=player, last_action=action, log=state.log + (note,), mode="action", focus=focus)
     elif action == "recruit":
-        if not (
-            foe.corruption <= 20 and foe.trust >= 60 and foe.bs <= 25 and not foe.converted
-        ):
+        if not state.foe_ready_to_recruit:
             player = _with(player, bs=_clamp(player.bs + 10))
             note = "They are not ready. Pushing harder raises your BS meter."
         else:
@@ -471,7 +559,8 @@ def apply_foe_turn(state: CombatState) -> CombatState:
     foe = state.foe
     if not foe.converted:
         pressure = {"entrench": 4, "repeat-claim": 7, "spike-bs": 11}.get(state.foe_intent, 5)
-        pressure = max(2, pressure + foe.conviction // 35 - state.focus // 28)
+        streak_relief = min(3, max(0, state.read_streak))
+        pressure = max(1 if streak_relief else 2, pressure + foe.conviction // 35 - state.focus // 28 - streak_relief)
         player = _with(player, bs=_clamp(player.bs + pressure))
         if state.foe_intent == "entrench":
             foe = _with(foe, corruption=_clamp(foe.corruption + 2), conviction=_clamp(foe.conviction + 2))
@@ -482,7 +571,7 @@ def apply_foe_turn(state: CombatState) -> CombatState:
         }.get(state.foe_intent, f"{foe.name} answers. BS rises {pressure}.")
     else:
         reply = f"{foe.name} has no counterargument left."
-    intents = ("entrench", "repeat-claim", "spike-bs")
+    intents = BOSS_INTENTS.get(foe.id, DEFAULT_INTENTS) if state.boss_id else DEFAULT_INTENTS
     next_intent = intents[(state.round_index + 1) % len(intents)]
     return replace(
         state,

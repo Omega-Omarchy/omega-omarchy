@@ -1,0 +1,18 @@
+{
+  "sixteen-bit": {
+    "cachedPortalMedianMicroseconds": 0.7
+  },
+  "high": {
+    "cachedPortalMedianMicroseconds": 0.7
+  },
+  "ultra": {
+    "cachedPortalMedianMicroseconds": 0.7
+  },
+  "effects": {
+    "cues": 20,
+    "files": 60,
+    "encodedBytesAllTiers": 556565,
+    "maxPeakDbfs": -5.2
+  },
+  "musicRuntimeFilesUnchangedFromHEAD": 6
+}

@@ -1,0 +1,29 @@
+.........F                                                               [100%]
+=================================== FAILURES ===================================
+___________ test_ground_walkable_lip_uses_the_chapter_deck_material ____________
+
+tmp_path = PosixPath('test-output/test_ground_walkable_lip_uses_0')
+
+    def test_ground_walkable_lip_uses_the_chapter_deck_material(tmp_path):
+        pygame.init()
+        pygame.display.set_mode((64, 64))
+        folder = tmp_path / "fidelity/ultra/tiles"
+        folder.mkdir(parents=True)
+        Image.new("RGBA", (512, 256), (40, 50, 60, 255)).save(folder / "garden_ground-atlas.png")
+        deck = Image.new("RGBA", (512, 64), (176, 148, 82, 255))
+        deck.paste((0, 0, 0, 0), (0, 52, 512, 64))
+        deck.save(folder / "garden_deck-atlas.png")
+        renderer = Renderer(ensure_assets=False)
+        renderer.root, renderer._fid_cur, renderer._vs = tmp_path, "ultra", 3
+        tile = renderer._terrain_pattern(SimpleNamespace(), "garden", "#", 1, 1,
+                                         ["...", "###", "###"])
+>       assert tile.get_at((24, 0))[:3] == (176, 148, 82)
+E       assert (173, 145, 80) == (176, 148, 82)
+E
+E         At index 0 diff: 173 != 176
+E         Use -v to get more diff
+
+tests/test_environment_art.py:112: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_environment_art.py::test_ground_walkable_lip_uses_the_chapter_deck_material
+1 failed, 9 passed in 0.70s

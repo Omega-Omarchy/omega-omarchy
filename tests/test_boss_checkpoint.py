@@ -6,7 +6,7 @@ import pytest
 from omega_omarchy.campaign import CAMPAIGN_ROSTER
 from omega_omarchy.physics import TILE, InputState, spawn_body, step_body
 from omega_omarchy.save import make_save, write_save
-from omega_omarchy.sim import GameSim
+from omega_omarchy.sim import BOSS_FIELD_HEALTH, GameSim
 
 
 @pytest.fixture(scope="module")
@@ -87,16 +87,46 @@ def test_checkpoint_is_bound_to_its_hardware_island_and_resets_per_chapter(sim):
     assert sim.boss_checkpoint is None
 
 
-def test_retry_keeps_goliath_phase_damage_inventory_and_companions(sim):
+@pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+@pytest.mark.parametrize("mode", ("field", "turn"))
+def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+    gate = enter_arena(sim, chapter)
+    boss = next(entity for entity in sim.entities if entity.kind == "boss")
+    fresh_cooldown = boss.extra["ability_cooldown"]
+    sim._damage_side_enemy(boss, 3)
+    boss.extra.update(phase=5.0, ability_flash=8, phasing=True, ability_cooldown=1, heated=True)
+    if mode == "turn":
+        sim._begin_combat(boss, boss=True)
+        assert any("Field pressure carries over" in line for line in sim.combat.log)
+    sim._enter_recovery()
+    sim.step(InputState(jump_pressed=True))
+    assert sim.scene == "action" and sim.combat is None
+    assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+    assert boss.extra["field_damage"] == 0
+    assert not boss.extra.get("heated")
+    assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+    assert boss.extra["ability_flash"] == 0
+    assert boss.extra["ability_cooldown"] == fresh_cooldown
+    assert not boss.extra["arena_ready"] and not boss.extra.get("converted")
+    sim.body = replace(sim.body, x=(gate.x + 1) * TILE + 1)
+    sim._tick_boss_gates()
+    sim._begin_combat(boss, boss=True)
+    assert sim.scene == "turn"
+    assert not any("Field pressure carries over" in line for line in sim.combat.log)
+
+
+def test_retry_restarts_goliath_and_keeps_inventory_and_companions(sim):
     gate = enter_arena(sim, 5)
     boss = next(entity for entity in sim.entities if entity.kind == "boss")
+    boss.extra["heated"] = True
     sim._start_goliath_duel(boss)
+    assert not boss.extra.get("heated")
     boss.extra["hp"] = 7
     sim.converted.append("justice-signaler")
     sim.inventory.append("checksum-key")
     sim._retry_checkpoint()
-    assert sim.goliath_stage == "duel"
-    assert boss.extra["hp"] == 7 and not boss.extra["arena_ready"]
+    assert sim.goliath_stage == boss.extra["goliath_stage"] == "penguin"
+    assert boss.extra["hp"] == BOSS_FIELD_HEALTH and not boss.extra["arena_ready"]
     assert "checksum-key" in sim.inventory
     helpers = [entity for entity in sim.entities if entity.extra.get("companion")]
     assert len(helpers) == 1
@@ -104,24 +134,49 @@ def test_retry_keeps_goliath_phase_damage_inventory_and_companions(sim):
     assert sim.body.x < gate.x * TILE
 
 
-def test_goliath_proxies_wait_for_reentry_without_restoring_defeated_proxy(sim):
+def test_goliath_proxy_loss_clears_proxies_and_restarts_penguin_on_reentry(sim):
     gate = enter_arena(sim, 5)
     boss = next(entity for entity in sim.entities if entity.kind == "boss")
     sim._start_goliath_minion_phase(boss)
     proxies = [entity for entity in sim.entities if entity.extra.get("goliath_minion")]
     sim._damage_side_enemy(proxies[0], 5)
-    survivor = proxies[1]
+    sim._damage_side_enemy(proxies[1], 2)
     sim._retry_checkpoint()
-    before = deepcopy(survivor)
+    assert not any(entity.extra.get("goliath_minion") for entity in sim.entities)
+    assert boss.extra["hp"] == BOSS_FIELD_HEALTH and not boss.extra["converted"]
+    before = deepcopy(boss)
     for _ in range(90):
         sim._tick_enemy_behaviors()
-    assert survivor == before
-    assert sim.goliath_stage == "minions" and sim.goliath_minions_defeated == 1
+    assert boss == before
+    assert sim.goliath_stage == "penguin" and sim.goliath_minions_defeated == 0
     assert not sim.enemy_projectiles
     sim.body = replace(sim.body, x=(gate.x + 1) * TILE + 1)
     sim._tick_boss_gates()
     sim._tick_enemy_behaviors()
-    assert survivor != before
+    assert boss != before
+
+
+@pytest.mark.parametrize("paused", (False, True))
+def test_saved_loss_restarts_goliath_without_an_overload_loop(sim, tmp_path, paused):
+    enter_arena(sim, 5)
+    boss = next(entity for entity in sim.entities if entity.kind == "boss")
+    sim._start_goliath_minion_phase(boss)
+    proxy = next(entity for entity in sim.entities if entity.extra.get("goliath_minion"))
+    sim._damage_side_enemy(proxy, 5)
+    sim.player_bs = 100
+    sim.score = 500
+    sim._enter_recovery()
+    if paused:
+        sim.paused_from, sim.scene = sim.scene, "pause"
+    sim.save_path = tmp_path / "lost-boss.json"
+    sim.save_to_disk()
+    sim.load_from_disk()
+    assert sim.scene == "action" and sim.player_bs == 0 and sim.score == 400
+    assert sim.goliath_stage == "penguin" and sim.goliath_minions_defeated == 0
+    assert not any(entity.extra.get("goliath_minion") for entity in sim.entities)
+    boss = next(entity for entity in sim.entities if entity.kind == "boss")
+    assert boss.extra["hp"] == BOSS_FIELD_HEALTH
+    assert sim.body == sim._boss_checkpoint_body()
 
 
 @pytest.mark.parametrize("legacy", [False, True])

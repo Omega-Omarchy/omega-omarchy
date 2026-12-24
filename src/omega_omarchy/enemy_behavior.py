@@ -3,27 +3,47 @@
 All positions are logical pixels. Rendering reads this state; it never advances
 an attack, chooses a target, or performs collision work.
 """
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import math
 
 from .mob_animation import SOURCE_FACING, mob_facing, mob_pose
 from .physics import SOLID, TILE, overlapping_tiles
 
-DIRECTED_MOBS = frozenset({"cache-gremlin", "consensus-crier", "garden-glitch",
-                          "goliath-fragment", "justice-signaler", "lint-launcher",
+DIRECTED_MOBS = frozenset({"cache-gremlin", "consensus-crier", "detractabot",
+                          "firewall-sentinel", "garden-glitch", "goliath-fragment",
+                          "justice-signaler", "linker-drone", "lint-launcher",
                           "packet-wasp", "void-orbiter"})
 LASERS = frozenset({"goliath-fragment", "void-orbiter"})
 # Warning duration, recovery duration. The target is committed before firing.
-TIMING = {"consensus-crier": (26, 70), "justice-signaler": (22, 82),
-          "lint-launcher": (32, 86), "goliath-fragment": (48, 105),
-          "void-orbiter": (40, 96), "cache-gremlin": (18, 36),
-          "packet-wasp": (26, 70), "garden-glitch": (30, 100)}
+TIMING = {"consensus-crier": (26, 70), "detractabot": (24, 78),
+          "firewall-sentinel": (30, 88), "justice-signaler": (22, 82),
+          "linker-drone": (34, 86), "lint-launcher": (32, 86),
+          "goliath-fragment": (48, 105), "void-orbiter": (40, 96),
+          "cache-gremlin": (18, 36), "packet-wasp": (26, 70),
+          "garden-glitch": (30, 100)}
 WASP_DIVE_TICKS = 32
+STAMP_WARNING_TICKS = 36
+STAMP_THROW_GAP = 9
+STAMP_IMPACT_TICKS = 24
+
+
+@dataclass(frozen=True)
+class StampVolley:
+    """Render-only launch origins for stamps already committed to their lanes."""
+
+    tick: int
+    origin: tuple[float, float]
+    facing: int
+    launches: tuple[tuple[float, int], ...]
+
 # Normalized points on the accepted 80px square frames, in SOURCE_FACING.
 # Lists are indexed by pose, including the articulated attack frame.
 MUZZLES = {
     "consensus-crier": ((.17,.34),(.17,.29),(.20,.44),(.17,.28)),
+    "detractabot": ((.62,.38),(.62,.36),(.64,.34),(.65,.33)),
+    "firewall-sentinel": ((.28,.42),(.26,.40),(.28,.42),(.18,.38)),
     "justice-signaler": ((.3913,.5372),(.3913,.5372),(.3932,.5391),(.3875,.5296)),
+    "linker-drone": ((.22,.52),(.22,.48),(.22,.56),(.22,.52)),
     "lint-launcher": ((.18,.56),(.17,.54),(.18,.50),(.14,.51)),
     "goliath-fragment": ((.44,.45),(.38,.48),(.65,.49),(.41,.48)),
     "void-orbiter": ((.39,.51),(.36,.51),(.39,.51),(.37,.49)),
@@ -78,12 +98,18 @@ def segment_hits(start, end, body, radius=0):
 
 
 def impact(sim, shot):
+    if int(getattr(sim, "hurt_ticks", 0) or 0) > 0:
+        return
     direction = 1 if float(shot.get("vx", 0)) >= 0 else -1
     sim.body = replace(sim.body, vx=direction * 2.6, vy=min(sim.body.vy, -2.2))
     style = str(shot.get("style") or "sting")
     sim.messages.append(f"{style.replace('-', ' ').title()} knocks you off balance.")
     sim._penalize_score(int(shot.get("penalty") or 40), f"{style.replace('-', ' ')} impact")
     sim.flash_ticks, sim.flash_kind = 5, "combat"
+    if hasattr(sim, "hurt_ticks"):
+        sim.hurt_ticks = 26
+    if hasattr(sim, "_add_shake"):
+        sim._add_shake(3.0, 9)
 
 
 def _clear(sim, x, y):
@@ -178,6 +204,15 @@ def _emit(sim, entity, variant):
             # either facing. A lower player must not tip the wave into the floor.
             shot.update(vx=extra["attack_facing"] * math.cos(math.radians(4)) * 3.1,
                         vy=-math.sin(math.radians(4)) * 3.1)
+        elif variant == "detractabot":
+            shot.update(style="heckle-wave", vx=dx / distance * 3.2, vy=dy / distance * 3.2,
+                        radius=5, max_radius=8, distance_left=170)
+        elif variant == "firewall-sentinel":
+            shot.update(kind="ball", style="firewall-bolt", vx=extra["attack_facing"] * 3.4,
+                        vy=0.0, gravity=0.0, radius=3.5, life=90, distance_left=220)
+        elif variant == "linker-drone":
+            shot.update(style="link-pulse", vx=dx / distance * 2.8, vy=dy / distance * 2.8,
+                        radius=4, max_radius=7, distance_left=165)
         elif variant == "lint-launcher":
             flight = max(24, min(60, abs(dx) / 2.5))
             gravity = .18
@@ -191,7 +226,7 @@ def _emit(sim, entity, variant):
                         end_x=end[0], end_y=end[1], owner=sim.entities.index(entity),
                         emitter=index, volley=f"{sim.tick}:{sim.entities.index(entity)}", hit=False)
         sim.enemy_projectiles.append(shot)
-    sim.note("hit")
+    sim.note("laser-fire" if variant in LASERS else "cannon" if variant == "lint-launcher" else "voice-wave")
 
 
 def tick_mob(sim, entity):
@@ -244,6 +279,34 @@ def tick_mob(sim, entity):
             _move(sim, entity, dx, max(-.7, min(.7, ty - entity.y * TILE)))
             if abs(dx) > .1:
                 extra["dir"] = 1 if dx > 0 else -1
+        elif variant == "linker-drone":
+            phase = float(extra.get("phase", 0)) + .05
+            extra["phase"] = phase
+            tx = extra["home_x"] * TILE + math.sin(phase * .7) * 14
+            ty = max(16.0, (extra["home_y"] - 2.2) * TILE + math.sin(phase * 1.2) * 6)
+            dx = max(-.85, min(.85, tx - entity.x * TILE))
+            _move(sim, entity, dx, max(-.75, min(.75, ty - entity.y * TILE)))
+            if abs(dx) > .1:
+                extra["dir"] = 1 if dx > 0 else -1
+            # Maintain a visible support tether to the nearest hostile ally.
+            best_idx, best_dist = -1, TILE * 8.5
+            for idx, other in enumerate(sim.entities):
+                if (other is entity or other.kind != "enemy" or not other.alive
+                        or other.extra.get("converted") or other.extra.get("variant") == "linker-drone"):
+                    continue
+                d = math.hypot((other.x - entity.x) * TILE, (other.y - entity.y) * TILE)
+                if d < best_dist:
+                    best_idx, best_dist = idx, d
+            extra["tether_target"] = best_idx
+        elif variant == "firewall-sentinel":
+            # Braced sentinel holds its facing toward the player slowly when idle.
+            if visible and distance < 220 and int(extra.get("turn_cooldown") or 0) <= 0:
+                desired = 1 if target[0] >= entity.x * TILE + 8 else -1
+                if desired != int(extra.get("dir") or -1):
+                    extra["dir"] = desired
+                    extra["turn_cooldown"] = 48
+            else:
+                extra["turn_cooldown"] = max(0, int(extra.get("turn_cooldown") or 0) - 1)
         remaining = int(extra.get("attack_ticks", extra.get("cooldown", 35 + int(entity.x * 7) % 40))) - 1
         extra["attack_ticks"] = remaining
         reach = 320 / 3 if variant == "garden-glitch" else (160 if variant in {"cache-gremlin", "packet-wasp"} else 208)
@@ -251,6 +314,7 @@ def tick_mob(sim, entity):
             extra["attack_facing"] = 1 if target[0] >= entity.x * TILE + 8 else -1
             extra["dir"] = extra["attack_facing"]
             _start(extra, variant, target)
+            sim.note("laser-charge" if variant in LASERS else "enemy-alert")
             if variant in {"packet-wasp", "garden-glitch"}:
                 extra.update(flight_vx=0, flight_vy=0)
         return True
@@ -288,11 +352,18 @@ def tick_mob(sim, entity):
             extra.update(arc_x=entity.x, arc_y=entity.y, attack_ticks=WASP_DIVE_TICKS,
                          arc_end_x=max(extra["home_x"] - 10, min(extra["home_x"] + 10, extra["aim_x"] / TILE - .5)),
                          arc_end_y=max(extra["home_y"] - 4, min(extra["home_y"] + 3, extra["aim_y"] / TILE - .25)))
+        elif variant == "detractabot":
+            extra["attack_ticks"] = 18
+            extra["burst_second"] = True
+            _emit(sim, entity, variant)
         else:
             extra["attack_ticks"] = 18 if variant in LASERS else 10
             _emit(sim, entity, variant)
         return True
     if state == "active":
+        if variant == "detractabot" and extra.get("burst_second") and extra["attack_ticks"] == 8:
+            extra["burst_second"] = False
+            _emit(sim, entity, variant)
         if variant == "garden-glitch":
             speed = min(3.8, .8 + (40 - extra["attack_ticks"]) * .3, extra["charge_left"])
             hit_x, hit_y = _move(sim, entity, extra["charge_dx"] * speed, extra["charge_dy"] * speed)
@@ -337,7 +408,7 @@ def tick_mob(sim, entity):
 def tick_shot(sim, shot):
     """Typed attacks return survival; None delegates old shots to legacy logic."""
     kind = shot.get("kind")
-    if kind not in {"beam", "wave", "ball", "stamp"}:
+    if kind not in {"beam", "wave", "ball", "stamp", "spark"}:
         return None
     if kind == "stamp" and shot.get("warning", 0) > 0:
         shot["warning"] -= 1
@@ -380,15 +451,27 @@ def tick_shot(sim, shot):
             else:
                 rw, rh = (10, 10) if kind == "stamp" else (radius, radius)
             if overlapping_tiles(sim.tiles, x - rw, y - rh, rw * 2, rh * 2, SOLID):
-                sim._spawn_particles(x / TILE, y / TILE, "combat")
+                ground = shot.get("ground_y")
+                if kind == "stamp" and ground is not None and abs(ground - (y + rh)) <= 4:
+                    sim.stamp_impacts.append((x, ground, sim.tick))
+                    if shot.get("direct") and abs(sim.body.center[0] - x) >= TILE * 2:
+                        sim._counter_boss(shot["boss"])
+                    if hasattr(sim, "_add_shake"):
+                        sim._add_shake(2.8, 8)
+                else:
+                    sim._spawn_particles(x / TILE, y / TILE, "combat")
                 return False
             if kind == "wave":
                 hit = segment_hits((x - nx, y - ny), (x + nx, y + ny), player_box, 2)
             else:
                 hit = segment_hits(old, (x, y), player_box, radius)
             if hit:
+                if int(getattr(sim, "hurt_ticks", 0) or 0) > 0:
+                    continue
                 impact(sim, shot)
                 return False
+        if hasattr(sim, "_check_close_call"):
+            sim._check_close_call(shot)
         shot["vy"] += float(shot.get("gravity", 0))
         shot["distance_left"] -= math.hypot(vx, vy)
     shot["life"] -= 1

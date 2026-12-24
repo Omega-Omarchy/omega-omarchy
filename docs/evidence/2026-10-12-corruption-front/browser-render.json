@@ -1,0 +1,56 @@
+[
+  {
+    "fidelity": "sixteen-bit",
+    "wallWidth": 0,
+    "medianMs": 2.5,
+    "p95Ms": 3.3
+  },
+  {
+    "fidelity": "sixteen-bit",
+    "wallWidth": 160,
+    "medianMs": 2.7,
+    "p95Ms": 3.3
+  },
+  {
+    "fidelity": "sixteen-bit",
+    "wallWidth": 320,
+    "medianMs": 2.8,
+    "p95Ms": 3.5
+  },
+  {
+    "fidelity": "high",
+    "wallWidth": 0,
+    "medianMs": 3.7,
+    "p95Ms": 4.5
+  },
+  {
+    "fidelity": "high",
+    "wallWidth": 160,
+    "medianMs": 4.3,
+    "p95Ms": 4.9
+  },
+  {
+    "fidelity": "high",
+    "wallWidth": 320,
+    "medianMs": 4.4,
+    "p95Ms": 5
+  },
+  {
+    "fidelity": "ultra",
+    "wallWidth": 0,
+    "medianMs": 8.3,
+    "p95Ms": 9.4
+  },
+  {
+    "fidelity": "ultra",
+    "wallWidth": 160,
+    "medianMs": 9.5,
+    "p95Ms": 10.6
+  },
+  {
+    "fidelity": "ultra",
+    "wallWidth": 320,
+    "medianMs": 10.2,
+    "p95Ms": 11.4
+  }
+]

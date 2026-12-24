@@ -19,14 +19,23 @@ terrain itself.
 [![CI](https://github.com/Omega-Omarchy/omega-omarchy/actions/workflows/ci.yml/badge.svg)](https://github.com/Omega-Omarchy/omega-omarchy/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Omega-Omarchy/omega-omarchy/actions/workflows/codeql.yml/badge.svg)](https://github.com/Omega-Omarchy/omega-omarchy/actions/workflows/codeql.yml)
 
-![David stands on a metal platform beside an ascending-ring portal in Chapter 1.](website/assets/gameplay-ultra.webp)
+![David faces a corruption pit below the Checksum Warden’s vault.](website/assets/gameplay-ultra.webp)
 
 ## What's playable
 
-The public launch is **Chapter 1: The Corrupted Install**, from the faux setup
-and consciousness-transfer prologue through procedural platforming, a boss
-encounter, and the chapter-completion screen. The five later chapters and the
-Goliath finale are in development; they are not a finished six-chapter campaign.
+**0.5.0 is a public playtest candidate.** This branch includes six chapters,
+the Goliath finale and credits on Linux and in a desktop browser. Some routes
+and encounters still need tuning. Press **F** where something went wrong or
+where you have an idea. You can review your report before sharing it.
+
+At the installer welcome screen, **Return** starts a regular campaign.
+**Left / Right** browse the [seasonal hunts](docs/controls.md#seasonal-routes).
+Press **C** to start the highlighted hunt or **R** to load a save. Pause on
+the Fidelity row and press **X** to save.
+
+- **Challenge the verdict.** Take optional jobs, collect 24 medals and
+  revisit converted bosses in Appeals Court. Press **R** on the map for
+  your passport. Press **C** there to save your records.
 
 - **Choose your protagonist.** Play as David, The Omarch King, or The Omarch
   Queen. Give an image-capable agent the [character kit](docs/character-creation.md)
@@ -70,6 +79,13 @@ FFmpeg, including `ffprobe`, is needed when rebuilding audio, credits, and
 release artifacts. Native rendering uses pygame-ce; the browser version uses
 the same Python simulation and renderer through pygbag/WebAssembly.
 
+The branded loading screen waits for **Enter** (or gamepad A) once ready;
+in the browser you can also click **PRESS ENTER TO CONTINUE**. During setup,
+choose **fork-in-the-road**, **penguin-parade**, or **Generate new seed**.
+Generated seeds remain visible for review before continuing. Keep the seed
+and settings to replay that world; native players can supply a saved seed
+with `./scripts/omega run --seed YOUR-SEED`.
+
 | Action | Default keys |
 | --- | --- |
 | Move / sprint | Left–Right or A–D; double-tap a direction to sprint |
@@ -78,8 +94,13 @@ the same Python simulation and renderer through pygbag/WebAssembly.
 | Interact / confirm | E / Enter |
 | Climb / slide | Up–Down; Down plus movement to slide |
 | Pause / settings | Esc |
+| Report a bug or suggest an improvement | F, or Pause → Feedback |
 
 See the [full controls](docs/controls.md) and [accessibility options](docs/accessibility.md).
+Feedback pauses the game and marks the scene, world seed, and map position.
+Review a GitHub issue draft or save a report and optional screenshot; nothing
+is posted automatically. Use Ctrl+F (Cmd+F on macOS) when typing a character name
+or when F is assigned to another control.
 
 ## Build, edit, and test
 

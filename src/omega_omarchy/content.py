@@ -513,7 +513,16 @@ def load_content(extra_pack_paths: Iterable[Path] = ()) -> ContentIndex:
     )
 
 
-def require_exact_content(identity: Any, content: ContentIndex) -> None:
+def _matches_previous_layout(identity: Any, content: ContentIndex) -> bool:
+    """Recheck installed bytes with the old generator tag for saved maps only."""
+    if identity.generator_version not in {"3.18.0", "3.19.0"}:
+        return False
+    packs = [{**pack.identity(), "digest": pack.digest_for_generator(identity.generator_version)}
+             for pack in content.packs]
+    return sha256_json({"packs": packs, "legacyChunks": content.ordered_identities()}) == identity.content_digest
+
+
+def require_exact_content(identity: Any, content: ContentIndex, *, sealed_save: bool = False) -> None:
     expected = tuple(identity.content_pack_ids)
     available = content.pack_ids
     if expected != available:
@@ -524,6 +533,8 @@ def require_exact_content(identity: Any, content: ContentIndex) -> None:
             f"missing={missing} extra={extra}"
         )
     if identity.content_digest != content.digest:
+        if sealed_save and _matches_previous_layout(identity, content):
+            return
         raise ContentCompatibilityError(
             f"content digest mismatch for {list(expected)}; expected={identity.content_digest} "
             f"available={content.digest}"

@@ -219,7 +219,7 @@ def test_patrol_turn_changes_the_displayed_direction_without_extra_movement():
 
 
 @pytest.mark.parametrize("direction", [-1, 1])
-@pytest.mark.parametrize("behavior,variant", [("shoot", "detractabot")])
+@pytest.mark.parametrize("behavior,variant", [("shoot", "dogma-sprite")])
 def test_shooter_faces_its_shot_then_returns_to_patrol_direction(direction, behavior, variant):
     from omega_omarchy.physics import Body
     from omega_omarchy.sim import Entity, GameSim

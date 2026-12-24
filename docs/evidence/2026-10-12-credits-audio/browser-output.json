@@ -1,0 +1,62 @@
+{
+  "mixer": {
+    "scene": "ending",
+    "available": true,
+    "unlocked": true,
+    "fidelity": "ultra",
+    "cue": "credits-theme",
+    "deferred": "",
+    "error": "",
+    "settings": {
+      "masterVolume": 0.8,
+      "musicVolume": 0.65,
+      "effectsVolume": 0.8,
+      "uiVolume": 0.75,
+      "muted": false,
+      "captions": false
+    },
+    "attempt": {
+      "cue": "credits-theme",
+      "path": "/data/data/omega-omarchy/assets/assets/audio/ultra/music/credits-theme.ogg",
+      "result": true
+    },
+    "mixer": [
+      48000,
+      -16,
+      2
+    ],
+    "busy": false,
+    "position": 467417,
+    "volume": 0.421875
+  },
+  "contexts": [
+    {
+      "index": 0,
+      "state": "running",
+      "time": 548.48,
+      "sampleRate": 48000,
+      "rms": 0,
+      "peak": 0,
+      "outputs": []
+    },
+    {
+      "index": 1,
+      "state": "running",
+      "time": 548.47,
+      "sampleRate": 48000,
+      "rms": 0,
+      "peak": 0.138461,
+      "outputs": [
+        "ScriptProcessorNode"
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "level": "error",
+      "message": "Traceback (most recent call last):\n  File \"/data/data/omega-omarchy/assets/main.py\", line 75, in main\n    await run_game_async(skip_installer=True, dev_warp='corruption-boss', seed='fork-in-the-road')\n  File \"/data/data/omega-omarchy/assets/omega_omarchy/app.py\", line 483, in run_game_async\n    frame = last_frame if rehearsal is not None and inp is None and last_frame is not None else renderer.frame(sim)\n                                                                                                ^^^^^^^^^^^^^^^^^^^\n  File \"/data/data/omega-omarchy/assets/omega_omarchy/render.py\", line 661, in frame\n    self._cinematic_credits(surf, sim)\n  File \"/data/data/omega-omarchy/assets/omega_omarchy/render.py\", line 3853, in _cinematic_credits\n    self._credits_renderer.draw(surf, sim)\n  File \"/data/data/omega-omarchy/assets/omega_omarchy/credits_render.py\", line 343, in draw\n    self.title(surf, sim, seconds, reduced)\n  File \"/data/data/omega-omarchy/assets/omega_omarchy/credits_render.py\", line 440, in title\n    image = r._fid(sim, f\"enemies/{mob['id']}{'-converted' if converted else ''}.png\")\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/data/data/omega-omarchy/assets/omega_omarchy/render.py\", line 210, in _fid\n    return self._load(key)\n           ^^^^^^^^^^^^^^^\n  File \"/data/data/omega-omarchy/assets/omega_omarchy/render.py\", line 195, in _load\n    self.cache[rel] = pygame.image.load(str(path)).convert_alpha()\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: No such file or directory: '/data/data/omega-omarchy/assets/assets/enemies/cache-gremlin-converted-frame-0-converted.png'.\n",
+      "timestamp": "2026-10-12T19:26:03.533Z",
+      "url": "https://pygame-web.github.io/cdn/0.9.3/cpython312/main.js"
+    }
+  ]
+}

@@ -231,6 +231,12 @@ def build(output: Path, *, require_clean: bool = False) -> tuple[Path, Path]:
             "tkinter",
             "--exclude-module",
             "limitless_library",
+            # Nothing in the player uses Pillow's expression evaluator.
+            # Exclude its compiled operators too (CVE-2026-137940).
+            "--exclude-module",
+            "PIL.ImageMath",
+            "--exclude-module",
+            "PIL._imagingmath",
             "--distpath",
             str(temp / "frozen"),
             "--workpath",

@@ -1,0 +1,7 @@
+pygame-ce 2.5.8 (SDL 2.32.10, Python 3.12.3)
+sixteen-bit direct roll: 191 ms; volume 0.421875
+sixteen-bit cast to roll: 192 ms
+high direct roll: 191 ms; volume 0.421875
+high cast to roll: 197 ms
+ultra direct roll: 192 ms; volume 0.421875
+ultra cast to roll: 197 ms

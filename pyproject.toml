@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omega-omarchy"
-version = "0.1.2"
+version = "0.5.0"
 description = "Omega Omarchy — a fast, customizable, retro-inspired game about user-owned computing."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,7 +26,7 @@ keywords = [
 ]
 dependencies = [
   "pygame-ce==2.5.8",
-  "pillow==12.3.0",
+  "pillow==13.0.0",
   "qrcode==8.2",
   "numpy==2.4.6",
 ]
@@ -71,7 +71,7 @@ addopts = "-q"
 pythonpath = ["src"]
 
 [tool.omega-omarchy]
-generator_version = "3.18.0"
+generator_version = "3.20.0"
 schema_version = "1.0.0"
 fixture_seed = "omega-fixture-1"
 internal_width = 320

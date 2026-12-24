@@ -1,0 +1,61 @@
+{
+  "verified": 11,
+  "sources": 57,
+  "bootstrap": {
+    "bytes": 29262654,
+    "file": "packs/bootstrap-ae524791e4d055dfdb95d8500e9c3c7f15f9b862e0178bf57cfcc0ec43c94309.zip",
+    "sha256": "ae524791e4d055dfdb95d8500e9c3c7f15f9b862e0178bf57cfcc0ec43c94309"
+  },
+  "packs": {
+    "cast-high": {
+      "bytes": 3581652,
+      "file": "packs/cast-high-5178c328c7a5028d44aa6a303378b0796f6f123c9d0c87456ede4f4477d4e043.zip",
+      "sha256": "5178c328c7a5028d44aa6a303378b0796f6f123c9d0c87456ede4f4477d4e043"
+    },
+    "cast-sixteen-bit": {
+      "bytes": 1875492,
+      "file": "packs/cast-sixteen-bit-eb7bcfb4d936cf0979fdb41b38bdc77864c950a93fea3a3816c15d520a96c4bd.zip",
+      "sha256": "eb7bcfb4d936cf0979fdb41b38bdc77864c950a93fea3a3816c15d520a96c4bd"
+    },
+    "cast-ultra": {
+      "bytes": 5222083,
+      "file": "packs/cast-ultra-08148cdb43105a1300c60562fb252322e6380eeaa1f3684412384eb376c2cb48.zip",
+      "sha256": "08148cdb43105a1300c60562fb252322e6380eeaa1f3684412384eb376c2cb48"
+    },
+    "cow": {
+      "bytes": 6095750,
+      "file": "packs/cow-62e74040a8f1f0150ac48d55a434b25deec6e8a8a51710daafca5b6ad6b3ddf5.zip",
+      "sha256": "62e74040a8f1f0150ac48d55a434b25deec6e8a8a51710daafca5b6ad6b3ddf5"
+    },
+    "credits-roll": {
+      "bytes": 5961243,
+      "file": "packs/credits-roll-c9dcda120b8205f3ded5e00faf0a0f8a7a651e1bfccfbd6988bee2bc04a45d2c.zip",
+      "sha256": "c9dcda120b8205f3ded5e00faf0a0f8a7a651e1bfccfbd6988bee2bc04a45d2c"
+    },
+    "front": {
+      "bytes": 8649848,
+      "file": "packs/front-d89264145246703a2ac3a6503b8cb6094bbb696671ed82b013053442a571ebd0.zip",
+      "sha256": "d89264145246703a2ac3a6503b8cb6094bbb696671ed82b013053442a571ebd0"
+    },
+    "garden": {
+      "bytes": 5285515,
+      "file": "packs/garden-0a3b25d1247f0727c87582bca6a2b1b2c1eeb2c29375d5a68079f605af09eb6c.zip",
+      "sha256": "0a3b25d1247f0727c87582bca6a2b1b2c1eeb2c29375d5a68079f605af09eb6c"
+    },
+    "goliath": {
+      "bytes": 4854528,
+      "file": "packs/goliath-3d0b7d442390551681970a2bafd4a82033775cbfe908180fef0d5aabece379f1.zip",
+      "sha256": "3d0b7d442390551681970a2bafd4a82033775cbfe908180fef0d5aabece379f1"
+    },
+    "singularity": {
+      "bytes": 5770875,
+      "file": "packs/singularity-afcb59c0a08f3647069a51009bf5749140e73a1616acbff979f2bb789600ec26.zip",
+      "sha256": "afcb59c0a08f3647069a51009bf5749140e73a1616acbff979f2bb789600ec26"
+    },
+    "wilderness": {
+      "bytes": 6357965,
+      "file": "packs/wilderness-8f88b11e6f51ce75dfb8aeae399e392e2bb65adbb8872574217e89a644afe48d.zip",
+      "sha256": "8f88b11e6f51ce75dfb8aeae399e392e2bb65adbb8872574217e89a644afe48d"
+    }
+  }
+}

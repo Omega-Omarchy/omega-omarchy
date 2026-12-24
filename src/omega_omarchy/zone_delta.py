@@ -10,7 +10,7 @@ from .reachability import find_boss, find_spawn, finish_search, normalize_ladder
 
 MAX_OPS = 24
 MAX_PLACED = 16
-ALLOWED_TILES = {".", "=", "#", "L", "+", "^"}
+ALLOWED_TILES = {".", "=", "#", "L", "+", "^", "D"}
 FORBIDDEN_REMOVE = {"S", "X", "!", "K"}
 OP_KINDS = {"place", "remove", "move", "mirror"}
 

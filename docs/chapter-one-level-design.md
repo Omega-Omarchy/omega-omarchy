@@ -1,5 +1,57 @@
 # Chapter 1 procedural level design
 
+## Advancing corruption prototype — October 12, 2026
+
+Chapter 1's main playfield now has a left-to-right corruption front. It begins
+one logical screen behind spawn, waits twenty seconds of active traversal,
+then advances at one-quarter of ordinary walking speed. A warning sounds five
+seconds before movement begins. A small edge indicator marks the distance in
+tiles when the front is behind the camera. It passes through the boss gate
+and continues across the entire arena during real-time combat. Arriving early
+leaves more time to resolve the boss before corruption engulfs the room.
+
+Only the one-pixel leading edge nudges a grounded, standing player across a
+fully supported, clear footprint. The field's interior never carries the
+player, and deliberate leftward movement is not opposed. It never pushes over
+a pit or ledge, through an obstacle,
+off a moving platform, or during a jump, climb, slide or rush. If blocked,
+the wall continues and the player retains control. Engulfment shares the
+pit exposure counter and all existing effects, including helper corruption.
+Overlapping both hazards does not double the penalty.
+
+Fully engulfed loose penguins, items and edit logos remain collectible during
+a five-second warning. Their flashing accelerates before they vanish without
+granting rewards. Blocks, portals and traversal hardware remain usable. Reduced
+Motion holds the pickups and code texture steady; expiry timing is unchanged.
+The timer and pickup warnings pause during editing, menus, turn-based encounters
+and secret-level visits. The parent front stays exactly where it was for Cow exits.
+Retries retain lost pickups and place the field visibly four tiles behind the
+validated spawn or arena approach (less near the map's left edge). A five-second
+warning precedes its resumed advance. The waiting field remains visible and
+hazardous; movement warnings do not suspend pit effects or pickup expiry.
+A swallowed arena therefore does not cause an immediate death loop on retry.
+Saved arena checkpoints use the same restart; saves returning to the map's
+spawn retain the ordinary opening grace period. Both preserve corrupted pickups.
+
+Pit cells and the wall sample a single world-aligned scrolling texture. Mirrored
+texture borders meet continuously, and readable binary is baked once per detail
+tier. Geometry and sealed world identity remain unchanged. This is a pacing
+prototype; the later campaign has no advancing front yet.
+
+Native review: `./scripts/omega run --skip-installer --warp corruption`.
+Use `--warp corruption-boss` to test the wall advancing into the boss room.
+For a quick browser review, build the ordinary game, then run
+`tools/build_corruption_review.py --game-build <build> --output <separate-preview>`.
+The ordinary game keeps its installation flow and grace period. The disposable
+preview starts paused beside the first pit with the front already approaching;
+Escape resumes. Add `--warp corruption-boss` to start inside the arena instead.
+That disposable browser review suppresses other mobs and gives the boss a
+twenty-second field-combat opening, so their turn-based encounters do not
+interrupt the pressure test. Ordinary gameplay and native warps keep all mobs
+and normal encounter timing.
+Add `--retry` to the boss browser review to begin after a genuine simulated
+corruption loss. Escape resumes the preview, then Z restores the checkpoint.
+
 ## Underpass encounter — September 25, 2026
 
 Generator `3.16.0` adds a ninth route shape and gives the second encounter a

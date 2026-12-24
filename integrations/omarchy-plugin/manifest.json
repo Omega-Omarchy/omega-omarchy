@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "omega.omarchy",
   "name": "Omega Omarchy",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "author": "Omega Omarchy",
   "description": "Launch Omega Omarchy and sync the active Omarchy theme",
   "license": "MIT",

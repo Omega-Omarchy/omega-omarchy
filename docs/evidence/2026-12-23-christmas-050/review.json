@@ -1,0 +1,641 @@
+{
+  "version": "0.5.0",
+  "generator": "3.20.0",
+  "base": "1e3e8db",
+  "dirty": true,
+  "campaigns": [
+    {
+      "seed": "fork-in-the-road",
+      "difficulty": "standard",
+      "parry": true,
+      "complete": true,
+      "ticks": 70095,
+      "worldIdentity": "sha256:ac54ad65fb426443b02966db3f7f62da7e523a34193925a7093891cb3406a76a",
+      "retries": {},
+      "grades": [
+        "S",
+        "A",
+        "S",
+        "S",
+        "S",
+        "S"
+      ],
+      "finds": 0,
+      "loads": 6
+    },
+    {
+      "seed": "ghost-in-the-shell-script",
+      "difficulty": "standard",
+      "parry": true,
+      "complete": true,
+      "ticks": 73156,
+      "worldIdentity": "sha256:21b2d32436523d8cb48b9e6161d004ef774cc35765180edecad64d4bb6c25dd6",
+      "retries": {},
+      "grades": [
+        "S",
+        "S",
+        "A",
+        "S+",
+        "S",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "irrational-desktop",
+      "difficulty": "standard",
+      "parry": true,
+      "complete": true,
+      "ticks": 74297,
+      "worldIdentity": "sha256:48c44853b994e3647e87bf0c05b690a32746add1b6d93ed5110d12f1c8a06f4a",
+      "retries": {},
+      "grades": [
+        "A",
+        "S",
+        "A",
+        "S+",
+        "A",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "merry-forkmas",
+      "difficulty": "standard",
+      "parry": true,
+      "complete": true,
+      "ticks": 70410,
+      "worldIdentity": "sha256:6b628cfb8d9c9472b2f242ebb8cae9e047cf93a82fa491b26aca52b88caab65c",
+      "retries": {},
+      "grades": [
+        "S",
+        "A",
+        "S",
+        "S+",
+        "S",
+        "S"
+      ],
+      "finds": 0,
+      "loads": 6
+    },
+    {
+      "seed": "omega-fixture-1",
+      "difficulty": "standard",
+      "parry": true,
+      "complete": true,
+      "ticks": 73476,
+      "worldIdentity": "sha256:b3c24bb2f4f0ee99f7a10503771b734aee9aa17587fdb577c7ce6a03c23ecbaa",
+      "retries": {},
+      "grades": [
+        "A",
+        "S",
+        "S",
+        "S+",
+        "S",
+        "S"
+      ],
+      "finds": 0,
+      "loads": 6
+    },
+    {
+      "seed": "penguin-parade",
+      "difficulty": "standard",
+      "parry": true,
+      "complete": true,
+      "ticks": 74750,
+      "worldIdentity": "sha256:2af7aed2ca240ed143d4eb24b53a6d5ff724782f15445d6168af76771654f31e",
+      "retries": {},
+      "grades": [
+        "A",
+        "S",
+        "S",
+        "S",
+        "S",
+        "S"
+      ],
+      "finds": 0,
+      "loads": 6
+    },
+    {
+      "seed": "super-key-sleigh",
+      "difficulty": "standard",
+      "parry": true,
+      "complete": true,
+      "ticks": 71526,
+      "worldIdentity": "sha256:a1e99632cda50ebb2e3fbdd788c193177b176d14916ec1b4ebc26166c9f6a1e8",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "S",
+        "S+",
+        "S",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6,
+      "browserReplay": {
+        "packs": 7,
+        "matched": true
+      }
+    },
+    {
+      "seed": "fork-in-the-road",
+      "difficulty": "standard",
+      "parry": false,
+      "complete": true,
+      "ticks": 73323,
+      "worldIdentity": "sha256:ac54ad65fb426443b02966db3f7f62da7e523a34193925a7093891cb3406a76a",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "A",
+        "S",
+        "A",
+        "A"
+      ],
+      "finds": 0,
+      "loads": 6
+    },
+    {
+      "seed": "ghost-in-the-shell-script",
+      "difficulty": "standard",
+      "parry": false,
+      "complete": true,
+      "ticks": 74753,
+      "worldIdentity": "sha256:21b2d32436523d8cb48b9e6161d004ef774cc35765180edecad64d4bb6c25dd6",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "A",
+        "S",
+        "A",
+        "A"
+      ],
+      "finds": 11,
+      "loads": 6
+    },
+    {
+      "seed": "irrational-desktop",
+      "difficulty": "standard",
+      "parry": false,
+      "complete": true,
+      "ticks": 77240,
+      "worldIdentity": "sha256:48c44853b994e3647e87bf0c05b690a32746add1b6d93ed5110d12f1c8a06f4a",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "A",
+        "S",
+        "A",
+        "A"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "omega-fixture-1",
+      "difficulty": "standard",
+      "parry": false,
+      "complete": true,
+      "ticks": 80599,
+      "worldIdentity": "sha256:b3c24bb2f4f0ee99f7a10503771b734aee9aa17587fdb577c7ce6a03c23ecbaa",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "A",
+        "S+",
+        "A",
+        "A"
+      ],
+      "finds": 0,
+      "loads": 6
+    },
+    {
+      "seed": "penguin-parade",
+      "difficulty": "standard",
+      "parry": false,
+      "complete": true,
+      "ticks": 77492,
+      "worldIdentity": "sha256:2af7aed2ca240ed143d4eb24b53a6d5ff724782f15445d6168af76771654f31e",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "A",
+        "S",
+        "A",
+        "A"
+      ],
+      "finds": 0,
+      "loads": 6
+    },
+    {
+      "seed": "super-key-sleigh",
+      "difficulty": "standard",
+      "parry": false,
+      "complete": true,
+      "ticks": 75554,
+      "worldIdentity": "sha256:a1e99632cda50ebb2e3fbdd788c193177b176d14916ec1b4ebc26166c9f6a1e8",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "A",
+        "S",
+        "A",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "ghost-in-the-shell-script",
+      "difficulty": "casual",
+      "parry": true,
+      "complete": true,
+      "ticks": 69112,
+      "worldIdentity": "sha256:6b0937a2b711d80f95ee9322d8fb85db4c0710ebb03d2bf32149a8d9d24dbd71",
+      "retries": {},
+      "grades": [
+        "A",
+        "S",
+        "S+",
+        "S+",
+        "S",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "irrational-desktop",
+      "difficulty": "casual",
+      "parry": true,
+      "complete": true,
+      "ticks": 71859,
+      "worldIdentity": "sha256:b9c94e23eef0f40cc35bcfdad3d89edcd5c48e7be57c41db2f95084c4b1b53fc",
+      "retries": {},
+      "grades": [
+        "A",
+        "S",
+        "S",
+        "S+",
+        "S",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "super-key-sleigh",
+      "difficulty": "casual",
+      "parry": true,
+      "complete": true,
+      "ticks": 72512,
+      "worldIdentity": "sha256:734f5184fc0113b8912fd703c8473630c54a3ec6ab3e01f7c308dcfbcb26a035",
+      "retries": {},
+      "grades": [
+        "S",
+        "A",
+        "S",
+        "S+",
+        "A",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "ghost-in-the-shell-script",
+      "difficulty": "precise",
+      "parry": true,
+      "complete": true,
+      "ticks": 76326,
+      "worldIdentity": "sha256:168fb53e31236d72794e6de8c723b8aa13ddb241faafb4df047b8113538f4742",
+      "retries": {},
+      "grades": [
+        "S",
+        "S",
+        "S",
+        "S",
+        "S",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    },
+    {
+      "seed": "irrational-desktop",
+      "difficulty": "precise",
+      "parry": true,
+      "complete": true,
+      "ticks": 74641,
+      "worldIdentity": "sha256:56fad2cd8848dc74b5567d2df241e3815e5f10ff3b451682c5bbbca2a4a35bc5",
+      "retries": {},
+      "grades": [
+        "A",
+        "A",
+        "S",
+        "S+",
+        "A",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6,
+      "browserReplay": {
+        "packs": 7,
+        "matched": true
+      }
+    },
+    {
+      "seed": "super-key-sleigh",
+      "difficulty": "precise",
+      "parry": true,
+      "complete": true,
+      "ticks": 72704,
+      "worldIdentity": "sha256:ea5287349f8ce232926de7a1b7e0379f87e76b69d271a83aed9f45aeeb292cba",
+      "retries": {},
+      "grades": [
+        "A",
+        "S",
+        "S",
+        "S+",
+        "S",
+        "S"
+      ],
+      "finds": 12,
+      "loads": 6
+    }
+  ],
+  "appeals": [
+    {
+      "chapter": "corrupted-install",
+      "ticks": 558,
+      "strikes": 0,
+      "decisions": [
+        "SIDESTEP",
+        "COUNTERKICK",
+        "COUNTERKICK"
+      ],
+      "patterns": [
+        "Filed",
+        "Forwarded",
+        "Carbon copy"
+      ]
+    },
+    {
+      "chapter": "package-wilderness",
+      "ticks": 370,
+      "strikes": 0,
+      "decisions": [
+        "PARRY",
+        "PARRY",
+        "PARRY"
+      ],
+      "patterns": [
+        "Version conflict",
+        "Missing dependency",
+        "Pinned version"
+      ]
+    },
+    {
+      "chapter": "distro-front",
+      "ticks": 497,
+      "strikes": 1,
+      "decisions": [
+        "PARRY",
+        "PARRY",
+        "OBJECTION DENIED",
+        "PARRY"
+      ],
+      "patterns": [
+        "Party line",
+        "Split ticket",
+        "High office",
+        "Party line"
+      ]
+    },
+    {
+      "chapter": "walled-garden",
+      "ticks": 372,
+      "strikes": 0,
+      "decisions": [
+        "PARRY",
+        "PARRY",
+        "PARRY"
+      ],
+      "patterns": [
+        "Lock screen",
+        "Garden wall",
+        "Skeleton key"
+      ]
+    },
+    {
+      "chapter": "singularity-core",
+      "ticks": 374,
+      "strikes": 0,
+      "decisions": [
+        "PARRY",
+        "PARRY",
+        "PARRY"
+      ],
+      "patterns": [
+        "Attraction",
+        "Event horizon",
+        "Escape velocity"
+      ]
+    },
+    {
+      "chapter": "goliath-amalgam",
+      "ticks": 369,
+      "strikes": 0,
+      "decisions": [
+        "PARRY",
+        "PARRY",
+        "PARRY"
+      ],
+      "patterns": [
+        "Phishing",
+        "Echo chamber",
+        "Forced consensus"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "seed": "winter-check-050-0",
+      "difficulty": "casual",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-1",
+      "difficulty": "standard",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-2",
+      "difficulty": "precise",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-3",
+      "difficulty": "casual",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-4",
+      "difficulty": "standard",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-5",
+      "difficulty": "precise",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-6",
+      "difficulty": "casual",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-7",
+      "difficulty": "standard",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-8",
+      "difficulty": "precise",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        3,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-9",
+      "difficulty": "casual",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-10",
+      "difficulty": "standard",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1
+      ],
+      "errors": []
+    },
+    {
+      "seed": "winter-check-050-11",
+      "difficulty": "precise",
+      "maps": 10,
+      "attempts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "errors": []
+    }
+  ]
+}

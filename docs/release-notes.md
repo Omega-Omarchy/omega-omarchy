@@ -1,4 +1,137 @@
-# Omega Omarchy 0.1.0 — technical alpha
+# Release notes
+
+## 0.5.0 · Christmas playtest candidate (unreleased)
+
+This playtest brings the six-chapter campaign to desktop browsers and Linux.
+Press **F** to report a confusing turn, broken route or good idea from the
+spot where it happened. You choose what to share.
+
+- Find twelve presents on **Super Key Sleigh**. Pi Day and Halloween have
+  their own routes. The seasonal welcome runs March 14, October 20–31
+  and December 20–31 in local time. Use Left and Right on the welcome screen, then C to play
+  any hunt throughout the year. Each has its own local save.
+- Press R at the welcome screen to resume. The route strip shows where you
+  are, the corruption front, checkpoints and seasonal finds. Long maps now
+  give you additional retry points. Save manually before you quit.
+- Debate shows all three recruitment targets. Your own BS meter stays by
+  your name, separate from your opponent’s.
+- Skipping the installer wait keeps the game updating during preparation.
+  The browser downloads later chapters as you reach them.
+- Wider and taller Chapter 1 routes introduce hoists, underpasses, optional
+  upper paths, and construction challenges with ladder or stepping-platform
+  solutions. Start a fresh world to see the new layouts.
+- Play through all six chapters and the Goliath finale in the browser. A
+  compatible Chapter 1 browser save opens the full campaign on load.
+- The startup download contains Chapter 1 and shared assets. Later chapters,
+  the Cow Level, and credits music download when reached.
+- Mobs have authored animation, readable signs in either facing direction,
+  and distinct attacks: Gremlin leaps, Wasp dives, Glitch charges, directed
+  waves, cannonballs and lasers. The Bureaucrat leads your run and drops staggered stamps.
+- Every boss form has a three-pattern opening. Parry a shot, sidestep the
+  Bureaucrat's first stamp or deal five damage to start debate early. The
+  immediate option remains available with Precision Assist.
+- Take on an optional job in each chapter. Grab packages, rewire an island,
+  illuminate glass bridges or race a clock. A completed job shortens the boss
+  opening and grants extra focus. Pause for progress and medal requirements.
+- Paired defenders combine shield links, aerial threats and conveyor pressure.
+  Earn two different medals and 5,500 rank points for S, or three at that
+  score for S+. The [campaign passport](controls.md#campaign-passport-and-appeals-court)
+  keeps your best grades and 24 collectible medals. Save after the finale
+  and revisit cleared chapters for fresh boss fights.
+- Your victory has been appealed. Face any converted boss in **Appeals
+  Court**, win three exchanges and try for a clean sweep. Practice carries
+  no campaign penalty. Precision Assist extends the counterkick window.
+- A kick that reflects several shots now counts as one parry toward medals
+  and jobs. Every reflected shot still pays. Battle results have dedicated
+  space below the intent display, clear of the Bureaucrat's raised stamp.
+- Character import tools appear during setup and get out of the way for play.
+- Kick incoming shots back at the opposition. The Firewall Sentinel guards
+  its front and the Linker Drone protects a nearby ally. At a locked vault,
+  choose field attacks or debate to win over the Checksum Warden.
+- Conveyors, crosswinds, phase platforms and falling sparks vary the routes.
+  Construction adds cover and cracked blocks, a tactical preview, and bonuses
+  for short builds, bumper routes and neutralizing hazards.
+- Consecutive reads and companion combinations reward deliberate choices
+  in debates. Each chapter grades its own performance. Campaign totals and
+  earned construction bonuses survive a save and reload.
+- Boss retries restore validated arena checkpoints. Save restoration better
+  preserves inventory, accumulated BS, and campaign transitions. Losing starts
+  the boss again at full health with field damage and attack timing reset.
+  Goliath restarts the entire encounter from the cyborg penguin; completed
+  stages and proxy defeats from the failed attempt do not carry over. Loading
+  a saved loss applies the same recovery instead of resuming with a full BS meter.
+- Browser rendering refinements retain the existing art and effects. Bundled
+  interface fonts make controls more consistent across machines.
+- Press **F** to report a bug or suggest an improvement. The game pauses and
+  marks the scene, world, map tile and build. Review the report on GitHub or
+  save it locally, with an optional screenshot. Nothing posts automatically.
+  See [controls](controls.md) for native behavior and the Ctrl+F fallback.
+- Native and browser startup now display the Omega Omarchy wordmark, then
+  wait for **PRESS ENTER TO CONTINUE** once ready. The browser also accepts
+  a click; gamepad confirm works in both versions.
+- Setup offers two fresh world seeds, **fork-in-the-road** and
+  **penguin-parade**, and **Generate new seed**. Review the generated seed
+  before accepting it, or generate another. Supplied seeds remain supported.
+- Cow Level exits show a view of the actual return location inside their
+  portal frame. The old floor ellipse is gone. Entry gets a brief
+  **SECRET COW LEVEL!!!** announcement in the Omarchy font and a secret-stage
+  fanfare; Reduced Motion disables the title's movement and color flashing.
+- An expanded, classic-console-inspired sound palette distinguishes double
+  jumps, landings, block breaks, damage, enemy warnings, lasers, voice waves,
+  cannon fire, portal travel and victory. Original musical phrases and a
+  synthesized Cow Level moo keep the parody its own. Effect priorities,
+  cooldowns and voice limits help busy encounters stay readable.
+- Browser effects decode ahead of gameplay and start through Web Audio,
+  reducing first-use stalls and action-to-sound delay while preserving the
+  selected audio quality and existing music behavior.
+- Browser input unlocks both the effects and music devices, fixing a path
+  where credits could appear to play silently. Cast credits count each mob
+  once, avoiding animation-frame duplicates, missing-sprite crashes and a
+  cinematic that outlasted its backing track.
+- Singularity's defeated and converted sprites no longer include a stray
+  fragment of the neighboring animation pose in any graphics setting. Its
+  collapse now releases a brief floor ripple and fading core sparks;
+  Reduced Motion retains the still presentation.
+- A Chapter 1 corruption-front prototype slowly advances across the main
+  playfield. Its leading edge permits a gentle forward nudge on safe ground;
+  its interior never carries the player. Gaps, obstacles,
+  jumps, climbs and slides retain player control. Engulfment uses the same
+  exposure effects as corruption pits. Abandoned loose pickups flash with
+  increasing frequency for five seconds, then vanish. Editing, turn-based
+  encounters and Cow Level visits pause the front. It continues through the
+  boss arena during real-time combat; retries leave it visible behind the
+  checkpoint with a five-second warning, without restoring vanished pickups.
+  Pit artwork now forms a continuous, scrolling field across tile boundaries.
+- Rebuilt all seven environments with independently rendered parallax layers,
+  chapter-specific ground and platform materials, and wider terrain patterns.
+  All three graphics settings retain their original output sizes.
+- The gameplay HUD has a rebuilt header, indigo and teal gradients behind
+  items and abilities, and segmented meters in field and turn-based combat.
+- Lighter foreground materials define the walkable surface. Timber rungs and
+  planks mark organic settings, with riveted metal in industrial settings
+  and motorized lifts.
+- Timed relay discharges and crumbling footholds add rhythm to existing
+  routes. Footholds weaken only while supporting the player. Logic Bombs lob
+  and splash on impact. Bosses telegraph their
+  attacks and vary the pattern periodically, while mobs react to hits and
+  animate through windup and recovery.
+
+Matching sealed 3.18 and 3.19 saves keep their layouts. Start a fresh world to
+see all physical job markers. Older layouts can substitute a two-parry job.
+The 0.5.0 candidate uses generator **3.20.0**. Tagging and publication are pending.
+
+See the [Christmas playtest report](evidence/2026-12-23-christmas-050/README.md)
+and [feedback review](evidence/2026-10-09-feedback/README.md). Before publishing,
+run the final committed candidate through CI, play through Chapter 1 and its
+boss in the browser, and publish the in-game issue template to the default
+branch alongside the game. Keep the previous deployed build available for
+rollback. Independent native-machine/controller qualification and broader
+human campaign pacing remain separate work.
+
+The notes below preserve earlier development history; their private-alpha
+status statements describe that period, not the current public repository.
+
+## Historical development notes — 0.1.0 technical alpha
 
 Private development alpha. Not a release candidate. Not announced, not
 submitted, not published as a public service.
