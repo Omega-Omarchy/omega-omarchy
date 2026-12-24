@@ -23,10 +23,14 @@ terrain itself.
 
 ## What's playable
 
-**[0.5.0](https://github.com/Omega-Omarchy/omega-omarchy/releases/tag/v0.5.0) is open for playtesting.** Play six chapters,
+**[0.5.1](https://github.com/Omega-Omarchy/omega-omarchy/releases/tag/v0.5.1) is open for playtesting.** Play six chapters,
 the Goliath finale and credits on Linux and in a desktop browser. Some routes
 and encounters still need tuning. Press **F** where something went wrong or
 where you have an idea. You can review your report before sharing it.
+
+The [campaign score](docs/sound-support.md#campaign-score) includes nineteen
+instrumentals and a victory refrain from Suvikyi. Music loads on demand in
+the browser and comes with the Linux download.
 
 At the installer welcome screen, **Return** starts a regular campaign.
 **Left / Right** browse the [seasonal hunts](docs/controls.md#seasonal-routes).
@@ -64,13 +68,13 @@ characters stay in that browser's local storage.
 
 ## Play on Linux
 
-Download the [Linux x86-64 archive and checksum](https://github.com/Omega-Omarchy/omega-omarchy/releases/tag/v0.5.0)
+Download the [Linux x86-64 archive and checksum](https://github.com/Omega-Omarchy/omega-omarchy/releases/tag/v0.5.1)
 into the same folder. In that folder run
 
 ```sh
-sha256sum -c omega-omarchy-0.5.0-linux-x86_64.tar.gz.sha256
-tar -xzf omega-omarchy-0.5.0-linux-x86_64.tar.gz
-cd omega-omarchy-0.5.0-linux-x86_64
+sha256sum -c omega-omarchy-0.5.1-linux-x86_64.tar.gz.sha256
+tar -xzf omega-omarchy-0.5.1-linux-x86_64.tar.gz
+cd omega-omarchy-0.5.1-linux-x86_64
 ./omega-omarchy
 ```
 

@@ -17,6 +17,7 @@ from omega_omarchy.web_build import (
     _split_campaign_assets,
     stage_web,
     _install_web_effects,
+    _install_web_score,
 )
 from omega_omarchy.web_packs import BrowserPacks, PACK_MANIFEST, required_packs, unpack_verified
 
@@ -54,6 +55,13 @@ def test_web_output_replacement_refuses_repository_root():
 def test_production_split_keeps_chapter_one_and_hashes_deferred_assets(tmp_path):
     stage = stage_web(tmp_path / "omega-omarchy")
     packs = tmp_path / "packs"
+    score = json.loads((stage / "assets/audio/score.json").read_text())
+    assert not (stage / "assets/audio/score").exists()
+    _install_web_score(tmp_path)
+    for track in score.values():
+        path = tmp_path / "audio" / track["file"]
+        external = path.with_stem(f"{path.stem}-{track['sha256']}")
+        assert sha256(external.read_bytes()).hexdigest() == track["sha256"]
     catalog = _split_campaign_assets(stage, packs)
     assert set(catalog) == {"cow", "wilderness", "front", "garden", "singularity", "goliath",
                             "credits-roll", "cast-sixteen-bit", "cast-high", "cast-ultra"}

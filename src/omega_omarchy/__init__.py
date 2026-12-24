@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 GENERATOR_VERSION = "3.20.0"
 SCHEMA_VERSION = "1.0.0"
 COMPATIBILITY_TARGET = "omega-omarchy/linux-web/1"

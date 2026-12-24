@@ -31,9 +31,17 @@
     },
     {
       "title": "Boot Up Your New Digital World",
+      "cue": "score-clear",
+      "source": "assets/audio/score/clear.ogg",
       "artist": "Suvikyi",
       "permission": {"status": "direct creator permission", "confirmedBy": "Jeremy Dixon", "confirmedOn": "2026-09-11", "scope": "Use of her song in Omega Omarchy"},
-      "use": "Music development and Omarchy inspiration"
+      "use": "Victory excerpt after each defeated boss"
+    },
+    {
+      "title": "Original Game Score",
+      "artist": "Omega Omarchy",
+      "source": "assets/audio/score/home.ogg",
+      "use": "Nineteen original instrumental cues created with OpenAI Sound and edited for gameplay"
     }
   ]
 }

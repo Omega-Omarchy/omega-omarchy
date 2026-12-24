@@ -1,4 +1,4 @@
-// Short effects use decoded Web Audio buffers; music keeps its SDL stream.
+// Short effects and gameplay music use Web Audio. Credits retain SDL seeking.
 (() => {
   'use strict';
   const base = new URL('.', document.currentScript.src);
@@ -10,6 +10,79 @@
   const debug = new URLSearchParams(location.search).has('audio_debug');
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   try { if (AudioContext) context = new AudioContext({latencyHint: 'interactive'}); } catch (_) {}
+
+  // Decode off the simulation path. Keep the previous loop for short detours
+  // (such as the Cow Level), never the entire campaign in uncompressed PCM.
+  const tracks = new Map();
+  let active = null, request = null, queued = null, level = 0, scoreError = '';
+
+  function scoreVolume(value) {
+    level = Math.max(0, Math.min(1, Number(value) || 0));
+    if (level && queued) {
+      score(...queued);
+      return;
+    }
+    if (!active) return;
+    const gain = active.gain.gain;
+    gain.cancelScheduledValues(context.currentTime);
+    if (level === 0) gain.value = 0;
+    else gain.setTargetAtTime(level, context.currentTime, .035);
+  }
+
+  function stopScore() {
+    request?.abort();
+    request = null;
+    queued = null;
+    if (!active) return;
+    const {source, gain} = active;
+    active = null;
+    const now = context.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, .025);
+    source.stop(now + .14);
+  }
+
+  async function score(file, digest, loop) {
+    stopScore();
+    scoreError = '';
+    if (!context) return;
+    // Avoid a download for a muted scene. Never replay a missed victory.
+    if (!level) {
+      if (loop) queued = [file, digest, loop];
+      return;
+    }
+    const controller = request = new AbortController();
+    try {
+      let buffer = tracks.get(file);
+      if (!buffer) {
+        const url = new URL('audio/' + file.replace(/\.ogg$/, '-' + digest + '.ogg'), base);
+        const response = await fetch(url, {signal: controller.signal});
+        if (!response.ok) throw new Error('score unavailable');
+        buffer = await context.decodeAudioData(await response.arrayBuffer());
+        // Decoding itself cannot be cancelled. Never start a skipped scene.
+        if (controller.signal.aborted) return;
+      }
+      tracks.delete(file);
+      tracks.set(file, buffer);
+      if (tracks.size > 2) tracks.delete(tracks.keys().next().value);
+      const source = context.createBufferSource(), gain = context.createGain();
+      source.buffer = buffer;
+      source.loop = !!loop;
+      source.connect(gain);
+      gain.connect(context.destination);
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(level, context.currentTime, .015);
+      source.onended = () => {
+        if (active?.source === source) active = null;
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start();
+      active = {source, gain, file};
+    } catch (_) {
+      if (!controller.signal.aborted) scoreError = file;
+    }
+  }
 
   function release(voice, stop = false) {
     const index = voices.indexOf(voice);
@@ -91,13 +164,17 @@
   window.addEventListener('keydown', event => { if (debug) { lastInput = performance.now(); lastKey = event.key.toLowerCase(); } unlock(); }, true);
   window.addEventListener('pointerdown', unlock, true);
   window.omegaEffects = {
-    configure, play, unlock,
+    configure, play, unlock, score, stopScore, scoreVolume,
     pause(value) {
       paused = !!value;
       if (!context) return;
       if (paused) context.suspend().catch(() => {}); else unlock();
     },
-    stop() { for (const voice of [...voices]) release(voice, true); }
+    stop() {
+      stopScore();
+      tracks.clear();
+      for (const voice of [...voices]) release(voice, true);
+    }
   };
   window.omegaEffectsAvailable = !!context;
   fetch(new URL('effects.json', base)).then(r => {
@@ -117,14 +194,15 @@
         readyEffects: buffers.size, sdlMusicContextState: sdl?.audioContext?.state || 'unavailable',
         sdlMusicBufferSamples: processor?.bufferSize,
         sdlMusicBufferMs: processor && sdl.audioContext ? +(1000 * processor.bufferSize / sdl.audioContext.sampleRate).toFixed(2) : null,
-        lastPlay, recent};
+        score: active?.file, scoreError, scoreLevel: level, cachedTracks: tracks.size, lastPlay, recent};
       report.dataset.snapshot = JSON.stringify(snapshot);
       const jump = recent.filter(c => c.inputToRequestMs !== null).at(-1);
       report.textContent = 'Effects: ' + buffers.size + ' decoded · ' + (context?.state || 'unavailable') +
         '\nLast cue: ' + (lastPlay?.cue || 'none') + ' · ' + (lastPlay?.tier || tier) +
         '\nLatest jump request: ' + (jump ? jump.inputToRequestMs + ' ms' : 'waiting') +
         '\nAdded scheduling delay: 0 ms' +
-        '\nMusic device: ' + snapshot.sdlMusicContextState;
+        '\nScore: ' + (scoreError ? 'unavailable ' + scoreError : active?.file || 'idle') +
+        '\nCredits device: ' + snapshot.sdlMusicContextState;
     }, 200);
   }
 })();

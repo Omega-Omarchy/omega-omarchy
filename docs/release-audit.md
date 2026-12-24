@@ -31,7 +31,7 @@ dist/audit-local/audit-venv/bin/python tools/audit_release.py \
   --require-clean \
   --build-distributions \
   --vulnerability-report dist/audit-local/pip-audit.json \
-  --artifact native=dist/native-local/omega-omarchy-0.5.0-linux-x86_64.tar.gz \
+  --artifact native=dist/native-local/omega-omarchy-0.5.1-linux-x86_64.tar.gz \
   --artifact web=dist/web
 ```
 

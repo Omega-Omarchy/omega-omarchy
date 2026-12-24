@@ -7,7 +7,7 @@ paragraphs are reproduced.
 - `wordmark.png`: `assets/ui/omarchy-wordmark.png`, the game's existing
   Omarchy wordmark raster. Branding provenance is recorded in
   `assets/source/branding/README.md` at the repository root.
-- `social-050-penguin-*.png` and `social-050-cow-*.png` are the 0.5.0 homepage
+- `social-051-penguin-*.png` and `social-051-cow-*.png` are the 0.5.1 homepage
   and Christmas News cards. New illustrations made with OpenAI ImageGen use the
   approved cyborg penguin, Goliath and Cow sprites and the earlier launch poster
   as references. Typography uses the game wordmark, Omarchy Font, Inter Display
