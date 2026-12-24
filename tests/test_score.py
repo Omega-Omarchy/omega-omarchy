@@ -7,13 +7,19 @@ import pytest
 from omega_omarchy.audio import AudioManager
 from omega_omarchy.campaign import CAMPAIGN_ROSTER
 from omega_omarchy.score import score_for
-from omega_omarchy.sim import PROLOGUE_BEATS
+from omega_omarchy.sim import GameSim, PROLOGUE_BEATS
+
+
+def test_chapter_music_waits_for_a_world():
+    sim = GameSim.new()
+    for sim.scene in ("action", "turn", "flight", "edit", "network"):
+        assert score_for(sim) is None
 
 
 def test_score_has_a_loop_for_every_setting_and_one_victory_excerpt():
     manager = AudioManager(enabled=False)
     selected = set()
-    sim = SimpleNamespace(combat=None, boss_checkpoint=None)
+    sim = SimpleNamespace(world={}, combat=None, boss_checkpoint=None)
     for index, chapter in enumerate(CAMPAIGN_ROSTER):
         sim.scene = "level-intro"
         sim.level_intro_target = index
@@ -52,7 +58,7 @@ def test_score_has_a_loop_for_every_setting_and_one_victory_excerpt():
 
 def test_arena_cue_follows_gate_and_intermediate_defeats():
     gate = SimpleNamespace(kind="boss-gate", extra={"state": "closing"})
-    sim = SimpleNamespace(scene="action", active_palette="front", boss_checkpoint=(2, "boss"),
+    sim = SimpleNamespace(world={}, scene="action", active_palette="front", boss_checkpoint=(2, "boss"),
                           map_index=2, entities=[gate], combat=None)
     assert score_for(sim) == "score-boss"
     gate.extra["state"] = "open"

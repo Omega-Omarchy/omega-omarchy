@@ -39,6 +39,9 @@ def score_for(sim) -> str | None:
         return "score-clear"
     if scene not in {"action", "turn", "flight", "edit", "network"}:
         return _SCENES.get(scene)
+    # A scene can be opened in isolation before a chapter is loaded.
+    if sim.world is None:
+        return None
     palette = sim.active_palette
     if palette == "cow":
         return "score-cow"
