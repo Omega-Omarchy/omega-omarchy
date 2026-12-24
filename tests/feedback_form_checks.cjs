@@ -1,8 +1,7 @@
 // Unit harness for report encoding/export. No browser or network is started.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
+const uiScript = require('./ui_script.cjs');
 const vm = require('node:vm');
-const html = fs.readFileSync('assets/ui/feedback.html', 'utf8');
 const elements = new Map();
 const downloads = [];
 let blob;
@@ -22,9 +21,7 @@ mockURL.createObjectURL = b => {blob=b;return 'blob:unit-report';};
 mockURL.revokeObjectURL = () => {};
 const context = {window:mockWindow, document:{getElementById:element,createElement:()=>element('download'),body:{appendChild(){}}},
   URL:mockURL,URLSearchParams,Blob,setTimeout(){},setInterval(){}};
-const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)];
-assert.equal(scripts.length, 1, 'Expected one inline feedback script');
-const source = scripts[0][1].replace('/*OMEGA_INITIAL*/ null', JSON.stringify(payload));
+const source = uiScript('assets/ui/feedback.html').replace('/*OMEGA_INITIAL*/ null', JSON.stringify(payload));
 vm.runInNewContext(source, context);
 assert.equal(draft, undefined); // opening F cannot send a report
 assert.deepEqual(JSON.parse(element('omega-feedback-context').textContent),payload.context);

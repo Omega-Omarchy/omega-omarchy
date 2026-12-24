@@ -1,8 +1,7 @@
 // Exercise real startup-script transitions with a minimal DOM, without a browser.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
+const uiScript = require('./ui_script.cjs');
 const vm = require('node:vm');
-const html = fs.readFileSync('assets/ui/loading.html', 'utf8');
 const elements = new Map();
 function element(id){
   if(!elements.has(id)) elements.set(id,{hidden:false,open:false,dataset:{},listeners:{},focus(){},addEventListener(k,f){this.listeners[k]=f;}});
@@ -10,9 +9,7 @@ function element(id){
 }
 const window = {listeners:{},addEventListener(k,f){this.listeners[k]=f;},location:{reload(){}}};
 const document = {getElementById:element,documentElement:{classList:{add(){},remove(){}}}};
-const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)];
-assert.equal(scripts.length, 1, 'Expected one inline startup script');
-vm.runInNewContext(scripts[0][1],{window,document});
+vm.runInNewContext(uiScript('assets/ui/loading.html'),{window,document});
 const enter = (repeat=false) => ({key:'Enter',repeat,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}});
 window.listeners.keydown(enter());
 assert.equal(window.omegaStartRequested,false);
