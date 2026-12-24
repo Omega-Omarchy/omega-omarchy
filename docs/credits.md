@@ -170,10 +170,9 @@ contributor credits and the other Foundation groups keep their normal sizes.
 Names retain their order and wrap at the chosen size; none are omitted.
 If the roll still exceeds the target at the minimum, it retains that readable
 floor and finishes with the song. Reduced Motion pages use the same layout.
-The music section also acknowledges Rich Kilmer and Suvikyi's documented
-development/inspiration tracks. These remain separate from active level cues.
-Jeremy Dixon reconfirmed direct permission from Suvikyi to use her song on
-2026-09-11; that confirmation is recorded in `credits/music.json`.
+The music section credits the original score, Suvikyi's victory excerpt
+and Rich Kilmer's development reference. Jeremy Dixon confirmed permission
+for Suvikyi's song in Omega Omarchy on 2026-09-11. See `credits/music.json`.
 
 The roll vendors a subset of Noto Sans CJK with Latin, Greek, Cyrillic, general
 punctuation and the current roster's CJK glyphs. Its OFL notice is included in

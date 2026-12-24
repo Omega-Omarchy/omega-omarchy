@@ -1,4 +1,4 @@
-# Omega Omarchy 0.5.0 · Linux playtest
+# Omega Omarchy 0.5.1 · Linux playtest
 
 Run `./omega-omarchy` from this directory. No installation, repository
 checkout, compiler, network connection, or system Python is required. This

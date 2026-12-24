@@ -9,6 +9,7 @@ from typing import Any, Mapping
 import pygame
 
 from .runtime_assets import asset_dir
+from .score import score_level
 
 
 AUDIO_FIDELITIES = ("sixteen-bit", "high", "ultra")
@@ -112,6 +113,9 @@ class AudioManager:
         self.unlocked = not browser
         self.available = False
         self.manifest: dict[str, Any] = {}
+        self.score: dict[str, dict[str, Any]] = {}
+        self._score_level = 1.0
+        self._web_score_volume = None
         self.fidelity = "ultra"
         self.settings = normalize_audio_settings({})
         self.sounds: dict[str, pygame.mixer.Sound] = {}
@@ -147,6 +151,16 @@ class AudioManager:
                 pass
         try:
             self.manifest = json.loads((self.root / "audio-manifest.json").read_text(encoding="utf-8"))
+            # Shared stereo recordings are independent of the tiered effects and
+            # credits build. A missing optional bank must not silence those.
+            try:
+                catalog = json.loads((self.root / "score.json").read_text(encoding="utf-8"))
+                for key, track in catalog.items():
+                    self.score[key] = {
+                        **track, "kind": "music", "bus": "music", "files": {"ultra": track["file"]},
+                    }
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                self.score.clear()
             if enabled:
                 if pygame.mixer.get_init() is None:
                     pygame.mixer.init(frequency=44_100, size=-16, channels=2, buffer=768)
@@ -163,6 +177,8 @@ class AudioManager:
             self._browser_effects.unlock()
 
     def _cue(self, cue_id: str) -> dict[str, Any] | None:
+        if cue_id in self.score:
+            return self.score[cue_id]
         cues = self.manifest.get("cues")
         if not isinstance(cues, dict):
             return None
@@ -214,7 +230,7 @@ class AudioManager:
         if changed:
             self.sounds.clear()
             self._effect_preload_attempts.clear()
-            if self.music_cue:
+            if self.music_cue and self.music_cue not in self.score:
                 self._play_music(self.music_cue, preserve_position=True)
         self._apply_music_volume()
         self._refresh_effect_voices()
@@ -245,6 +261,13 @@ class AudioManager:
             return
         cue = self._cue(self.music_cue) or {}
         volume = max(0.0, min(1.0, self._bus_volume("music") * float(cue.get("gain", 1.0))))
+        if self.music_cue in self.score:
+            volume *= self._score_level
+            if self._browser_effects is not None:
+                if volume != self._web_score_volume:
+                    self._browser_effects.scoreVolume(volume)
+                    self._web_score_volume = volume
+                return
         try:
             pygame.mixer.music.set_volume(volume)
         except pygame.error:
@@ -412,6 +435,18 @@ class AudioManager:
     def _play_music(self, cue_id: str, *, preserve_position: bool = False) -> bool:
         if not self.available or not self.unlocked:
             return False
+        if self._browser_effects is not None:
+            if cue_id in self.score:
+                track = self.score[cue_id]
+                if self.music_cue and self.music_cue not in self.score:
+                    self._stop_music(fade_ms=0)
+                self.music_cue = cue_id
+                self._web_score_volume = None
+                self._apply_music_volume()
+                self._browser_effects.score(track["file"], track["sha256"], track["loop"])
+                return True
+            if self.music_cue in self.score:
+                self._stop_music(fade_ms=0)
         path = self.cue_path(cue_id)
         cue = self._cue(cue_id)
         if path is None or cue is None or cue.get("kind") != "music":
@@ -442,7 +477,7 @@ class AudioManager:
             pygame.mixer.music.load(str(path))
             kwargs: dict[str, Any] = {
                 "loops": -1 if bool(cue.get("loop", True)) else 0,
-                "fade_ms": 0 if cue_id == "credits-roll" else 260,
+                "fade_ms": 0 if cue_id == "credits-roll" else 45 if cue_id in self.score else 260,
             }
             durations = cue.get("durations") or {}
             duration = float(durations.get(self.fidelity, 0.0)) if isinstance(durations, dict) else 0.0
@@ -464,7 +499,7 @@ class AudioManager:
             return False
 
     def _desired_music(self, scene: str, *, in_combat: bool) -> str | None:
-        if scene in {"pause", "audio-settings", "items", "remap", "customize", "boss-defeat"}:
+        if scene in {"pause", "audio-settings", "items", "remap", "customize", "reroll-confirm"}:
             if self.music_cue == "credits-roll":
                 return None
             return self.music_cue or None
@@ -476,7 +511,9 @@ class AudioManager:
         return None
 
     def _stop_music(self, *, fade_ms: int = 260) -> None:
-        if self.available and self.unlocked:
+        if self.music_cue in self.score and self._browser_effects is not None:
+            self._browser_effects.stopScore()
+        elif self.available and self.unlocked:
             try:
                 if fade_ms > 0 and not self._music_fading:
                     pygame.mixer.music.fadeout(fade_ms)
@@ -569,16 +606,18 @@ class AudioManager:
         in_combat: bool,
         settings: Mapping[str, Any],
         cues: list[str] | tuple[str, ...] = (),
+        score: str | None = None,
         music_fade_ms: int | None = None,
         credit_position: float | None = None,
         credit_scrub_direction: int = 0,
         frame_seconds: float = 1 / 60,
     ) -> None:
         self._effect_clock += max(0, frame_seconds)
+        self._score_level = score_level(scene, in_combat)
         self.apply_settings(settings)
         if self._need_roll_preload and scene == "ending" and self.unlocked:
             self._preload_credit_roll()
-        desired = self._desired_music(scene, in_combat=in_combat)
+        desired = score if score in self.score else self._desired_music(scene, in_combat=in_combat)
         if desired != "credits-roll" and desired != self._deferred_music:
             self._deferred_music = ""
         if (
@@ -608,6 +647,8 @@ class AudioManager:
             elif not self._play_music(desired):
                 # Record the silent choice so a bad/missing stream does not
                 # trigger an exception and filesystem probe every frame.
+                if self.music_cue:
+                    self._stop_music(fade_ms=0)
                 self.music_cue = desired
                 self._deferred_music = ""
             else:

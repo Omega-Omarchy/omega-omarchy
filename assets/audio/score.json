@@ -1,0 +1,142 @@
+{
+  "score-install": {
+    "title": "Terms of Enjoyment",
+    "gain": 0.68,
+    "loop": true,
+    "file": "score/install.ogg",
+    "sha256": "1e45653d702512c33dd05a172a623f4864627a3b974562a6d8f950d2cdc7886b"
+  },
+  "score-machine": {
+    "title": "The Mind Machine",
+    "gain": 0.69,
+    "loop": true,
+    "file": "score/machine.ogg",
+    "sha256": "73b25d39ff23518baff6cb6041cd30f00faa05745defe809c5f237281d3c6b69"
+  },
+  "score-rift": {
+    "title": "One Stubborn Process",
+    "gain": 0.73,
+    "loop": true,
+    "file": "score/rift.ogg",
+    "sha256": "cf358ad0fce5ddcc7f33f5a1fb1b3f167332eeab49d313a63bb1355d024714f6"
+  },
+  "score-map": {
+    "title": "Choose Your Own Adventure",
+    "gain": 0.77,
+    "loop": true,
+    "file": "score/map.ogg",
+    "sha256": "74fa57858a3b9fa80f23f74b2691749abac8fff99d566419f66a0fb61090ad2a"
+  },
+  "score-home": {
+    "title": "Personal Again",
+    "gain": 0.78,
+    "loop": true,
+    "file": "score/home.ogg",
+    "sha256": "cc76eb4b6d8363a0c13a2f460986b7c2e6a761835b3497d095d8ec4777c0d169"
+  },
+  "score-wilderness": {
+    "title": "Dependency Canopy",
+    "gain": 0.8,
+    "loop": true,
+    "file": "score/wilderness.ogg",
+    "sha256": "015cdc3509ca188423c74b18785218321d9a286bd8dca4cfa8c4610a6822643a"
+  },
+  "score-front": {
+    "title": "March of the Forks",
+    "gain": 0.77,
+    "loop": true,
+    "file": "score/front.ogg",
+    "sha256": "76367a99335f5679670a1dd2d3de410772abe882e4354798d3ac4a4c9765871a"
+  },
+  "score-garden": {
+    "title": "Gilded Permissions",
+    "gain": 0.82,
+    "loop": true,
+    "file": "score/garden.ogg",
+    "sha256": "13e7e09d534ae3418771be5a886e86e3f31625bd2a0d1f15327bc7982e2b4d9d"
+  },
+  "score-singularity": {
+    "title": "Event Horizon",
+    "gain": 0.78,
+    "loop": true,
+    "file": "score/singularity.ogg",
+    "sha256": "64e3d6f649a3b968a1b2a10f686bad1170676058b2859955fd6f907368862054"
+  },
+  "score-goliath": {
+    "title": "One Configuration",
+    "gain": 0.76,
+    "loop": true,
+    "file": "score/goliath.ogg",
+    "sha256": "6d0e31ff0a618d46329f29f9a82e19387f519c9a6e5c0ac0f1a5b22ca8d57a88"
+  },
+  "score-boss": {
+    "title": "Motion Denied",
+    "gain": 0.74,
+    "loop": true,
+    "file": "score/boss.ogg",
+    "sha256": "c5a279dc80e9484a68dff9b9c1aa517f617282223deed67504caf57751a880cb"
+  },
+  "score-final": {
+    "title": "Last User Standing",
+    "gain": 0.75,
+    "loop": true,
+    "file": "score/final.ogg",
+    "sha256": "44bc4d5b6d6ce3c069c5ce920442d78bb1f107b943159e01835a45ebd969222a"
+  },
+  "score-cow": {
+    "title": "Kernel Panic at the Dairy",
+    "gain": 0.76,
+    "loop": true,
+    "file": "score/cow.ogg",
+    "sha256": "a060e634ca2c6399fe94809d407da7c14cf7af64dc69525efe882760073bc1d8"
+  },
+  "score-appeal": {
+    "title": "Habeas Cursor",
+    "gain": 0.73,
+    "loop": true,
+    "file": "score/appeal.ogg",
+    "sha256": "6d56109e3611dd2a2c7b1175c94fac93305cdc668d5cd0225f671ee816fbb062"
+  },
+  "score-oligarchy": {
+    "title": "Hostile Takeover",
+    "gain": 0.68,
+    "loop": true,
+    "file": "score/oligarchy.ogg",
+    "sha256": "706c96371cb40f209b11ff7aca601190ea4ecfe8eab85a35e5b6f421bcc10ddf"
+  },
+  "score-retry": {
+    "title": "Still Here",
+    "gain": 0.75,
+    "loop": true,
+    "file": "score/retry.ogg",
+    "sha256": "6ce8c022aeddd518283c36ff528990c7401b91595d983c9d8a8448c08c3d46c8"
+  },
+  "score-pi": {
+    "title": "An Irrational Number of Choices",
+    "gain": 0.72,
+    "loop": true,
+    "file": "score/pi.ogg",
+    "sha256": "e560bb67e4480df60f64cc4ff9c31dd027ade284f8174f0121b7841b70887ef2"
+  },
+  "score-ghost": {
+    "title": "Ghost in the Shell Script",
+    "gain": 0.76,
+    "loop": true,
+    "file": "score/ghost.ogg",
+    "sha256": "099d46d99ffb5937324bf6e9bca1b524599d9910f49386e732782f31b06d1109"
+  },
+  "score-sleigh": {
+    "title": "Snow on the Super Key",
+    "gain": 0.75,
+    "loop": true,
+    "file": "score/sleigh.ogg",
+    "sha256": "9ee37aeea294ad11ddeccfa6c87b456327aca1e373c650349b26c1e11260a62e"
+  },
+  "score-clear": {
+    "title": "Boot Up Your New Digital World",
+    "gain": 0.83,
+    "loop": false,
+    "file": "score/clear.ogg",
+    "sha256": "91dfacadfe9f839e928a402fdb948e833ea4d9e49f8b9ee3daa0907b1dcaf56f"
+  }
+}

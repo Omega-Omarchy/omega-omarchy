@@ -25,6 +25,7 @@ from .loading import loading_frame, show_loading
 from .physics import InputState
 from .render import INTERNAL, Renderer, save_surface
 from .runtime_assets import asset_dir
+from .score import score_for
 from .sim import CHAPTER_COMPLETE_TALLY_TICKS, GameSim
 from .character_pack import poll_browser_import, restore_browser_characters
 
@@ -509,6 +510,7 @@ async def run_game_async(
                     music_fade_ms = round(CAST_THEME_FADE_SECONDS * 1000)
             audio.update(
                 scene=sim.scene,
+                score=score_for(sim),
                 in_combat=sim.combat is not None,
                 settings=active_audio_settings,
                 cues=tuple(sim.sfx),

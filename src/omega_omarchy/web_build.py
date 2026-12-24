@@ -183,6 +183,9 @@ def stage_web(stage: Path, *, seed: str = DEFAULT_PLAY_SEED, character_packs: tu
     source_assets = asset_dir()
     for name in RUNTIME_ASSET_DIRS:
         shutil.copytree(source_assets / name, runtime_assets / name)
+    # Only the small score index goes inside the bootstrap. Browsers fetch
+    # individual recordings alongside the effects, as their scenes start.
+    shutil.rmtree(runtime_assets / "audio" / "score")
     from .character_pack import validate_pack as validate_character
 
     for pack in character_packs:
@@ -562,6 +565,7 @@ def build_web(dest: Path, *, seed: str = DEFAULT_PLAY_SEED, character_packs: tup
     shutil.copyfile(asset_dir() / "ui" / "DejaVuSansMono.ttf", dest / "feedback-font.ttf")
     shutil.copyfile(asset_dir() / "ui" / "DEJAVU-LICENSE.txt", dest / "feedback-font-LICENSE.txt")
     _install_web_effects(dest)
+    _install_web_score(dest)
     with (dest / "index.html").open("a", encoding="utf-8") as page:
         page.write((ROOT / "tools/level-editor/play-controls.html").read_text() if rehearsal else CHARACTER_CONTROLS)
         page.write((asset_dir() / "ui" / "feedback.html").read_text())
@@ -580,6 +584,20 @@ def build_web(dest: Path, *, seed: str = DEFAULT_PLAY_SEED, character_packs: tup
     return dest
 
 
+def _install_web_score(dest: Path) -> None:
+    audio = asset_dir() / "audio"
+    catalog = json.loads((audio / "score.json").read_text(encoding="utf-8"))
+    for track in catalog.values():
+        source = audio / track["file"]
+        with source.open("rb") as stream:
+            digest = file_digest(stream, "sha256").hexdigest()
+        if digest != track["sha256"]:
+            raise ValueError(f"Stale score digest for {source.name}")
+        target = dest / "audio" / track["file"]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target.with_stem(f"{target.stem}-{digest}"))
+
+
 def _install_web_effects(dest: Path) -> None:
     """Expose the small effect bank to Web Audio before the WASM game starts."""
     audio = asset_dir() / "audio"
@@ -592,5 +610,9 @@ def _install_web_effects(dest: Path) -> None:
             shutil.copyfile(audio / relative, target)
     (dest / "effects.json").write_text(json.dumps(effects, sort_keys=True), encoding="utf-8")
     shutil.copyfile(asset_dir() / "ui" / "effects.js", dest / "effects.js")
+    # A cached pre-score bridge has no scoreVolume() or score(). Couple the
+    # script URL to its contents so a newly loaded game gets the matching API.
+    with (dest / "effects.js").open("rb") as script:
+        revision = file_digest(script, "sha256").hexdigest()[:16]
     with (dest / "index.html").open("a", encoding="utf-8") as page:
-        page.write('\n<script src="effects.js"></script>\n')
+        page.write(f'\n<script src="effects.js?v={revision}"></script>\n')

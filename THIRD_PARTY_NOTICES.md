@@ -75,11 +75,14 @@ from a maintainer-supplied video and independently matched to the copy in
 be the submitter's own work, but specifies no license. The project therefore
 does not infer reuse or redistribution rights from its public availability.
 
-Suvikyi's *Boot Up Your New Digital World* is under local conversion review and
-is not currently bundled. Jeremy Dixon explicitly reconfirmed direct permission
-from Suvikyi to utilize her song in Omega Omarchy on 2026-09-11. That
-confirmation is recorded in `credits/music.json`; Suvikyi remains its credited
-artist.
+The victory cue uses a 7.615-second excerpt of Suvikyi's *Boot Up Your New
+Digital World* from the maintainer's local library. Jeremy Dixon confirmed
+direct permission for use in Omega Omarchy on 2026-09-11. The recording
+retains Suvikyi's artist credit. See `credits/music.json` for the scope.
+
+The other nineteen pieces in `assets/audio/score/` were generated for
+Omega Omarchy with OpenAI Sound, then edited, mixed and looped for play.
+The Oligarchy sequence uses the original cue *Hostile Takeover*.
 
 ## Branding references
 

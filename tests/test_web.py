@@ -17,6 +17,7 @@ from omega_omarchy.web_build import (
     _split_campaign_assets,
     stage_web,
     _install_web_effects,
+    _install_web_score,
 )
 from omega_omarchy.web_packs import BrowserPacks, PACK_MANIFEST, required_packs, unpack_verified
 
@@ -41,7 +42,8 @@ def test_web_effect_bank_has_all_tiers_without_external_music(tmp_path):
     assert len(list((tmp_path / 'audio').rglob('*.ogg'))) == 60
     assert not list((tmp_path / 'audio').rglob('music'))
     assert (tmp_path / 'effects.js').is_file()
-    assert 'src="effects.js"' in (tmp_path / 'index.html').read_text()
+    revision = sha256((tmp_path / "effects.js").read_bytes()).hexdigest()[:16]
+    assert f'src="effects.js?v={revision}"' in (tmp_path / "index.html").read_text()
 
 
 def test_web_output_replacement_refuses_repository_root():
@@ -54,6 +56,13 @@ def test_web_output_replacement_refuses_repository_root():
 def test_production_split_keeps_chapter_one_and_hashes_deferred_assets(tmp_path):
     stage = stage_web(tmp_path / "omega-omarchy")
     packs = tmp_path / "packs"
+    score = json.loads((stage / "assets/audio/score.json").read_text())
+    assert not (stage / "assets/audio/score").exists()
+    _install_web_score(tmp_path)
+    for track in score.values():
+        path = tmp_path / "audio" / track["file"]
+        external = path.with_stem(f"{path.stem}-{track['sha256']}")
+        assert sha256(external.read_bytes()).hexdigest() == track["sha256"]
     catalog = _split_campaign_assets(stage, packs)
     assert set(catalog) == {"cow", "wilderness", "front", "garden", "singularity", "goliath",
                             "credits-roll", "cast-sixteen-bit", "cast-high", "cast-ultra"}

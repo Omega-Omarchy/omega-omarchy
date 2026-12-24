@@ -1,5 +1,18 @@
 # Release notes
 
+## 0.5.1 · The soundtrack update · December 24, 2026
+
+The Christmas playtest now has music from the installer to the final boss.
+Listen for the same tune in different disguises across nineteen original
+pieces, including a banjo chase in the Cow Level and three seasonal map themes.
+Suvikyi's *Boot Up Your New Digital World* plays when you win a boss fight.
+
+- Story cues follow your pace. Editing and debates lower the music so the
+  game can still warn you about incoming trouble.
+- The browser fetches music as you play and skips new downloads while muted.
+  Linux includes the recordings for offline play.
+- The world generator stays at **3.20.0**. Continue your 0.5.0 save with **R**.
+
 ## 0.5.0 · Christmas playtest · December 24, 2026
 
 This playtest brings the six-chapter campaign to desktop browsers and Linux.

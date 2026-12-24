@@ -152,7 +152,7 @@ content-addressed ZIPs from `play/packs/` as players progress. The game currentl
 WebAssembly runtime from the existing pygbag CDN, as the standalone build does.
 
 The canonical origin is **https://omegaomarchy.org**. The Linux download and
-checksum links point to the 0.5.0 GitHub release. The terminal block remains
+checksum links point to the 0.5.1 GitHub release. The terminal block remains
 available for players who prefer the source checkout.
 
 The build and preview scripts remain local; they do not deploy or publish the

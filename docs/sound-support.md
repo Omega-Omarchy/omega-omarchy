@@ -1,5 +1,26 @@
 # Sound support and fidelity design
 
+## Campaign score
+
+The native player streams the shared stereo recordings in `assets/audio/score/`.
+The browser loads each recording on demand through Web Audio, keeping up to
+two decoded tracks. A skipped scene cancels its pending request. The existing
+three effect and credits tiers stay independent. Closing music still uses SDL
+for synchronized playback and scrubbing.
+
+`score.py` selects the recording from the actual scene, chapter, route and
+arena state. Story changes follow player input. Combat and editing lower the
+accompaniment without rewinding it. The final boss keeps its theme through
+intermediate defeats. The victory excerpt plays once over the landing and tally.
+
+To change a loop, supply a stereo Vorbis file, audition its wrap, then update
+its title, gain, loop flag and SHA-256 in `assets/audio/score.json`. The web
+build verifies the digest and uses it in the public filename. Keep recordings
+out of the bootstrap archive. Record any credit changes in `credits/music.json`.
+Use `?audio_debug=1` to inspect the playing file or a failed request.
+
+## Earlier design notes
+
 Status: first vertical-slice runtime and production pipeline implemented on
 2026-09-03; tempo-aligned symbolic-arrangement replacement under local
 listening review as of 2026-09-04. Multi-browser and public-rights gates remain
@@ -71,10 +92,8 @@ OMARCHY-to-OLIGARCHY event. It remains deliberately absent from the runtime cue
 manifest until its High and sixteen-bit arrangements pass listening review.
 
 The maintainer reports direct creator permission to use *Make It Come Alive*
-and Suvikyi's local conversion candidate *Boot Up Your New Digital World*, in
-both cases with or without attribution. Before public cutover, the project must
-archive those exchanges and confirm their scope for binary and public
-source-master distribution. The staged level master was matched to Rich
+and Suvikyi's *Boot Up Your New Digital World* in Omega Omarchy. The victory
+excerpt retains Suvikyi's credit. The staged level master was matched to Rich
 Kilmer's *Beware the Omarchy Oligarchy* in `omacom/radio.omarchy.org`; because
 that repository specifies no track license, its public presence is not treated
 as reuse permission and the cue remains private pending clearance.
@@ -83,8 +102,8 @@ Twenty short semantic effects have deterministic 48 kHz stereo PCM masters.
 The original `jump`, `collect`, `convert`, `hit`, `bomb`, `logo`, and `ui` now
 have thirteen companions: `ui-confirm`, `double-jump`, `land`, `block-break`,
 `damage`, `enemy-alert`, `laser-charge`, `laser-fire`, `voice-wave`, `cannon`,
-`portal`, `cow-reveal`, and `boss-defeat`. Every music and
-effect runtime file is rendered directly from its master into Ultra, High, and
+`portal`, `cow-reveal`, and `boss-defeat`. The credits and effects
+are rendered from their masters into Ultra, High, and
 sixteen-bit Ogg/Vorbis. `AudioManager` streams music, loads short effects by
 tier, bounds simultaneous voices, applies master/music/effects/UI levels,
 switches music by manifest-defined scene, and degrades silently when playback
@@ -280,11 +299,10 @@ original tier.
 
 ## Browser and performance contract
 
-Web builds ship only the vertical-slice cue set as committed Ogg. Audio does
-not play before a browser gesture; the game's input-unlock bridge wakes both
-the effects and music devices. Decode work is bounded by streaming music and loading only the selected
-tier's short effects. Missing or blocked audio fails silently while captions
-remain available and gameplay continues.
+The first browser gesture unlocks the effects and music devices. Web Audio
+loads the selected tier's short effects and decodes score files as scenes
+change. The longer ending tracks arrive in separate packs. Missing or blocked
+audio leaves captions and gameplay available.
 
 Runtime DSP is intentionally modest. Expensive convolution, emulated console
 mixers, and bitcrushing belong in offline generation. Tier selection should
