@@ -92,7 +92,10 @@
     if (url.length > 7500) { status.textContent = 'This report is too long for a GitHub link. Save it, shorten your description, or paste the saved report into a new issue.'; return; }
     // This is a draft composer. Nothing is submitted by the game.
     const opened = window.open(url, '_blank');
-    if (opened) { opened.opener = null; status.textContent = 'GitHub opened for review. Your game remains paused.'; }
+    if (opened) {
+      opened.opener = null;
+      status.textContent = 'Game paused. If GitHub does not show your draft, choose Save report here and paste the text into a new issue.';
+    }
     else { status.textContent = 'The browser blocked the new tab. Allow this pop-up, or save the report instead.'; }
   });
   document.getElementById('omega-feedback-save').onclick = () => {

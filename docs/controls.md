@@ -75,7 +75,9 @@ F pauses the scene and audio and captures the build, scene,
 world seed/identity, chapter, map, player tile, and relevant edit/combat/credits
 position. Choose a bug or suggestion and describe it, then **Review on GitHub**
 to open a prefilled draft. You submit it yourself. **Save report** works without
-a GitHub account; **Save screenshot** is optional and must be attached manually.
+a GitHub account. If GitHub doesn't show the draft, use **Save report** and
+paste its text into a bug report or feature proposal. **Save screenshot** is
+optional and must be attached manually.
 No report is sent in the background and no full save or custom character name
 is included. Review the captured seed and screenshot before sharing.
 

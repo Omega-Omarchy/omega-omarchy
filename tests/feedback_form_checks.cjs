@@ -22,7 +22,9 @@ mockURL.createObjectURL = b => {blob=b;return 'blob:unit-report';};
 mockURL.revokeObjectURL = () => {};
 const context = {window:mockWindow, document:{getElementById:element,createElement:()=>element('download'),body:{appendChild(){}}},
   URL:mockURL,URLSearchParams,Blob,setTimeout(){},setInterval(){}};
-const source = html.match(/<script>([\s\S]+)<\/script>/)[1].replace('/*OMEGA_INITIAL*/ null', JSON.stringify(payload));
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)];
+assert.equal(scripts.length, 1, 'Expected one inline feedback script');
+const source = scripts[0][1].replace('/*OMEGA_INITIAL*/ null', JSON.stringify(payload));
 vm.runInNewContext(source, context);
 assert.equal(draft, undefined); // opening F cannot send a report
 assert.deepEqual(JSON.parse(element('omega-feedback-context').textContent),payload.context);
@@ -31,6 +33,7 @@ element('omega-feedback-summary').value='A & B / Ω';
 element('omega-feedback-description').value='A reproducible detail\nSecond line.';
 element('omega-feedback-form').listeners.submit({preventDefault(){}});
 const link = new URL(draft);
+assert.match(element('omega-feedback-status').textContent, /Save report/);
 assert.equal(link.origin,'https://github.com');
 assert.equal(link.pathname,'/Omega-Omarchy/omega-omarchy/issues/new');
 assert.equal(link.searchParams.get('template'),'playtest.md');

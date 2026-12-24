@@ -10,7 +10,9 @@ function element(id){
 }
 const window = {listeners:{},addEventListener(k,f){this.listeners[k]=f;},location:{reload(){}}};
 const document = {getElementById:element,documentElement:{classList:{add(){},remove(){}}}};
-vm.runInNewContext(html.match(/<script>([\s\S]+)<\/script>/)[1],{window,document});
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)];
+assert.equal(scripts.length, 1, 'Expected one inline startup script');
+vm.runInNewContext(scripts[0][1],{window,document});
 const enter = (repeat=false) => ({key:'Enter',repeat,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}});
 window.listeners.keydown(enter());
 assert.equal(window.omegaStartRequested,false);
