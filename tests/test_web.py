@@ -42,7 +42,8 @@ def test_web_effect_bank_has_all_tiers_without_external_music(tmp_path):
     assert len(list((tmp_path / 'audio').rglob('*.ogg'))) == 60
     assert not list((tmp_path / 'audio').rglob('music'))
     assert (tmp_path / 'effects.js').is_file()
-    assert 'src="effects.js"' in (tmp_path / 'index.html').read_text()
+    revision = sha256((tmp_path / "effects.js").read_bytes()).hexdigest()[:16]
+    assert f'src="effects.js?v={revision}"' in (tmp_path / "index.html").read_text()
 
 
 def test_web_output_replacement_refuses_repository_root():

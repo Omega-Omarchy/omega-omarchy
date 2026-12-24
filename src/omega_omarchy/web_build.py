@@ -610,5 +610,9 @@ def _install_web_effects(dest: Path) -> None:
             shutil.copyfile(audio / relative, target)
     (dest / "effects.json").write_text(json.dumps(effects, sort_keys=True), encoding="utf-8")
     shutil.copyfile(asset_dir() / "ui" / "effects.js", dest / "effects.js")
+    # A cached pre-score bridge has no scoreVolume() or score(). Couple the
+    # script URL to its contents so a newly loaded game gets the matching API.
+    with (dest / "effects.js").open("rb") as script:
+        revision = file_digest(script, "sha256").hexdigest()[:16]
     with (dest / "index.html").open("a", encoding="utf-8") as page:
-        page.write('\n<script src="effects.js"></script>\n')
+        page.write(f'\n<script src="effects.js?v={revision}"></script>\n')
