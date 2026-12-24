@@ -56,6 +56,12 @@ as soon as a patched release is available, check regenerated artwork and
 remove this temporary classification. Development environments still include
 the stock Pillow installation. The audit tools receive no exception.
 
+Dependency Review applies the same source and expiry checks to the specific
+12.3.0 to 13.0.0 upgrade in `pyproject.toml`. The GitHub comparison must show
+exactly one added dependency with this advisory and no published fix. A
+second affected manifest, another version or a different advisory remains
+subject to the normal review policy.
+
 Outputs under ignored `dist/audit-local/` are:
 
 - `release-audit.json` — complete sanitized machine record;

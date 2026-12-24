@@ -787,6 +787,25 @@ def _pillow_scope_verified(root: Path, today: date) -> bool:
                     for module in ("PIL.ImageMath", "PIL._imagingmath")))
 
 
+def reviewed_imagemath_change(changes: list[dict], advisory: dict, root: Path, today: date) -> bool:
+    """Limit the PR action's advisory-wide option to the one reviewed upgrade."""
+    ghsa = "GHSA-rr9w-vmjp-9cg9"
+    if advisory.get("ghsa_id") != ghsa or advisory.get("withdrawn_at"):
+        return False
+    affected = advisory.get("vulnerabilities", [])
+    if (len(affected) != 1 or affected[0].get("first_patched_version", "") is not None
+            or affected[0].get("package") != {"ecosystem": "pip", "name": "pillow"}):
+        return False
+    additions = [(item["manifest"], item["package_url"]) for item in changes
+                 if item["change_type"] == "added"
+                 and any(v["advisory_ghsa_id"] == ghsa for v in item.get("vulnerabilities") or [])]
+    return (additions == [("pyproject.toml", "pkg:pypi/pillow@13.0.0")]
+            and any(item["change_type"] == "removed" and item["manifest"] == "pyproject.toml"
+                    and item.get("name") == "pillow" and item.get("version") == "12.3.0"
+                    for item in changes)
+            and _pillow_scope_verified(root, today))
+
+
 def _record_vulnerability_report(auditor: Auditor, path: Path) -> dict[str, object]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     dependencies = payload.get("dependencies") if isinstance(payload, dict) else payload

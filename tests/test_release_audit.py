@@ -198,6 +198,24 @@ def test_only_the_exact_unshipped_operators_are_review_only(monkeypatch, tmp_pat
         assert auditor.findings[0].severity == severity and not auditor.findings[0].allowed
 
 
+def test_pr_scope_is_limited_to_the_unpatched_imagemath_upgrade():
+    ghsa = "GHSA-rr9w-vmjp-9cg9"
+    issue = {"ghsa_id": ghsa, "vulnerabilities": [
+        {"first_patched_version": None, "package": {"ecosystem": "pip", "name": "pillow"}}]}
+    new = {"manifest": "pyproject.toml", "change_type": "added", "package_url": "pkg:pypi/pillow@13.0.0",
+           "vulnerabilities": [{"advisory_ghsa_id": ghsa}]}
+    old = dict(new, change_type="removed", name="pillow", version="12.3.0", package_url="pkg:pypi/pillow")
+    day = date(2026, 12, 24)
+    check = audit_release.reviewed_imagemath_change
+    assert check([old, new], issue, ROOT, day)
+    assert not check([new], issue, ROOT, day)
+    assert not check([old, new, dict(new, manifest="other.txt")], issue, ROOT, day)
+    assert not check([old, dict(new, package_url="pkg:pypi/pillow@12.9")], issue, ROOT, day)
+    assert not check([old, new], issue, ROOT, date(2027, 1, 31))
+    issue["vulnerabilities"][0]["first_patched_version"] = {"identifier": "13.1.0"}
+    assert not check([old, new], issue, ROOT, day)
+
+
 def test_dependency_gate_rejects_a_partial_audit(monkeypatch, tmp_path):
     def partial(command):
         Path(command[-1]).write_text('{"dependencies":[]}')

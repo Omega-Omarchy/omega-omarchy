@@ -12,8 +12,35 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check applicability of the reviewed ImageMath advisory
+        if: github.head_ref == 'release/0.5.0' && github.event.pull_request.head.repo.full_name == github.repository
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          GH_TOKEN="${{ github.token }}" gh api --paginate --jq '.[]' "repos/$GITHUB_REPOSITORY/dependency-graph/compare/$BASE...$HEAD" > "$RUNNER_TEMP/changes.json"
+          GH_TOKEN="${{ github.token }}" gh api advisories/GHSA-rr9w-vmjp-9cg9 > "$RUNNER_TEMP/advisory.json"
+          python3 - <<'PY'
+          import json, os
+          from datetime import date
+          from pathlib import Path
+          from tools.audit_release import ROOT, reviewed_imagemath_change
+
+          tmp = Path(os.environ["RUNNER_TEMP"])
+          changes = [json.loads(line) for line in (tmp / "changes.json").read_text().splitlines()]
+          advisory = json.loads((tmp / "advisory.json").read_text())
+          if reviewed_imagemath_change(changes, advisory, ROOT, date.today()):
+              print("::warning::Pillow 13.0.0 ImageMath excluded from player. See docs/release-audit.md.")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("reviewed=GHSA-rr9w-vmjp-9cg9", file=output)
+          PY
       - name: Review added and changed dependencies
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: low
+          allow-ghsas: ${{ steps.scope.outputs.reviewed }}
           comment-summary-in-pr: never
