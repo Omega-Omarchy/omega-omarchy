@@ -10,6 +10,8 @@ spot where it happened. You choose what to share.
   their own routes. The seasonal welcome runs March 14, October 20–31
   and December 20–31 in local time. Use Left and Right on the welcome screen, then C to play
   any hunt throughout the year. Each has its own local save.
+- Choose **Super Key Sleigh** to play as **Gingerbread Man**. The installer
+  now accepts cookies.
 - Press R at the welcome screen to resume. The route strip shows where you
   are, the corruption front, checkpoints and seasonal finds. Long maps now
   give you additional retry points. Save manually before you quit.

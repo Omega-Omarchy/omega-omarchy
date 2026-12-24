@@ -51,7 +51,11 @@ POSES = {
     "prologue-captured": "Slumped seated body facing right; no chair, orbs, cuffs or machinery.",
     "prologue-transfer": "Supine diagonal three-quarter view: boots lower left, head upper right; no bed or machine.",
 }
-BUILTIN_NAMES = {"omarch-king": "The Omarch King", "omarch-queen": "The Omarch Queen"}
+BUILTIN_NAMES = {
+    "omarch-king": "The Omarch King",
+    "omarch-queen": "The Omarch Queen",
+    "gingerbread-man": "Gingerbread Man",
+}
 ID_RE = re.compile(r"[a-z][a-z0-9-]{1,47}\Z")
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}\Z")
 MAX_PACK_BYTES = 12 * 1024 * 1024

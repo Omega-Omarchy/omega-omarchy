@@ -10,7 +10,7 @@ from typing import Any
 
 from . import DEFAULT_PLAY_SEED, INSTALLER_COMPLETION_ACTION
 from .character import DAVID, FALLBACK_CHARACTER_NAME, Character, parse_character
-from .character_pack import character_preload_steps
+from .character_pack import BUILTIN_NAMES, character_preload_steps
 from .content import load_content
 from .generation import SealedWorld, generate_world_steps
 from .audio import AUDIO_FIDELITIES, DEFAULT_AUDIO, cycle_audio_fidelity, normalize_audio_settings
@@ -109,7 +109,7 @@ INPUT_MODES = ("keyboard", "gamepad", "auto")
 DIFFICULTIES = ("casual", "standard", "precise")
 A11Y_PROFILES = ("default", "precision-assist", "reduced-motion")
 SEED_PRESETS = (DEFAULT_PLAY_SEED, "penguin-parade")
-CHAR_KINDS = ("david", "omarch-king", "omarch-queen", "custom")
+CHAR_KINDS = ("david", *BUILTIN_NAMES, "custom")
 
 
 def _cycle(options: tuple[str, ...], current: str, delta: int) -> str:
@@ -221,7 +221,7 @@ class InstallerSession:
         if self.realtime and self._started_at is not None and self._finished_at is None:
             self._started_at += max(0.0, seconds)
 
-    def preload_characters(self, *, files: int = 4) -> None:
+    def preload_characters(self, *, files: int = 5) -> None:
         if self.characters_ready:
             return
         if self._character_work is None:
@@ -247,11 +247,18 @@ class InstallerSession:
         self.character_roots.clear()
         while not self.characters_ready:
             self.preload_characters()
-        return self.character_roster
+        return self._visible_characters()
+
+    def _visible_characters(self) -> list[Character]:
+        # The greeter can finish preloading before a hunt is selected. Filter
+        # only the picker, never the asset registry used to restore saves.
+        if self.choices.seed == "super-key-sleigh":
+            return self.character_roster
+        return [c for c in self.character_roster if c.kind != "gingerbread-man"]
 
     @property
     def character_options(self) -> list[Character]:
-        return self.character_roster if self.character_roster is not None else self.refresh_characters()
+        return self._visible_characters() if self.character_roster is not None else self.refresh_characters()
 
     @property
     def character_index(self) -> int:

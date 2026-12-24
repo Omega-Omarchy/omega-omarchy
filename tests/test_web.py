@@ -145,7 +145,7 @@ def test_web_stage_contains_authoritative_runtime_and_bounded_art(tmp_path, rehe
     assert not (stage / "omega_omarchy" / "character_build.py").exists()
     assert (stage / "omega_omarchy" / "character_pack.py").is_file()
     assert (stage / "assets/character-creation/agent-kit.zip").is_file()
-    for character in ("omarch-king", "omarch-queen"):
+    for character in ("omarch-king", "omarch-queen", "gingerbread-man"):
         assert (stage / "assets/character-packs" / character / "manifest.json").is_file()
         assert (stage / "assets/character-packs" / character / "ultra/prologue-transfer.png").is_file()
     assert not (stage / "omega_omarchy" / "audio_build.py").exists()

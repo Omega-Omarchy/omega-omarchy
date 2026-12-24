@@ -40,7 +40,7 @@ def custom_source(tmp_path):
 def test_builtins_have_complete_distinct_art_and_preserve_david_identity():
     roster, errors = available_characters(storage=Path("/nonexistent-character-fixture"))
     assert not errors
-    assert [c.kind for c in roster] == ["david", "omarch-king", "omarch-queen"]
+    assert [c.kind for c in roster] == ["david", "omarch-king", "omarch-queen", "gingerbread-man"]
     assert "assetPack" not in DAVID.to_record()
     assert parse_character(DAVID.to_record()) == DAVID
     for fid in FIDELITIES:
@@ -196,7 +196,7 @@ def test_all_runtime_views_resolve_the_selected_pack_and_missing_art_falls_back_
     renderer = Renderer(ensure_assets=False)
     sim = GameSim.new()
     sim.installer.step_index = PARODY_STEPS.index("character")
-    for character in (royal(), royal("omarch-queen")):
+    for character in (royal(), royal("omarch-queen"), royal("gingerbread-man")):
         sim.installer.choices.character = character
         for fidelity in FIDELITIES:
             sim.installer.choices.fidelity = fidelity
@@ -209,6 +209,29 @@ def test_all_runtime_views_resolve_the_selected_pack_and_missing_art_falls_back_
         renderer._character_sprite(sim, pose)
     warnings = [m for m in sim.messages if "Using David art" in m]
     assert len(warnings) == 1
+
+
+def test_christmas_character_after_preload_and_on_resume(tmp_path):
+    from omega_omarchy.seasons import BY_SEED
+
+    sim = GameSim.new()
+    picker = sim.installer
+    assert all(c.kind != "gingerbread-man" for c in picker.refresh_characters())
+    sim.calendar = BY_SEED["super-key-sleigh"]
+    sim.step(InputState(item=True))
+    picker.step_index = PARODY_STEPS.index("character")
+    for _ in range(3):
+        sim.step(InputState(down_pressed=True))
+    assert picker.choices.character.kind == "gingerbread-man"
+    sim.confirm_play_now(skip_prologue=True)
+    sim.save_path = tmp_path / "christmas.json"
+    sim.save_to_disk()
+    resumed = GameSim.new()
+    resumed.calendar = None
+    resumed.save_path = sim.save_path
+    resumed.load_from_disk()
+    assert resumed.world.character == sim.world.character
+    assert resolve_pack(resumed.world.character).name == "gingerbread-man"
 
 
 def test_selected_character_and_art_digest_survive_world_save_and_reload(tmp_path):

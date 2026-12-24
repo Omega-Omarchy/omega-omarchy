@@ -56,6 +56,8 @@ The welcome screen celebrates Pi Day on March 14, Halloween October 20–31
 and Christmas December 20–31 using your local date. Return starts the ordinary
 install. You can browse the hunts year-round. Keep the featured seed selected
 through setup to play the hunt. Rerolling creates a regular world.
+Select **Super Key Sleigh** with **C** to add **Gingerbread Man** to the
+character picker. His saves work year-round.
 
 | Hunt | Find two per chapter | Pair reward |
 |---|---|---|

@@ -300,11 +300,23 @@ def _isolate_atlas_cell(image: Image.Image) -> Image.Image:
     return Image.fromarray(array)
 
 
+def _compile_builtin(source: Path, destination: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="omega-pack-") as temporary:
+        compiled = build_pack(source, Path(temporary) / "compiled")
+        if destination.exists():
+            shutil.rmtree(destination)
+        shutil.copytree(compiled, destination)
+
+
 def build_builtin_characters(assets: Path) -> None:
     from .spritekit import fall_frame
 
     for pack_id, name in BUILTIN_NAMES.items():
         source = assets / "source/characters" / pack_id
+        destination = assets / "character-packs" / pack_id
+        if (source / "character.json").is_file():
+            _compile_builtin(source, destination)
+            continue
         atlas_path = source / "atlas-keyed-v2.png"
         if not atlas_path.is_file():
             raise ValueError(f"Missing built-in character atlas: {atlas_path}")
@@ -372,11 +384,7 @@ def build_builtin_characters(assets: Path) -> None:
                 "license": "Project artwork; see ASSET-LICENSE.md and source provenance",
                 "frames": {pose: f"frames/{pose}.png" for pose in POSES},
             })
-            compiled = build_pack(stage, Path(temporary) / "compiled")
-            destination = assets / "character-packs" / pack_id
-            if destination.exists():
-                shutil.rmtree(destination)
-            shutil.copytree(compiled, destination)
+            _compile_builtin(stage, destination)
 
 
 def build_agent_kit(assets: Path) -> Path:

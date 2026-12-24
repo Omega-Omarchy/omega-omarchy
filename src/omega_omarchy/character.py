@@ -19,7 +19,7 @@ FALLBACK_CHARACTER_NAME = "Player"
 @dataclass(frozen=True)
 class Character:
     name: str
-    kind: str  # david | omarch-king | omarch-queen | custom
+    kind: str  # built-in identity or custom
     body: str
     hair: str
     shirt: str
@@ -90,7 +90,7 @@ def parse_character(record: dict[str, Any] | None) -> Character:
     name = str(record.get("name") or FALLBACK_CHARACTER_NAME).strip()[:24] or FALLBACK_CHARACTER_NAME
     return Character(
         name=name,
-        kind=kind if kind in {"david", "omarch-king", "omarch-queen", "custom"} else "custom",
+        kind=kind if kind in {"david", "omarch-king", "omarch-queen", "gingerbread-man"} else "custom",
         body=body,
         hair=hair,
         shirt=shirt,
