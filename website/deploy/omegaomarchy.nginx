@@ -44,6 +44,20 @@ server {
     }
     location ~ /\. { deny all; }
 
+    # Content-addressed files outlive a release switch so open games can
+    # still fetch the remaining chapters from their original build.
+    location ~ "^/play/packs/[a-z0-9-]+-[0-9a-f]{64}\.zip$" {
+        root /srv/omegaomarchy/runtime;
+        try_files $uri @omega_pack_missing;
+        types { application/zip zip; }
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options nosniff always;
+    }
+    location @omega_pack_missing {
+        add_header Cache-Control "no-store" always;
+        return 404 "Campaign pack unavailable\n";
+    }
+
     # Stable filenames revalidate promptly when a release is promoted.
     location / {
         try_files $uri $uri/ =404;

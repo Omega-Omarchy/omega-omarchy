@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import date
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ import tomllib
 import zipfile
 
 import pytest
+from tools import audit_release
 
 from tools.audit_release import (
     AllowRule,
@@ -157,6 +159,70 @@ def test_vulnerability_report_creates_deduplicated_blockers(tmp_path: Path) -> N
     assert len(auditor.findings) == 1
     assert auditor.findings[0].severity == "blocker"
     assert "PYSEC-TEST-1" in auditor.findings[0].locator
+
+
+def test_imagemath_scope_checks_use_exclusions_and_expire(tmp_path):
+    review_day = date(2026, 12, 24)
+    assert audit_release._pillow_scope_verified(ROOT, review_day)
+    assert not audit_release._pillow_scope_verified(ROOT, date(2027, 1, 31))
+    package = tmp_path / "src/omega_omarchy"
+    package.mkdir(parents=True)
+    cli = package / "cli.py"
+    cli.touch()
+    (tmp_path / "tools").mkdir()
+    for filename in ("build_native.py", "verify_native.py"):
+        (tmp_path / "tools" / filename).write_bytes((ROOT / "tools" / filename).read_bytes())
+    assert audit_release._pillow_scope_verified(tmp_path, review_day)
+    cli.write_text("from PIL import ImageMath")
+    assert not audit_release._pillow_scope_verified(tmp_path, review_day)
+    cli.write_text("")
+    (tmp_path / "tools/build_native.py").write_text("")
+    assert not audit_release._pillow_scope_verified(tmp_path, review_day)
+
+
+def test_only_the_exact_unshipped_operators_are_review_only(monkeypatch, tmp_path):
+    monkeypatch.setattr(audit_release, "_pillow_scope_verified", lambda *_: True)
+    report = tmp_path / "audit.json"
+    issue = {"id": "CVE-2026-137940", "fix_versions": []}
+    for package, version, finding, severity in [
+        ("pillow", "13.0.0", issue, "review"),
+        ("pillow", "13.0.0", dict(issue, fix_versions=["13.1.0"]), "blocker"),
+        ("pillow", "13.0.0", dict(issue, id="unrelated"), "blocker"),
+        ("pillow", "12.3.0", issue, "blocker"),
+        ("another", "13.0.0", issue, "blocker"),
+    ]:
+        report.write_text(json.dumps([{"name": package, "version": version, "vulns": [finding]}]))
+        auditor = Auditor([])
+        summary = _record_vulnerability_report(auditor, report)
+        assert summary["vulnerabilities"] == 1
+        assert auditor.findings[0].severity == severity and not auditor.findings[0].allowed
+
+
+def test_pr_scope_is_limited_to_the_unpatched_imagemath_upgrade():
+    ghsa = "GHSA-rr9w-vmjp-9cg9"
+    issue = {"ghsa_id": ghsa, "vulnerabilities": [
+        {"first_patched_version": None, "package": {"ecosystem": "pip", "name": "pillow"}}]}
+    new = {"manifest": "pyproject.toml", "change_type": "added", "package_url": "pkg:pypi/pillow@13.0.0",
+           "vulnerabilities": [{"advisory_ghsa_id": ghsa}]}
+    old = dict(new, change_type="removed", name="pillow", version="12.3.0", package_url="pkg:pypi/pillow")
+    day = date(2026, 12, 24)
+    check = audit_release.reviewed_imagemath_change
+    assert check([old, new], issue, ROOT, day)
+    assert not check([new], issue, ROOT, day)
+    assert not check([old, new, dict(new, manifest="other.txt")], issue, ROOT, day)
+    assert not check([old, dict(new, package_url="pkg:pypi/pillow@12.9")], issue, ROOT, day)
+    assert not check([old, new], issue, ROOT, date(2027, 1, 31))
+    issue["vulnerabilities"][0]["first_patched_version"] = {"identifier": "13.1.0"}
+    assert not check([old, new], issue, ROOT, day)
+
+
+def test_dependency_gate_rejects_a_partial_audit(monkeypatch, tmp_path):
+    def partial(command):
+        Path(command[-1]).write_text('{"dependencies":[]}')
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(audit_release.subprocess, "run", partial)
+    with pytest.raises(AuditError, match="inventory incomplete"):
+        audit_release.check_dependencies(tmp_path / "report.json")
 
 
 def test_audit_targets_match_project_security_pins() -> None:

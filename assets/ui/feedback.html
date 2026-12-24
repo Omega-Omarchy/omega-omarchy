@@ -1,0 +1,122 @@
+<style>
+@font-face{font-family:OmegaFeedback;src:url("feedback-font.ttf") format("truetype");font-display:swap}
+#omega-feedback{box-sizing:border-box;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:24px;border:1px solid #61764e;border-radius:14px;background:#151923;color:#e4e8df;font:15px/1.45 OmegaFeedback,system-ui,sans-serif;text-align:left;overflow:auto;color-scheme:dark}
+#omega-feedback::backdrop{background:#050810c9}
+#omega-feedback *{box-sizing:border-box}
+#omega-feedback h1{font-size:26px;margin:0 0 4px;color:#b4e77a}
+#omega-feedback p{margin:8px 0 16px}
+#omega-feedback label{display:block;margin:12px 0 5px;font-weight:600}
+#omega-feedback input,#omega-feedback textarea,#omega-feedback select{width:100%;font:inherit;padding:10px;border-radius:5px;border:1px solid #64705d;background:#202735;color:#fff}
+#omega-feedback textarea{min-height:110px;resize:vertical}
+#omega-feedback button,#omega-feedback a{font:inherit;color:#d9eec0}
+#omega-feedback button{padding:9px 13px;background:#263c30;border:1px solid #678a4b;border-radius:6px;cursor:pointer}
+#omega-feedback button:focus-visible,#omega-feedback a:focus-visible{outline:3px solid #9ece6a;outline-offset:3px}
+#omega-feedback .omega-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+#omega-feedback .omega-primary{background:#a6d778;color:#142016;font-weight:700}
+#omega-feedback .omega-secondary{background:#232937;border-color:#60687a}
+#omega-feedback .omega-subtle{font-size:13px;color:#bdc7c9}
+#omega-feedback pre{font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1018;padding:12px;border-radius:6px}
+#omega-feedback details{margin:14px 0}
+#omega-feedback summary{cursor:pointer;color:#c1d5ae}
+#omega-feedback-status{min-height:24px;color:#e8ca8a;margin:10px 0 0!important}
+#omega-feedback-native-note{font:18px OmegaFeedback,system-ui,sans-serif;color:#d9eec0;background:#151923;padding:24px}
+@media(max-width:520px){#omega-feedback{padding:16px;font-size:14px}#omega-feedback h1{font-size:22px}}
+</style>
+<dialog id="omega-feedback" aria-labelledby="omega-feedback-title">
+<h1 id="omega-feedback-title">Help improve Omega</h1>
+<p>Your place is marked. The game is paused.</p>
+<form id="omega-feedback-form">
+<label for="omega-feedback-kind">What would you like to share?</label>
+<select id="omega-feedback-kind"><option value="Bug">Something went wrong</option><option value="Suggestion">An idea or suggestion</option></select>
+<label for="omega-feedback-summary">Short summary</label>
+<input id="omega-feedback-summary" maxlength="100" required placeholder="e.g. I got stuck below the workshop">
+<label for="omega-feedback-description">Tell us more</label>
+<textarea id="omega-feedback-description" maxlength="3000" required placeholder="What happened? What did you expect? For an idea, what would make this better?"></textarea>
+<details><summary>Location and game details included with your report</summary><pre id="omega-feedback-context"></pre></details>
+<p class="omega-subtle">Review your report on GitHub before posting publicly. A GitHub account is needed to post; you can also save a report file. Screenshots are optional and are attached by you.</p>
+<div class="omega-actions"><button class="omega-primary" type="submit">Review on GitHub</button><button type="button" id="omega-feedback-save">Save report</button><button type="button" id="omega-feedback-image">Save screenshot</button><button class="omega-secondary" type="button" id="omega-feedback-close">Return to game</button></div>
+<p id="omega-feedback-status" role="status" aria-live="polite"></p>
+<p class="omega-subtle">For a security issue, use our <a href="https://github.com/Omega-Omarchy/omega-omarchy/security/policy" target="_blank" rel="noopener noreferrer">private reporting guidance</a>.</p>
+</form>
+</dialog>
+<script>
+(() => {
+  const initial = /*OMEGA_INITIAL*/ null;
+  const dialog = document.getElementById('omega-feedback');
+  const form = document.getElementById('omega-feedback-form');
+  const kind = document.getElementById('omega-feedback-kind');
+  const summary = document.getElementById('omega-feedback-summary');
+  const description = document.getElementById('omega-feedback-description');
+  const status = document.getElementById('omega-feedback-status');
+  const imageButton = document.getElementById('omega-feedback-image');
+  const issueBase = 'https://github.com/Omega-Omarchy/omega-omarchy/issues/new';
+  let payload = null;
+  window.omegaFeedbackOpen = '';
+  window.omegaFeedbackResume = false;
+  function open(data) {
+    payload = data;
+    form.reset();
+    status.textContent = '';
+    document.getElementById('omega-feedback-context').textContent = JSON.stringify(data.context, null, 2);
+    imageButton.disabled = !data.screenshot;
+    if (!dialog.open) dialog.showModal();
+    summary.focus();
+  }
+  function close() {
+    dialog.close();
+    if (initial) {
+      let note = document.getElementById('omega-feedback-native-note');
+      if (!note) { note = document.createElement('p'); note.id = 'omega-feedback-native-note'; document.body.appendChild(note); }
+      note.textContent = 'Return to Omega Omarchy and press F or Escape to resume. You can close this tab.';
+    } else {
+      window.omegaFeedbackResume = true;
+      document.getElementById('canvas')?.focus();
+    }
+  }
+  function report() {
+    return '# ' + kind.value + ': ' + summary.value.trim() + '\n\n' + description.value.trim()
+      + '\n\n## Marked game location\n\n```json\n' + JSON.stringify(payload.context, null, 2) + '\n```\n';
+  }
+  function filename(extension) {
+    return 'omega-feedback-' + payload.context.capturedUTC.replace(/[^0-9]/g,'').slice(0,14) + extension;
+  }
+  function download(url, name) {
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = name;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!summary.value.trim() || !description.value.trim()) { status.textContent = 'Add a summary and a few details first.'; return; }
+    const query = new URLSearchParams({template:'playtest.md', title:'['+kind.value+'] '+summary.value.trim(), body:report()});
+    const url = issueBase + '?' + query;
+    if (url.length > 7500) { status.textContent = 'This report is too long for a GitHub link. Save it, shorten your description, or paste the saved report into a new issue.'; return; }
+    // This is a draft composer. Nothing is submitted by the game.
+    const opened = window.open(url, '_blank');
+    if (opened) {
+      opened.opener = null;
+      status.textContent = 'Game paused. If GitHub does not show your draft, choose Save report here and paste the text into a new issue.';
+    }
+    else { status.textContent = 'The browser blocked the new tab. Allow this pop-up, or save the report instead.'; }
+  });
+  document.getElementById('omega-feedback-save').onclick = () => {
+    if (!form.reportValidity()) return;
+    if (!summary.value.trim() || !description.value.trim()) { status.textContent = 'Add a summary and a few details first.'; return; }
+    const url = URL.createObjectURL(new Blob([report()], {type:'text/markdown;charset=utf-8'}));
+    download(url, filename('.md'));
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = 'Report download prepared. Share the file when you are ready.';
+  };
+  imageButton.onclick = () => { if (payload.screenshot) download(payload.screenshot, filename('.png')); };
+  document.getElementById('omega-feedback-close').onclick = close;
+  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  // Text entry belongs to this form, never to SDL or the character-name screen.
+  window.addEventListener('keydown', event => {
+    if (dialog.open) { event.stopImmediatePropagation(); if (event.key === 'Escape') { event.preventDefault(); close(); } }
+    else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && document.activeElement?.id === 'canvas') event.preventDefault();
+  }, true);
+  if (initial) open(initial);
+  else setInterval(() => {
+    if (window.omegaFeedbackOpen) { const data = window.omegaFeedbackOpen; window.omegaFeedbackOpen = ''; open(JSON.parse(data)); }
+  }, 50);
+})();
+</script>

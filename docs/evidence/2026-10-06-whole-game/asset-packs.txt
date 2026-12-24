@@ -1,0 +1,3 @@
+assets=assets
+PACK_OK id=omega-core-1 version=1.0.0 digest=sha256:ae517e1f7a356707335dc5f3dddd0aef49e3f72f4a9ca2e584e2beba114fe8b2 license=LicenseRef-Omega-Private-Alpha capabilities=chapter-profile source=src/omega_omarchy/data/content-packs/omega-core entries=1
+PACK_OK id=example.vertical-garden version=1.0.0 digest=sha256:fc18617efe37a7af229561104ab9382410548d8a6390f3980357f6c24e727a51 license=CC0-1.0 capabilities=chapter-profile source=examples/content-packs/vertical-garden entries=1

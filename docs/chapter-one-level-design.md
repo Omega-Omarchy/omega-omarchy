@@ -1,5 +1,203 @@
 # Chapter 1 procedural level design
 
+## Advancing corruption prototype — October 12, 2026
+
+Chapter 1's main playfield now has a left-to-right corruption front. It begins
+one logical screen behind spawn, waits twenty seconds of active traversal,
+then advances at one-quarter of ordinary walking speed. A warning sounds five
+seconds before movement begins. A small edge indicator marks the distance in
+tiles when the front is behind the camera. It passes through the boss gate
+and continues across the entire arena during real-time combat. Arriving early
+leaves more time to resolve the boss before corruption engulfs the room.
+
+Only the one-pixel leading edge nudges a grounded, standing player across a
+fully supported, clear footprint. The field's interior never carries the
+player, and deliberate leftward movement is not opposed. It never pushes over
+a pit or ledge, through an obstacle,
+off a moving platform, or during a jump, climb, slide or rush. If blocked,
+the wall continues and the player retains control. Engulfment shares the
+pit exposure counter and all existing effects, including helper corruption.
+Overlapping both hazards does not double the penalty.
+
+Fully engulfed loose penguins, items and edit logos remain collectible during
+a five-second warning. Their flashing accelerates before they vanish without
+granting rewards. Blocks, portals and traversal hardware remain usable. Reduced
+Motion holds the pickups and code texture steady; expiry timing is unchanged.
+The timer and pickup warnings pause during editing, menus, turn-based encounters
+and secret-level visits. The parent front stays exactly where it was for Cow exits.
+Retries retain lost pickups and place the field visibly four tiles behind the
+validated spawn or arena approach (less near the map's left edge). A five-second
+warning precedes its resumed advance. The waiting field remains visible and
+hazardous; movement warnings do not suspend pit effects or pickup expiry.
+A swallowed arena therefore does not cause an immediate death loop on retry.
+Saved arena checkpoints use the same restart; saves returning to the map's
+spawn retain the ordinary opening grace period. Both preserve corrupted pickups.
+
+Pit cells and the wall sample a single world-aligned scrolling texture. Mirrored
+texture borders meet continuously, and readable binary is baked once per detail
+tier. Geometry and sealed world identity remain unchanged. This is a pacing
+prototype; the later campaign has no advancing front yet.
+
+Native review: `./scripts/omega run --skip-installer --warp corruption`.
+Use `--warp corruption-boss` to test the wall advancing into the boss room.
+For a quick browser review, build the ordinary game, then run
+`tools/build_corruption_review.py --game-build <build> --output <separate-preview>`.
+The ordinary game keeps its installation flow and grace period. The disposable
+preview starts paused beside the first pit with the front already approaching;
+Escape resumes. Add `--warp corruption-boss` to start inside the arena instead.
+That disposable browser review suppresses other mobs and gives the boss a
+twenty-second field-combat opening, so their turn-based encounters do not
+interrupt the pressure test. Ordinary gameplay and native warps keep all mobs
+and normal encounter timing.
+Add `--retry` to the boss browser review to begin after a genuine simulated
+corruption loss. Escape resumes the preview, then Z restores the checkpoint.
+
+## Underpass encounter — September 25, 2026
+
+Generator `3.16.0` adds a ninth route shape and gives the second encounter a
+different decision from the construction workshop. A cache gremlin patrols a
+seven-tile roof, two tiles above the floor. Jump onto the roof to confront it,
+or slide through the one-tile opening underneath to recover an item without
+starting combat. The cache sits far enough from either mouth that the upper
+route cannot collect it through the roof. Both approaches use ordinary movement;
+editing and rare abilities are optional.
+
+The first encounter remains the workshop; the second introduces the underpass.
+Further encounters choose between underpasses and courtyards using the existing
+least-used selection and repeat avoidance. Random blocks and floor relief stay
+out of the underpass and its runups. Its guard uses the existing cache-gremlin
+behavior and animation, and its seven-tile roof supports the full patrol.
+
+In the [local workshop](http://127.0.0.1:8862/editor.html), choose **Underpass**
+under **Start**, then **Play draft**. Move to the opening and press Down together
+with a direction to slide. A normal jump takes the upper route. The start menu
+disables route-specific choices when a small/custom map has no matching route.
+
+Physics regressions exercise entry from both ends, holding and releasing the
+controls inside the tunnel, standing up after clearing it, and reaching the roof
+with one normal jump. Real-simulation checks distinguish collecting the low
+cache without combat from confronting the guard above, and replay the slide
+route to verify its final state. These checks complement the ordinary-input
+Chapter 1 completion tests; they do not replace a fresh-player pacing review.
+
+Both content packs are resealed for the new generator identity. Existing
+3.15.0 draft recordings should be reviewed with their original build.
+
+## Workshop decision and playable drafts — September 24, 2026
+
+Generator `3.15.0` adds an eighth route shape. The first encounter becomes a
+workshop: an accessible edit pickup, a three-tile corruption gap beneath a
+canopy, and a lint-launcher on an elevated firing perch. The player can build
+a permanent covered crossing, take the exposed upper line, or leave the map
+untouched and clear the gap with a normal jump. Sealing the bridge unlocks a
+two-way skyway portal because it creates somewhere new to stand, even though
+the original gap was already jumpable.
+
+The pickup and construction area stay within one edit viewport even in a wide
+section. Random blocks and ground relief cannot occupy this reserved space.
+Real physics checks exposed a canopy that truncated the unedited jump; the
+canopy now leaves five tiles above the floor. Ordinary jumps and the three-tile
+bridge are exercised over four seeds at all three difficulties. A separate
+simulation check collects the pickup, builds, seals, and checks both portals.
+Other optional pickups keep their upper-route placement; this encounter's
+pickup is intentionally on the low approach.
+
+Each section records its intended `playerAction` for pacing review. The existing
+least-used route selection, repeat avoidance, calm arrival, hoist introduction,
+middle breather and final remix remain in place. This is the first workshop
+decision, not evidence that longer chapters already have enough variety.
+
+The editor can now play its current draft using the real browser simulation,
+then return without changing the draft or undo history. Start at spawn, the
+first hoist, the workshop, or the boss approach. Runs can be exported and
+replayed against their original fixture; ordinary saves are disabled. See
+[level-workshop.md](level-workshop.md) for controls and reproducibility limits.
+
+```sh
+./scripts/omega editor --play --seed omega-fixture-1 --port 8862
+.venv/bin/python tools/review_mob_animation.py --out .local/chapter-one-workshop/mobs
+```
+
+All eleven current mob types also have four authored animation frames, with
+converted variants and all three detail tiers. World movement uses limb and
+mechanism poses instead of the old whole-image wobble; RPG actors animate only
+during their own action. Source sheets, exact generation prompts and the
+deterministic compilation instructions live in
+`assets/source/mob-animation/`. The local animation gallery lets reviewers
+compare tiers and converted appearances independently of combat.
+
+## Wider maps and rider hoists — September 22, 2026
+
+Generator `3.14.0` builds on `dev/wider-vertical-chapter`. Chapter 1's base
+widths remain 352 / 384 / 416 tiles for casual / standard / precise, plus the
+existing seeded width variation. Seven main-route shapes now include spires.
+The first traversal section introduces a three-step spire, a short boarding
+jump, and a rider-operated lift. Other traversal choices still vary by seed.
+
+A spire is planned as a complete route: stairs, cab, clear shaft, reward
+landing, and a return ladder over safe ground. The cab always rests one tile
+above the final stair, so boarding requires an ordinary jump. It rises six
+tiles while ridden, waits briefly when the player leaves, and returns empty.
+A climax spire travels eight tiles and offers a workshop pickup plus a
+breakable lower perch. That dedicated loft replaces the overlapping generic
+upper recipe; the floor route remains available throughout.
+
+This pass found that only 7 of 14 planned spires in nine baseline seeds
+received their hoist. Random reward blocks, ambient lifts, and branch decks
+could occupy the shaft. Spire interiors now reserve their space before those
+passes, and narrow sections reduce the stair count to preserve a landing.
+The rider contact check also now matches body overlap at the platform edges,
+ignores upward passage through the underside, and stops under ceilings added
+in the workshop instead of pushing the player into a solid tile.
+
+Ordinary-input playthroughs exposed another clearance problem: a four-tile
+ridge beneath a low switchback deck required retreating to its ladder. Ridge
+branches now measure their overhead clearance from the ridge crest rather
+than the valley floor. A physics regression traverses all seven branch recipes
+in both orientations without climbing a ladder; the three full Chapter 1
+installer-to-boss playthroughs also pass. Gallery bumpers sit on the actual
+ridge surface rather than being buried in the mound.
+
+The atlas and tile editor show each cab at its resting height with its travel
+path. A native playtest can start on the boarding stair:
+
+```sh
+./scripts/omega run --skip-installer --warp corrupted-install:hoist
+```
+
+Local evidence is in `.local/chapter-one-dev/`: baseline and revised map
+records, the route atlas, a 90-map sweep, physics regression logs, and a browser
+preview at `play/`. `route-review.html` shows boarding, ascent, dismount and
+collection frames rendered in 16-bit, High and Ultra. The preview deliberately
+skips installation and starts at the hoist; this is development-only packaging.
+The sweep covers 30 seeds at each difficulty: all 90 generated on the first
+attempt, with all 145 planned
+hoists present and clear. Five additional small/large profile combinations
+passed static traversal, including 512×96 base dimensions and optional routes
+disabled. The simulation tests exercise boarding, riding, collecting the
+reward and returning, alongside edge contacts, underside jumps and edited
+ceilings. These establish mechanical behavior; player sessions still need to
+judge whether the longer chapter earns its running time.
+
+An additional ordinary-input action sweep completed the boss in all 18 runs
+(six seeds × three difficulties). The browser build loaded the hoist scene,
+accepted jump and pause controls, and emitted no console errors; continuous
+ride/landing qualification comes from the simulation replay, not a claim of a
+full manual browser playthrough. The editor's live checker also passed the
+408×82 fixture map with zero issues.
+
+Final regression run: 656 Python tests passed, one skipped, using
+`pytest --ignore=tests/test_assets.py -o addopts='' -q`. The 31 unchanged asset
+checks had already passed in the preceding full run; generated assets remain
+identical to Git. The final focused generation/gameplay run passed 136 tests,
+and all six editor state tests passed. Both content packs validate, the web
+bundle builds, and JavaScript/shell syntax plus `git diff --check` are clean.
+
+The generator version and both bundled/example content seals advance together
+so older worlds cannot silently share an identity with the new layouts.
+
+## Original paced-route pass — September 8, 2026
+
 The Chapter 1 generator plans a sequence of player decisions before placing
 terrain. Generator `3.9.0` replaces the old independent, equally sized sector
 rolls with a paced route grammar. The aim is to make the main path interesting

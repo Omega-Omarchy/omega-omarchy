@@ -63,6 +63,8 @@ ENGINE_ENEMY_MOTIFS = {
     "garden-glitch",
     "justice-signaler",
     "detractabot",
+    "firewall-sentinel",
+    "linker-drone",
     "lint-launcher",
     "packet-wasp",
     "void-orbiter",
@@ -122,11 +124,16 @@ class ContentPack:
     root: Path
     entries: tuple[dict[str, Any], ...]
     files: tuple[dict[str, Any], ...]
+    digest_manifest: dict[str, Any]
     homepage: str | None = None
     source: str | None = None
 
     def identity(self) -> dict[str, str]:
         return {"id": self.pack_id, "version": self.version, "digest": self.content_digest}
+
+    def digest_for_generator(self, version: str) -> str:
+        """Retag the validated pack snapshot without reopening its manifest."""
+        return sha256_json(_digest_basis({**self.digest_manifest, "generatorVersion": version}, self.files))
 
 
 def _safe_relative_path(raw: Any) -> PurePosixPath:
@@ -448,7 +455,8 @@ def validate_pack(root: Path) -> ContentPack:
         raise PackValidationError("LICENSE and ATTRIBUTION.md must be declared")
     if any(point not in declared for point in entry_points):
         raise PackValidationError("every entry point must be a declared file")
-    if expected_content_digest({**manifest, "files": files}) != manifest["contentDigest"]:
+    basis = _digest_basis(manifest, files)
+    if sha256_json(basis) != manifest["contentDigest"]:
         raise PackValidationError("contentDigest does not bind the canonical manifest and file list")
 
     entries: list[dict[str, Any]] = []
@@ -480,6 +488,7 @@ def validate_pack(root: Path) -> ContentPack:
         root=root,
         entries=tuple(entries),
         files=tuple(files),
+        digest_manifest=basis["manifest"],
         homepage=manifest.get("homepage"),
         source=manifest.get("source"),
     )

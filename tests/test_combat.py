@@ -62,6 +62,27 @@ def test_staged_player_and_foe_resolution_matches_complete_round_api():
     assert staged == complete
 
 
+def test_goliaths_penguin_and_duel_have_distinct_telegraphed_rounds():
+    cases = {
+        "goliath-cyborg-penguin": ("repeat-claim", "spike-bs", "repeat-claim", "entrench", "repeat-claim"),
+        "goliath": ("spike-bs", "repeat-claim", "entrench", "spike-bs", "entrench", "spike-bs"),
+    }
+    for boss, expected in cases.items():
+        state = start_encounter(make_player(), make_foe(boss), boss_id="goliath", mode="turn")
+        for intent in expected:
+            assert state.foe_intent == intent
+            state = apply_foe_turn(state)
+
+
+def test_entrench_counter_requires_evidence_to_show():
+    foe = make_foe("package-bureaucrat", as_boss=True)
+    state = start_encounter(make_player(), foe, boss_id=foe.id, mode="turn")
+    assert state.counter_for_intent(has_evidence=False) == "patch"
+    assert state.counter_for_intent(has_evidence=True) == "demonstrate"
+    with_pass = start_encounter(make_player(capabilities=("provenance-pass",)), foe, boss_id=foe.id, mode="turn")
+    assert with_pass.counter_for_intent(has_evidence=False) == "demonstrate"
+
+
 def test_named_companion_combinations_reward_matching_player_actions():
     state = enter_turn_based(start_encounter(make_player(), make_foe("cache-gremlin"), mode="action"))
     justice = apply_companion_combo(state, "justice-signaler", "reason")

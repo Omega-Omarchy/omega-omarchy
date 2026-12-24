@@ -1,0 +1,257 @@
+{
+  "world": "sha256:52b6c2ddf5bf22386ce9af0d24d4212076aa209117a533952d665dd6ccc27fc2",
+  "scenes": [
+    {
+      "target": "corrupted-install:boss",
+      "palette": "corrupted",
+      "fidelity": "sixteen-bit",
+      "file": "corrupted-sixteen-bit.jpg",
+      "size": [
+        320,
+        180
+      ],
+      "nativeMedianMs": 0.9366175218019634,
+      "nativeMaxMs": 1.3942259829491377
+    },
+    {
+      "target": "corrupted-install:boss",
+      "palette": "corrupted",
+      "fidelity": "high",
+      "file": "corrupted-high.jpg",
+      "size": [
+        640,
+        360
+      ],
+      "nativeMedianMs": 1.1643720208667219,
+      "nativeMaxMs": 2.110739005729556
+    },
+    {
+      "target": "corrupted-install:boss",
+      "palette": "corrupted",
+      "fidelity": "ultra",
+      "file": "corrupted-ultra.jpg",
+      "size": [
+        960,
+        540
+      ],
+      "nativeMedianMs": 1.8082839669659734,
+      "nativeMaxMs": 2.7813520282506943
+    },
+    {
+      "target": "package-wilderness:boss",
+      "palette": "wilderness",
+      "fidelity": "sixteen-bit",
+      "file": "wilderness-sixteen-bit.jpg",
+      "size": [
+        320,
+        180
+      ],
+      "nativeMedianMs": 0.9383180004078895,
+      "nativeMaxMs": 1.1557209654711187
+    },
+    {
+      "target": "package-wilderness:boss",
+      "palette": "wilderness",
+      "fidelity": "high",
+      "file": "wilderness-high.jpg",
+      "size": [
+        640,
+        360
+      ],
+      "nativeMedianMs": 1.2671734730247408,
+      "nativeMaxMs": 1.7738330061547458
+    },
+    {
+      "target": "package-wilderness:boss",
+      "palette": "wilderness",
+      "fidelity": "ultra",
+      "file": "wilderness-ultra.jpg",
+      "size": [
+        960,
+        540
+      ],
+      "nativeMedianMs": 1.9860370084643364,
+      "nativeMaxMs": 3.713969956152141
+    },
+    {
+      "target": "distro-front:boss",
+      "palette": "front",
+      "fidelity": "sixteen-bit",
+      "file": "front-sixteen-bit.jpg",
+      "size": [
+        320,
+        180
+      ],
+      "nativeMedianMs": 0.6598625041078776,
+      "nativeMaxMs": 0.8265160140581429
+    },
+    {
+      "target": "distro-front:boss",
+      "palette": "front",
+      "fidelity": "high",
+      "file": "front-high.jpg",
+      "size": [
+        640,
+        360
+      ],
+      "nativeMedianMs": 0.9631180146243423,
+      "nativeMaxMs": 1.791032962501049
+    },
+    {
+      "target": "distro-front:boss",
+      "palette": "front",
+      "fidelity": "ultra",
+      "file": "front-ultra.jpg",
+      "size": [
+        960,
+        540
+      ],
+      "nativeMedianMs": 1.7203819879796356,
+      "nativeMaxMs": 3.0330560402944684
+    },
+    {
+      "target": "walled-garden:boss",
+      "palette": "garden",
+      "fidelity": "sixteen-bit",
+      "file": "garden-sixteen-bit.jpg",
+      "size": [
+        320,
+        180
+      ],
+      "nativeMedianMs": 0.9202674846164882,
+      "nativeMaxMs": 1.1755219893530011
+    },
+    {
+      "target": "walled-garden:boss",
+      "palette": "garden",
+      "fidelity": "high",
+      "file": "garden-high.jpg",
+      "size": [
+        640,
+        360
+      ],
+      "nativeMedianMs": 1.2275729968678206,
+      "nativeMaxMs": 1.757933001499623
+    },
+    {
+      "target": "walled-garden:boss",
+      "palette": "garden",
+      "fidelity": "ultra",
+      "file": "garden-ultra.jpg",
+      "size": [
+        960,
+        540
+      ],
+      "nativeMedianMs": 1.8601349729578942,
+      "nativeMaxMs": 2.78035196242854
+    },
+    {
+      "target": "singularity-core:boss",
+      "palette": "singularity",
+      "fidelity": "sixteen-bit",
+      "file": "singularity-sixteen-bit.jpg",
+      "size": [
+        320,
+        180
+      ],
+      "nativeMedianMs": 0.9061665332410485,
+      "nativeMaxMs": 1.1103200376965106
+    },
+    {
+      "target": "singularity-core:boss",
+      "palette": "singularity",
+      "fidelity": "high",
+      "file": "singularity-high.jpg",
+      "size": [
+        640,
+        360
+      ],
+      "nativeMedianMs": 1.3758255227003247,
+      "nativeMaxMs": 2.4032449582591653
+    },
+    {
+      "target": "singularity-core:boss",
+      "palette": "singularity",
+      "fidelity": "ultra",
+      "file": "singularity-ultra.jpg",
+      "size": [
+        960,
+        540
+      ],
+      "nativeMedianMs": 1.9646369910333306,
+      "nativeMaxMs": 3.190559975337237
+    },
+    {
+      "target": "goliath-amalgam:boss",
+      "palette": "goliath",
+      "fidelity": "sixteen-bit",
+      "file": "goliath-sixteen-bit.jpg",
+      "size": [
+        320,
+        180
+      ],
+      "nativeMedianMs": 1.0461694910191,
+      "nativeMaxMs": 1.1401210213080049
+    },
+    {
+      "target": "goliath-amalgam:boss",
+      "palette": "goliath",
+      "fidelity": "high",
+      "file": "goliath-high.jpg",
+      "size": [
+        640,
+        360
+      ],
+      "nativeMedianMs": 1.3623250124510378,
+      "nativeMaxMs": 1.8008340266533196
+    },
+    {
+      "target": "goliath-amalgam:boss",
+      "palette": "goliath",
+      "fidelity": "ultra",
+      "file": "goliath-ultra.jpg",
+      "size": [
+        960,
+        540
+      ],
+      "nativeMedianMs": 1.9598864892031997,
+      "nativeMaxMs": 4.049076000228524
+    },
+    {
+      "target": "corrupted-install:cow",
+      "palette": "cow",
+      "fidelity": "sixteen-bit",
+      "file": "cow-sixteen-bit.jpg",
+      "size": [
+        320,
+        180
+      ],
+      "nativeMedianMs": 0.8639159786980599,
+      "nativeMaxMs": 1.2977239675819874
+    },
+    {
+      "target": "corrupted-install:cow",
+      "palette": "cow",
+      "fidelity": "high",
+      "file": "cow-high.jpg",
+      "size": [
+        640,
+        360
+      ],
+      "nativeMedianMs": 1.35862547904253,
+      "nativeMaxMs": 1.9415359711274505
+    },
+    {
+      "target": "corrupted-install:cow",
+      "palette": "cow",
+      "fidelity": "ultra",
+      "file": "cow-ultra.jpg",
+      "size": [
+        960,
+        540
+      ],
+      "nativeMedianMs": 2.0574890077114105,
+      "nativeMaxMs": 3.0305570107884705
+    }
+  ]
+}

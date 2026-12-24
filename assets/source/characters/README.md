@@ -1,5 +1,13 @@
 # Omarch character sources
 
+The Gingerbread Man uses 26 original poses drawn from a jointed cookie
+design with piped icing, candy buttons and a red bow tie. The transparent
+masters in `gingerbread-man/` follow the same `character.json` format as
+the player kit. The regular asset build derives all three detail levels
+and registers the slide against David’s baseline. See ASSET-LICENSE.md.
+
+## The Omarch King and Queen
+
 The maintainer supplied `Omarch-King.jfif` and `Omarch-Queen.jfif` from
 `~/Transfer/Inbox/omega-omarchy/assets/concepts/`. They are preserved here as
 `omarch-king/concept.jfif` and `omarch-queen/concept.jfif`. Source authorship or

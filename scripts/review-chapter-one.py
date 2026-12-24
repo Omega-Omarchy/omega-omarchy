@@ -51,8 +51,15 @@ def map_svg(chapter: dict) -> str:
     for key, color in (("movingPlatforms", "#dd93ff"), ("tiltingPlatforms", "#ffa974"), ("windColumns", "#63cddd")):
         for feature in chapter.get(key, []):
             x, y = feature["x"], feature["y"] - top + 6
+            label = key
+            if feature.get("motion") == "hoist":
+                y = feature["restY"] - top + 6
+                crown = feature["crownY"] - top + 6
+                center = x + feature["width"] / 2
+                label = "Rider hoist: jump aboard, ride, jump to the shelf"
+                pieces.append(f'<path class="toy" d="M{center} {y}V{crown} m-1 1 l1 -1 l1 1" stroke="{color}" stroke-width=".2" stroke-dasharray=".7 .4" fill="none"/>')
             h = feature.get("height", .4)
-            pieces.append(f'<rect class="toy" x="{x}" y="{y}" width="{feature["width"]}" height="{h}" fill="{color}" opacity=".55"><title>{key}</title></rect>')
+            pieces.append(f'<rect class="toy" x="{x}" y="{y}" width="{feature["width"]}" height="{h}" fill="{color}" opacity=".55"><title>{label}</title></rect>')
     pieces.append('</svg>')
     return "".join(pieces)
 
@@ -69,6 +76,7 @@ def metrics(chapter: dict) -> dict:
         "ladderTiles": sum(row.count("L") + row.count("+") for row in chapter["tiles"]),
         "pits": chapter["pitCount"],
         "editPickups": chapter["editPickupCount"],
+        "hoists": sum(f.get("motion") == "hoist" for f in chapter.get("movingPlatforms", [])),
         "attempt": chapter["attempt"],
     }
 
@@ -81,7 +89,7 @@ def write_atlas(records: list[dict], destination: Path) -> None:
         name = escape(record["seed"])
         chapter = record["chapter"]
         stats = metrics(chapter)
-        cards.append(f'<section><h2>{name} <a href="{editor_name}?map={record_index}">Edit this map ↗</a></h2><p>{stats["distinctRoutes"]} route shapes · {stats["distinctWidths"]} section widths · {stats["adjacentRecipeRepeats"]} adjacent recipe repeats · {stats["ladderTiles"]} ladder tiles</p><div class="map">{map_svg(chapter)}</div></section>')
+        cards.append(f'<section><h2>{name} <a href="{editor_name}?map={record_index}">Edit this map ↗</a></h2><p>{stats["distinctRoutes"]} route shapes · {stats["distinctWidths"]} section widths · {stats["adjacentRecipeRepeats"]} adjacent recipe repeats · {stats["ladderTiles"]} ladder tiles · {stats["hoists"]} rider hoists</p><div class="map">{map_svg(chapter)}</div></section>')
     destination.write_text('''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Omega · Route atlas</title>
 <style>body{background:#0d151f;color:#e6edf3;font:16px Arial,sans-serif;margin:32px}h1{margin-bottom:8px}p{color:#a9bacb}section{margin-top:32px;border-top:1px solid #344354;padding-top:8px}h2{font-size:19px}h2 a{font-size:13px;margin-left:18px}a{color:#b4e77a}.map{overflow:auto;background:#111c28;border-radius:6px}svg{display:block;width:var(--map-width,100%)}label{margin-right:24px}input{vertical-align:middle}select{color:#e6edf3;background:#1b2a34;border:1px solid #38515d;padding:7px;border-radius:5px}.hide-toys .toy{display:none}</style>
 <h1>Omega Omarchy · Route atlas</h1><p>Actual generated tiles. Read left to right; scroll horizontally when zoomed. This is a design inspection, not a human playtest.</p>
@@ -97,16 +105,24 @@ def main() -> None:
     parser.add_argument("--chapter", action="append", choices=[spec.id for spec in CAMPAIGN_ROSTER])
     parser.add_argument("--out", type=Path, default=Path(".local/chapter-one-atlas"))
     parser.add_argument("--serve", action="store_true", help="Serve the atlas, editor, and live traversal checks locally")
+    parser.add_argument("--play", action="store_true", help="Build the browser draft player beside the editor")
     parser.add_argument("--port", type=int, default=8814)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     index = load_content()
     seeds = args.seed or ("omega-fixture-1", "chapter-design-a", "chapter-design-b")
     worlds = {seed: generate_world(seed, difficulty=args.difficulty, force_logo=True, content=index) for seed in seeds}
-    records = [{"seed": seed if chapter_id == "corrupted-install" else f"{seed} / {chapter_id}", "chapter": next(chapter for chapter in worlds[seed].chapters if chapter["chapterId"] == chapter_id)}
+    records = [{"seed": seed if chapter_id == "corrupted-install" else f"{seed} / {chapter_id}",
+                "worldIdentity": worlds[seed].identity.to_record(), "settings": worlds[seed].settings,
+                "character": worlds[seed].character,
+                "worldChapters": worlds[seed].chapters,
+                "chapter": next(chapter for chapter in worlds[seed].chapters if chapter["chapterId"] == chapter_id)}
                for chapter_id in args.chapter or ("corrupted-install",)
                for seed in seeds]
     (args.out / "chapters.json").write_text(json.dumps({"generatorVersion": GENERATOR_VERSION, "difficulty": args.difficulty, "records": records}, indent=2) + "\n")
+    if args.play:
+        from omega_omarchy.web_build import build_web
+        build_web(args.out / "rehearsal", rehearsal=True)
     write_atlas(records, args.out / "index.html")
     print(args.out.resolve() / "index.html")
     if args.serve:

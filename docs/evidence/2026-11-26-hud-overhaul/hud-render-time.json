@@ -1,0 +1,14 @@
+{
+  "sixteen-bit": {
+    "previousMedianUs": 154.45299999999997,
+    "revisedMedianUs": 64.95150000000001
+  },
+  "high": {
+    "previousMedianUs": 221.00400000000002,
+    "revisedMedianUs": 90.2015
+  },
+  "ultra": {
+    "previousMedianUs": 407.557,
+    "revisedMedianUs": 139.90249999999997
+  }
+}

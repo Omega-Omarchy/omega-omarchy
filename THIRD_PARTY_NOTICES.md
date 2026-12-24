@@ -11,7 +11,7 @@ for how the MIT code license relates to assets and future content.
 |---|---:|---|---|
 | Python | 3.12 | Python Software Foundation License | Bundled interpreter |
 | pygame-ce | 2.5.8 | LGPL-2.1 | Native window, input, sound, and rendering |
-| Pillow | 12.3.0 | HPND | Image processing and Omega Code output |
+| Pillow | 13.0.0 | HPND | Image processing and Omega Code output |
 | NumPy | 2.4.6 | BSD-3-Clause with bundled-library notices | Pixel processing and packaged native libraries |
 | qrcode | 8.2 | BSD | Standard QR encoding |
 | PyInstaller | 6.22.2 | GPL-2.0-or-later with bootloader exception | Native bundle construction and bootloader |
@@ -57,10 +57,17 @@ License 1.1. Its complete distributed notice is retained at
 `assets/ui/credits/FONT-LICENSE.txt`. The supplied credit-roll sample was used
 as a layout reference; its image and watermark are not shipped.
 
+Game interface text uses unmodified **DejaVu Sans Mono**, regular and bold,
+bundled so keyboard arrows and menu layout remain consistent in browsers and
+on Linux systems without installed fonts. The Bitstream Vera notice and the
+public-domain status of DejaVu's changes are retained in
+`assets/ui/DEJAVU-LICENSE.txt`.
+
 The credit roll also bundles **Noto Sans Regular** (`credits-sans-fallback.ttf`),
 under the SIL Open Font License 1.1 (`assets/ui/credits/NOTO-SANS-FALLBACK-LICENSE.txt`),
-used only as a per-character fallback for the small set of accented Latin
-letters the primary credits font has no glyph for.
+and a three-glyph subset of [Noto Sans CJK TC Regular](https://github.com/notofonts/noto-cjk)
+(`credits-tc.otf`, Omega Credits TC) under the same license. Both supply
+characters missing from the primary credits font.
 
 The staged level cue is Rich Kilmer's *Beware the Omarchy Oligarchy*, sourced
 from a maintainer-supplied video and independently matched to the copy in

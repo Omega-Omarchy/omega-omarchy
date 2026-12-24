@@ -6,6 +6,9 @@ from dataclasses import dataclass, field, replace
 import math
 from typing import Any
 
+from . import arena, field_save, seasons
+from .appeals import Appeal
+from .chapter_jobs import FORMATIONS, JOBS, LEGACY_JOB, RACE_TICKS, JobProgress
 from .campaign import BOSSES, CAMPAIGN_ROSTER, campaign_roster_names, chapter_by_id
 from .audio import (
     AUDIO_CAPTIONS,
@@ -30,9 +33,12 @@ from .combat import (
     start_encounter,
     CombatState,
 )
-from .generation import SealedWorld, generate_world
+from .generation import SealedWorld, expand_chapter_one_world, generate_world
 from .edit_challenge import cache_goal
-from .reachability import normalize_ladder_tiles, reachable_from
+from .reachability import (
+    ROUTE_CHECK_NODES, finish_search, normalize_ladder_tiles, prepare_jump_geometry_steps,
+    reachable_from, reachability_steps,
+)
 from .skyway import add_skyway
 from pathlib import Path
 
@@ -46,7 +52,21 @@ from .accessibility import (
     gamepad_button_name,
 )
 from .physics import GRAVITY, SOLID, TILE, Body, InputState, overlapping_tiles, spawn_body, step_body
+from .corruption import (GRACE_TICKS, WARNING_TICKS, PICKUP_FADE_TICKS, PICKUP_KINDS,
+                         CorruptionFront, safe_nudge)
+from .enemy_behavior import (
+    DIRECTED_MOBS, MUZZLES, STAMP_IMPACT_TICKS, STAMP_THROW_GAP, STAMP_WARNING_TICKS,
+    StampVolley, ray_end, segment_hits, tick_mob, tick_shot,
+)
+from .traversal_challenges import (
+    CONVEYOR_SPEED, CROSSWIND_ACTIVE, CROSSWIND_PERIOD, CROSSWIND_WARNING,
+    CRUMBLE_HOLD, CRUMBLE_RETURN, PHASE_PERIOD, PULSE_PERIOD, PULSE_WARNING,
+    SPARK_PERIOD, SPARK_WARNING, challenge_specs, crosswind_state, phase_state,
+    pulse_bounds, pulse_state, supported as challenge_supported,
+)
+from .player_collision import character_profile, world_hitbox
 from .save import (
+    slot_exists,
     make_save,
     read_save,
     reroll_progress,
@@ -55,7 +75,7 @@ from .save import (
     validate_save,
     write_save,
 )
-from .zone_delta import MAX_OPS, MAX_PLACED, apply_delta, apply_operations, make_delta, revert_delta
+from .zone_delta import MAX_OPS, MAX_PLACED, apply_operations, make_delta_steps, revert_delta
 from .limitless_adapter import adopt_decision, build_request, contribute, query_before_work, LimitlessDecisionError, limitless_available
 from .omega_codes import encode_text, decode_text, seed_payload, OmegaCodeError
 from .omarchy_adapter import load_omarchy_theme, theme_to_game_palette
@@ -66,6 +86,13 @@ NETWORK_TICKS = 54
 SKYWAY_TRANSFER_TICKS = 24
 BOSS_SETTLE_TICKS = 48
 BOSS_DEFEAT_HOLD_TICKS = 180
+BOSS_WINDUP_TICKS = 24
+BOSS_OPENING_COOLDOWN = BOSS_WINDUP_TICKS + 12
+BOSS_OPENING_DODGE_TICKS = 28
+BOSS_STAMP_DODGE_TICKS = 60
+COW_REVEAL_TICKS = 180
+GRADES = ("C", "B", "A", "S", "S+")
+MEDALS = ("REFLEX", "BUILD", "JOB", "RESOLVE")
 STARTING_INVENTORY = ("logic-bomb", "logic-bomb", "patch-cable")
 STARTING_ITEM_STRENGTH = 25
 MAX_ITEM_STRENGTH = 100
@@ -227,14 +254,15 @@ ITEMS = COMMON_ITEMS + (RARE_BS_RESET_ITEM,)
 ATTACKS = ("reason", "patch-strike", "fork-pulse")
 CONSUMABLE_ITEMS = frozenset({"logic-bomb", "manifest", "penguin-flock", RARE_BS_RESET_ITEM})
 ENEMY_MOTIFS = (
-    ("cache-gremlin", "lint-launcher", "justice-signaler", "detractabot"),
-    ("packet-wasp", "cache-gremlin", "consensus-crier"),
-    ("lint-launcher", "justice-signaler", "detractabot", "packet-wasp"),
-    ("garden-glitch", "consensus-crier", "cache-gremlin"),
-    ("void-orbiter", "packet-wasp", "lint-launcher"),
-    ("void-orbiter", "justice-signaler", "detractabot", "consensus-crier"),
+    ("cache-gremlin", "lint-launcher", "justice-signaler", "detractabot", "firewall-sentinel"),
+    ("packet-wasp", "cache-gremlin", "consensus-crier", "linker-drone"),
+    ("lint-launcher", "justice-signaler", "detractabot", "packet-wasp", "firewall-sentinel"),
+    ("garden-glitch", "consensus-crier", "cache-gremlin", "linker-drone"),
+    ("void-orbiter", "packet-wasp", "lint-launcher", "firewall-sentinel", "linker-drone"),
+    ("void-orbiter", "justice-signaler", "detractabot", "firewall-sentinel", "linker-drone"),
 )
 COMPANION_VARIANTS = ("justice-signaler", "detractabot", "cow", "llama")
+EDIT_PALETTE = ("=", "L", "^", "#", "D")
 ENEMY_BEHAVIORS: dict[str, tuple[str, int]] = {
     "cache-gremlin": ("jump", 2),
     "packet-wasp": ("fly", 2),
@@ -244,6 +272,8 @@ ENEMY_BEHAVIORS: dict[str, tuple[str, int]] = {
     "justice-signaler": ("jump", 3),
     "detractabot": ("shoot", 3),
     "consensus-crier": ("shoot", 2),
+    "firewall-sentinel": ("shoot", 4),
+    "linker-drone": ("fly-shoot", 2),
     "goliath-fragment": ("fly-shoot", 5),
     "cow": ("jump", 1),
     "llama": ("jump", 1),
@@ -252,20 +282,13 @@ ENEMY_BEHAVIORS: dict[str, tuple[str, int]] = {
 # Every boss visibly owns the arena before the RPG exchange begins. The values
 # are deterministic movement/attack profiles rather than generic patrol AI.
 BOSS_BEHAVIORS: dict[str, tuple[str, int, str]] = {
-    "package-bureaucrat": ("stamp-hop", 92, "forms"),
+    "package-bureaucrat": ("stamp-hop", 128, "rubber-stamp"),
     "dependency-hydra": ("hover", 68, "version-volley"),
     "distro-commander": ("charge", 76, "banner-wave"),
     "garden-gatekeeper": ("phase", 84, "lock-pulse"),
     "singularity": ("orbit", 62, "gravity-shard"),
     "goliath": ("amalgam", 52, "argument-storm"),
 }
-
-INTENT_COUNTERS = {
-    "entrench": "demonstrate",
-    "repeat-claim": "reason",
-    "spike-bs": "fork",
-}
-
 
 @dataclass
 class Entity:
@@ -329,11 +352,15 @@ class GameSim:
     item_menu_cursor: int = 0
     item_menu_row: int = 0
     pause_cursor: int = 0
+    feedback_requested: bool = False
     score: int = 0
     player_bs: int = 0
     combo: int = 0
     projectiles: list[dict[str, Any]] = field(default_factory=list)
+    bomb_bursts: list[tuple[float, float, int]] = field(default_factory=list)
     enemy_projectiles: list[dict[str, Any]] = field(default_factory=list)
+    stamp_volley: StampVolley | None = None
+    stamp_impacts: list[tuple[float, float, int]] = field(default_factory=list)
     attack_timer: int = 0
     action_reset_ticks: int = 0
     action_kind: str = ""
@@ -342,6 +369,8 @@ class GameSim:
     combat: CombatState | None = None
     editing: bool = False
     edit_ops: list[dict[str, Any]] = field(default_factory=list)
+    edit_redo: list[dict[str, Any]] = field(default_factory=list)
+    _edit_effective_cache: tuple | None = field(default=None, repr=False)
     edit_cursor: tuple[int, int] = (0, 0)
     messages: list[str] = field(default_factory=list)
     oligarchy: bool = False
@@ -396,17 +425,25 @@ class GameSim:
     edit_reachable: set[tuple[int, int]] = field(default_factory=set)
     edit_new_reachable: set[tuple[int, int]] = field(default_factory=set)
     edit_goal_ready: bool = False
+    edit_forecast_job: Any = field(default=None, repr=False)
+    edit_forecast_delay: int = 0
+    edit_preparation_job: Any = field(default=None, repr=False)
+    edit_preparation_result: Any = field(default=None, repr=False)
+    edit_seal_job: Any = field(default=None, repr=False)
     edit_move_cooldown: int = 0
     edit_move_direction: tuple[int, int] = (0, 0)
     edit_hold_ticks: int = 0
     edit_last_move_tick: int = -1
     debug_hitboxes: bool = False
+    _player_profile_key: tuple | None = field(default=None, repr=False, compare=False)
+    _player_profile: dict = field(default_factory=dict, repr=False, compare=False)
     post_boss_ticks: int = 0
     reroll_confirm_yes: bool = False
     rerolls: int = 0
     reroll_root_seed: str = ""
     last_archive_path: Path | None = None
     recovery_reason: str = ""
+    boss_checkpoint: tuple[int, str] | None = None
     remap_device: str = "keyboard"
     remap_slot: int = 0
     remap_cursor: int = 0
@@ -432,8 +469,8 @@ class GameSim:
     network_cooldown: int = 0
     network_armed: bool = True
     pit_exposure_ticks: int = 0
+    corruption_front: CorruptionFront | None = None
     developer_mode: bool = False
-    web_chapter_one: bool = False
     combo_ticks: int = 0
     combo_events: dict[str, int] = field(default_factory=dict)
     combo_name: str = ""
@@ -441,6 +478,8 @@ class GameSim:
     omega_door_spawned: bool = False
     omega_door_map: int = -1
     secret_map_index: int = -1
+    cow_reveal_ticks: int = 0
+    secret_visit: int = 0
     secret_return_map: int = 0
     secret_return_position: tuple[float, float] = (0.0, 0.0)
     chapter_map_palettes: list[str] = field(default_factory=list)
@@ -464,6 +503,82 @@ class GameSim:
     cannon_angle: float = CANNON_DEFAULT_ANGLE
     goliath_stage: str = "penguin"
     goliath_minions_defeated: int = 0
+    shake_ticks: int = 0
+    shake_magnitude: float = 0.0
+    hurt_ticks: int = 0
+    kick_arcs: list[dict[str, Any]] = field(default_factory=list)
+    rebuttals: int = 0
+    close_calls: int = 0
+    best_combo: int = 0
+    chapter_start_score: int = 0
+    chapter_start_penguins: int = 0
+    job: JobProgress = field(default_factory=JobProgress)
+    chapter_bests: dict[str, str] = field(default_factory=dict)
+    chapter_medals: dict[str, list[str]] = field(default_factory=dict)
+    appeal_bests: dict[str, tuple[int, int]] = field(default_factory=dict)
+    appeal: Appeal | None = field(default=None, repr=False)
+    passport: bool = False
+    passport_saved: int = 0
+    calendar: seasons.Route | None = field(default_factory=seasons.featured)
+    souvenirs: set[int] = field(default_factory=set)
+    rest_stops: dict[int, tuple[int, int]] = field(default_factory=dict)
+    save_notice: str = ""
+    save_notice_ticks: int = 0
+    load_slots: list[tuple[str, Path]] = field(default_factory=list)
+    load_cursor: int = 0
+    last_dispatch: str = ""
+    dispatch_ticks: int = 0
+
+    @property
+    def season(self):
+        return seasons.BY_SEED.get(self.world.identity.seed) if self.world else None
+
+    def season_status(self, index):
+        count = sum(n in self.souvenirs for n in (index * 2, index * 2 + 1))
+        r = self.season
+        if len(self.souvenirs) == 12:
+            return f"{r.name}  /  12 of 12  /  Desktop decorated!"
+        tip = ("Both found" if count == 2 else "Look up" if index*2 in self.souvenirs
+               else "Check landings")
+        return f"{count}/2 {r.token}s  /  {tip}  /  {len(self.souvenirs)}/12 total"
+
+    def _collect_souvenir(self, entity):
+        n = entity.extra["slot"]
+        entity.alive = False
+        if n in self.souvenirs:
+            return
+        self.souvenirs.add(n)
+        route = self.season
+        self._award_score(route.points, route.token)
+        self.player_bs = max(0, self.player_bs - 10)
+        self._spawn_particles(entity.x, entity.y, "convert")
+        self.note("collect")
+        message = f"{route.name}   {len(self.souvenirs)}/12   /   {route.token.upper()}   -10 BS"
+        if (n ^ 1) in self.souvenirs:
+            self.inventory.append(route.prize)
+            message = f"Pair complete!   +1 {route.prize.replace('-', ' ').title()}"
+        if len(self.souvenirs) == 12:
+            self.inventory.append(RARE_BS_RESET_ITEM)
+            message = "12/12   Desktop decorated!   +1 Touch Grass USB"
+            self.note("logo")
+        self.messages.append(message)
+        self._popup(f"{len(self.souvenirs)}/12", *self.body.center, color=route.color)
+
+    def _remember_landing(self):
+        # Keep long runs forgiving without writing the player's manual save.
+        if (self.boss_checkpoint or self.combat or self.map_index == self.secret_map_index
+                or not self.body.on_ground or self.body.x < (self.rest_stops.get(self.map_index, (0,))[0] + 96)*TILE):
+            return
+        cell = field_save.grounded_cell(self)
+        if cell:
+            self.rest_stops[self.map_index] = cell
+            self._popup("CHECKPOINT", self.body.center[0], self.body.y - 16, color=(125, 232, 245))
+
+    def _field_landing(self):
+        cell = self.rest_stops.get(self.map_index)
+        if cell and not self.boss_checkpoint:
+            return field_save.landing(self.tiles, self.entities, *cell)
+        return None
 
     @classmethod
     def new(cls, seed: str = "omega-fixture-1", content_paths: tuple[Path, ...] = ()) -> GameSim:
@@ -704,6 +819,7 @@ class GameSim:
             "bomb": (125, 207, 255),
             "convert": (158, 206, 106),
             "combat": (247, 118, 142),
+            "rebuttal": (125, 249, 255),
         }
         color = colors.get(kind, (200, 200, 210))
         count = {"sixteen-bit": 10, "high": 18, "ultra": 28}.get(self.fidelity, 10)
@@ -719,23 +835,104 @@ class GameSim:
                 }
             )
 
+    def _add_shake(self, magnitude: float, ticks: int) -> None:
+        if ticks <= 0 or magnitude <= 0:
+            return
+        self.shake_ticks = max(self.shake_ticks, int(ticks))
+        self.shake_magnitude = max(self.shake_magnitude, float(magnitude))
+
+    def shake_offset(self) -> tuple[int, int]:
+        """Return bounded, deterministic visual-only camera shake in logical px."""
+
+        if self.shake_ticks <= 0 or self.shake_magnitude <= 0:
+            return 0, 0
+        if self.settings.get("reducedMotion") or self.accessibility.reduced_motion:
+            return 0, 0
+        amp = min(4.0, self.shake_magnitude * min(1.0, self.shake_ticks / 8.0))
+        ox = round(math.sin(self.tick * 2.15) * amp)
+        oy = round(math.cos(self.tick * 2.85) * amp * 0.7)
+        return ox, oy
+
+    def _spawn_motion_particles(self, x: float, y: float, kind: str) -> None:
+        if self.settings.get("reducedMotion") or self.accessibility.reduced_motion:
+            return
+        if kind == "double-jump":
+            for vx, vy, color in (
+                (-1.6, 0.7, (125, 232, 245)),
+                (-0.6, 1.1, (224, 252, 255)),
+                (0.6, 1.1, (224, 252, 255)),
+                (1.6, 0.7, (125, 232, 245)),
+            ):
+                self.particles.append({"x": x, "y": y, "vx": vx, "vy": vy, "life": 12, "color": color})
+        elif kind == "land":
+            for vx in (-1.4, -0.5, 0.5, 1.4):
+                self.particles.append({"x": x, "y": y - 1, "vx": vx, "vy": -0.7, "life": 10, "color": (196, 206, 214)})
+        elif kind == "dash":
+            facing = self.body.facing if self.body else 1
+            for offset in (0, 1):
+                self.particles.append(
+                    {
+                        "x": x - facing * (4 + offset * 3),
+                        "y": y - 1 - offset * 2,
+                        "vx": -facing * (0.9 + offset * 0.5),
+                        "vy": -0.5 - offset * 0.3,
+                        "life": 9,
+                        "color": (125, 207, 255) if offset == 0 else (232, 212, 138),
+                    }
+                )
+        elif kind == "graze":
+            for vx, vy in ((-1.3, -1.2), (1.3, -1.2), (0.0, -1.8)):
+                self.particles.append({"x": x, "y": y, "vx": vx, "vy": vy, "life": 12, "color": (125, 249, 255)})
+
+    def _tick_kick_arcs(self) -> None:
+        if not self.kick_arcs:
+            return
+        live: list[dict[str, Any]] = []
+        for arc in self.kick_arcs:
+            arc["age"] = int(arc.get("age", 0)) + 1
+            if arc["age"] < int(arc.get("life", 8)):
+                live.append(arc)
+        self.kick_arcs = live
+
+    @property
+    def rank_points(self) -> int:
+        return (
+            max(0, self.score - self.chapter_start_score)
+            + max(0, self.penguins - self.chapter_start_penguins) * 150
+            + self.best_combo * 120
+            + self.rebuttals * 200
+            + self.close_calls * 60
+        )
+
+    def chapter_rank(self) -> tuple[str, str]:
+        """Deterministic arcade rank for the Chapter Complete summary."""
+        total = self.rank_points
+        if total >= 5500 and len(self.mastery_medals) >= 3:
+            return "S+", "FREE THINKER"
+        if total >= 5500 and len(self.mastery_medals) >= 2:
+            return "S", "COHERENTIST"
+        if total >= 3800:
+            return "A", "MAINTAINER"
+        if total >= 2200:
+            return "B", "CONTRIBUTOR"
+        return "C", "SURVIVOR"
+
+    @property
+    def mastery_medals(self) -> tuple[str, ...]:
+        return self.job.medals(self.rebuttals, self.close_calls)
+
     def _open_nearby_gates(self, x: int, y: int) -> None:
         if not self.tiles:
             return
-        height, width = len(self.tiles), len(self.tiles[0])
-        for gy in range(max(0, y - 3), min(height, y + 4)):
-            row = list(self.tiles[gy])
-            changed = False
-            for gx in range(max(0, x - 6), min(width, x + 7)):
-                if row[gx] == "G":
-                    row[gx] = "."
-                    changed = True
-            if changed:
-                self.tiles[gy] = "".join(row)
         for entity in self.entities:
-            if entity.kind == "gate":
-                entity.extra["open"] = True
-                entity.alive = False
+            if entity.kind != "gate" or abs(entity.x - x) > 6 or abs(entity.y - y) > 3:
+                continue
+            gx, gy = int(entity.x), int(entity.y)
+            row = self.tiles[gy]
+            if row[gx] == "G":
+                self.tiles[gy] = row[:gx] + "." + row[gx + 1:]
+            entity.extra["open"] = True
+            entity.alive = False
 
     def _tick_boss_gates(self) -> None:
         """Close each arena entrance only after David has fully entered it."""
@@ -751,11 +948,16 @@ class GameSim:
                 gate_right = (gate.x + 1) * TILE
                 if player_left <= gate_right:
                     continue
+                checkpoint = (self.map_index, str(gate.extra.get("boss") or ""))
+                if self.boss_checkpoint != checkpoint:
+                    self.boss_checkpoint = checkpoint
+                    self.messages.append("CHECKPOINT — retries resume at this arena.")
                 gate.extra["state"] = "closing"
                 gate.extra["closing_ticks"] = int(gate.extra.get("close_total") or 12)
                 for boss in self.entities:
                     if boss.kind == "boss" and boss.extra.get("boss") == gate.extra.get("boss"):
                         boss.extra["arena_ready"] = True
+                        self._start_opening(boss)
                 # David's full body has cleared the column, so collision can
                 # seal immediately while the heavy panel finishes its visible
                 # descent. A quick reversal cannot strand him outside.
@@ -779,9 +981,25 @@ class GameSim:
                     row[gx] = "G"
                     self.tiles[gy] = "".join(row)
             gate.extra["state"] = "closed"
-            self.messages.append("BOSS GATE SEALED.")
+            self.messages.append("BOSS GATE SEALED — checkpoint reached.")
             self.flash_ticks = max(self.flash_ticks, 5)
             self.flash_kind = "combat"
+
+    def _start_opening(self, boss: Entity) -> None:
+        boss.extra.update(opening_attack=True, countered=False, opening_length=2 if self.job.complete else 3)
+
+    def debate_ready(self, boss: Entity, *, manual: bool) -> bool:
+        assist = bool(self.settings.get("precisionAssist") or self.accessibility.precision_assist)
+        return arena.debate_ready(boss.extra, manual=manual, assist=assist)
+
+    def _counter_boss(self, boss_id: str) -> None:
+        for entity in self.entities:
+            if entity.kind == "boss" and entity.extra.get("boss") == boss_id and not entity.extra.get("countered"):
+                entity.extra["countered"] = True
+                if entity.extra.get("appeal"):
+                    return
+                self.messages.append(f"Objection sustained! Close in and press {self.prompt_binding('interact')} to debate.")
+                self._popup("OBJECTION!", entity.x * TILE, entity.y * TILE - 22, color=(158, 206, 106))
 
     def _boss_gate(self, boss: Entity) -> Entity | None:
         """Return the arena gate paired with ``boss``, if this map has one."""
@@ -806,15 +1024,24 @@ class GameSim:
             return True
         return bool(boss.extra.get("arena_ready")) and str(gate.extra.get("state") or "open") != "open"
 
+    def _boss_in_debate_range(self, boss: Entity) -> bool:
+        if self.body is None:
+            return False
+        player_x, player_y = self.body.center
+        return (
+            abs(boss.x * TILE + TILE / 2 - player_x) <= TILE * 3.2
+            and abs(boss.y * TILE + float(boss.extra.get("offset_y") or 0.0) - player_y) <= TILE * 5.5
+        )
+
     def _reset_boss_gate_for_checkpoint(self) -> None:
-        """Reopen the active arena and restore its generated gate column."""
+        """Reopen the arena and restart its unfinished boss encounter."""
 
         if not (0 <= self.map_index < len(self.chapter_map_entities)):
             return
         entities = self.chapter_map_entities[self.map_index]
         tiles = self.chapter_map_tiles[self.map_index]
         originals = self.chapter_map_originals[self.map_index]
-        for gate in entities:
+        for gate in tuple(entities):
             if gate.kind != "boss-gate":
                 continue
             gate.alive = True
@@ -829,16 +1056,73 @@ class GameSim:
             for boss in entities:
                 if boss.kind != "boss" or boss.extra.get("boss") != gate.extra.get("boss"):
                     continue
+                if boss.extra.get("boss") == "goliath" and self.goliath_stage != "surrendered":
+                    # A loss restarts the whole final encounter, including
+                    # its remote penguin and proxies, not only this stage.
+                    self.goliath_stage = "penguin"
+                    self.goliath_minions_defeated = 0
+                    entities[:] = [entity for entity in entities
+                                   if not entity.extra.get("goliath_minion")]
+                    self._configure_goliath_entity(boss, entities)
+                if not boss.extra.get("converted"):
+                    boss.extra["hp"] = float(boss.extra.get("max_hp") or BOSS_FIELD_HEALTH)
+                    boss.extra["field_damage"] = 0.0
+                boss.extra["phase"] = 0.0
+                boss.extra["phasing"] = False
+                boss.extra["ability_flash"] = 0
+                boss.extra["ability_count"] = 0
+                boss.extra.pop("heated", None)
+                boss.extra.pop("ability_windup", None)
+                boss.extra.pop("opening_attack", None)
+                boss.extra.pop("opening_length", None)
+                boss.extra.pop("countered", None)
+                boss.extra.pop("hit_react_until", None)
+                boss.extra.pop("defeat_settling", None)
                 boss.extra["arena_ready"] = False
                 boss.extra["in_combat"] = False
                 boss.extra["offset_x"] = 0.0
                 boss.extra["offset_y"] = 0.0
                 boss.extra["field_fight_ticks"] = 0
                 boss.extra["ability_cooldown"] = int(
-                    boss.extra.get("base_cooldown") or boss.extra.get("ability_cooldown") or 1
+                    boss.extra.get("base_cooldown")
+                    or BOSS_BEHAVIORS.get(str(boss.extra.get("boss")), ("", 90, ""))[1]
                 )
                 boss.x = float(boss.extra.get("home_x", boss.x))
                 boss.y = float(boss.extra.get("home_y", boss.y))
+
+    def _boss_checkpoint_body(self) -> Body | None:
+        """Find a supported approach in the current terrain, never saved coordinates.
+
+        The landing needs two clear cells of height and a stable floor. A small
+        local movement graph confirms a walk, slide, climb or jump into the
+        arena; edited walls cannot strand the player beside an unreachable gate.
+        """
+
+        if self.boss_checkpoint is None or self.boss_checkpoint[0] != self.map_index:
+            return None
+        gate = next((entity for entity in self.entities
+                     if entity.kind == "boss-gate"
+                     and entity.extra.get("boss") == self.boss_checkpoint[1]), None)
+        if gate is None:
+            return None
+        gx = int(gate.x)
+        floor = int(gate.extra.get("floor_y", gate.y))
+        left, right = max(0, gx - 11), min(len(self.tiles[0]), gx + 4)
+        top, bottom = max(0, floor - 8), min(len(self.tiles), floor + 8)
+        local = [row[left:right] for row in self.tiles[top:bottom]]
+        rows = sorted(range(max(1, floor - 6), min(len(self.tiles) - 1, floor + 7)),
+                      key=lambda y: (abs(y - floor), y))
+        for y in rows:
+            for x in range(gx - 4, max(0, gx - 10), -1):
+                if (self.tiles[y + 1][x] in "#=+"
+                        and self.tiles[y][x] in ".L"
+                        and self.tiles[y - 1][x] in ".L"
+                        and (gx + 1 - left, floor - top) in reachable_from(
+                            local, (x - left, y - top), network_pairs=False)):
+                    return Body(x=x * TILE + 3, y=(y + 1) * TILE - 18,
+                                vx=0.0, vy=0.0, on_ground=True, coyote=0,
+                                buffer=0, facing=1)
+        return None
 
     def _configure_goliath_entity(self, boss: Entity, entities: list[Entity]) -> None:
         """Apply the persisted final-encounter stage to a freshly built map."""
@@ -923,6 +1207,7 @@ class GameSim:
         """Replace the destroyed remote penguin with Goliath's ordinary form."""
 
         self.goliath_stage = "duel"
+        boss.extra.pop("heated", None)
         boss.extra["goliath_stage"] = "duel"
         boss.x = float(boss.extra.get("arena_x", boss.x))
         boss.y = float(boss.extra.get("arena_y", boss.y))
@@ -940,9 +1225,12 @@ class GameSim:
                 "base_cooldown": cooldown,
                 "offset_x": 0.0,
                 "offset_y": 0.0,
-                "field_fight_ticks": 70,
+                "field_fight_ticks": 0,
+                "ability_count": 0,
+                "field_damage": 0.0,
             }
         )
+        self._start_opening(boss)
         self.enemy_projectiles = [shot for shot in self.enemy_projectiles if shot.get("boss") != "goliath"]
         self.messages.append("REMOTE PENGUIN OFFLINE — Goliath leaves the control booth.")
         self.flash_ticks = 14
@@ -1072,6 +1360,7 @@ class GameSim:
                 continue
             self.score += bonus
             self.combo = min(9, self.combo + 1)
+            self.best_combo = max(self.best_combo, self.combo)
             self.combo_ticks = COMBO_WINDOW_TICKS
             self.combo_name = name
             self.messages.append(f"{name} · +{bonus:04d}")
@@ -1091,7 +1380,9 @@ class GameSim:
         y: float | None = None,
         combo_event: str = "",
     ) -> None:
+        prev_combo = self.combo
         self.combo = min(9, self.combo + 1)
+        self.best_combo = max(self.best_combo, self.combo)
         self.combo_ticks = COMBO_WINDOW_TICKS
         gained = points + max(0, self.combo - 1) * max(5, points // 10)
         self.score += gained
@@ -1101,6 +1392,10 @@ class GameSim:
             y = self.body.y if y is None else y
         score_x, score_y = float(x or 0), float(y or 0)
         self._popup(f"+{gained}", score_x, score_y)
+        if self.combo > prev_combo and self.combo in {3, 6, 9} and self.player_bs > 0:
+            cleared = min(4, self.player_bs)
+            self.player_bs -= cleared
+            self._popup(f"FLOW BS -{cleared}", score_x, score_y - 10, color=(125, 232, 245))
         if self.body is not None and (
             self.body.rushing or abs(self.body.vx) >= 3.2 or not self.body.on_ground
         ):
@@ -1111,6 +1406,8 @@ class GameSim:
         """Apply readable damage and feed the persistent player BS meter."""
 
         pressure = max(0, int(points))
+        if pressure:
+            self.note("damage")
         lost = min(pressure, self.score)
         self.score = max(0, self.score - lost)
         current_bs = max(0, min(MAX_BS, self.player_bs))
@@ -1175,6 +1472,8 @@ class GameSim:
                 continue
             if entity.extra.get("warden") or entity.extra.get("pit_trapped"):
                 continue
+            if entity.extra.get("variant") in DIRECTED_MOBS:
+                continue
             if int(entity.extra.get("knockback_ticks") or 0) > 0:
                 continue
             home = int(entity.extra.get("home", entity.x))
@@ -1203,19 +1502,34 @@ class GameSim:
         import math
 
         player_x, player_y = self.body.center
+        open_gate = next(
+            (other for other in self.entities if other.kind == "boss-gate" and other.extra.get("state") == "open"),
+            None,
+        )
         for entity in self.entities:
             if entity.kind != "enemy" or not entity.alive or entity.extra.get("converted"):
                 continue
+            if open_gate is not None and entity.x > open_gate.x and self.body.x < open_gate.x * TILE:
+                continue
+            if entity.extra.get("goliath_minion"):
+                arena_boss = next((other for other in self.entities
+                                   if other.kind == "boss" and other.extra.get("boss") == "goliath"), None)
+                if arena_boss is not None and not self._boss_arena_ready(arena_boss):
+                    continue
             if entity.extra.get("pit_trapped"):
                 entity.extra["offset_x"] = 0.0
                 entity.extra["offset_y"] = 0.0
                 continue
             if int(entity.extra.get("contact_grace") or 0) > 0:
                 entity.extra["contact_grace"] = int(entity.extra["contact_grace"]) - 1
+            if int(entity.extra.get("shield_flash") or 0) > 0:
+                entity.extra["shield_flash"] = int(entity.extra["shield_flash"]) - 1
             knockback_ticks = max(0, int(entity.extra.get("knockback_ticks") or 0) - 1)
             entity.extra["knockback_ticks"] = knockback_ticks
             offset_x = float(entity.extra.get("offset_x") or 0.0) * 0.62
             entity.extra["offset_x"] = 0.0 if abs(offset_x) < 0.2 else offset_x
+            if tick_mob(self, entity):
+                continue
             behavior = str(entity.extra.get("behavior") or "jump")
             phase = float(entity.extra.get("phase") or 0.0) + 0.11
             entity.extra["phase"] = phase
@@ -1234,6 +1548,7 @@ class GameSim:
                 dx, dy = player_x - ex, player_y - ey
                 distance = max(1.0, (dx * dx + dy * dy) ** 0.5)
                 if distance <= TILE * 12 and self._entity_in_viewport(entity):
+                    entity.extra["attack_facing"] = 1 if dx >= 0 else -1
                     speed = 2.2 if behavior == "shoot" else 2.65
                     self.enemy_projectiles.append(
                         {"x": ex, "y": ey, "vx": dx / distance * speed, "vy": dy / distance * speed, "life": 100}
@@ -1258,6 +1573,7 @@ class GameSim:
             entity.extra["field_fight_ticks"] = max(0, int(entity.extra.get("field_fight_ticks") or 0) - 1)
             if not self._boss_arena_ready(entity):
                 entity.extra["offset_y"] = 0.0
+                entity.extra.pop("ability_windup", None)
                 continue
             boss_id = str(entity.extra.get("boss") or CAMPAIGN_ROSTER[self.chapter_index].boss.id)
             default_behavior, default_cooldown, default_ability = BOSS_BEHAVIORS.get(
@@ -1267,6 +1583,8 @@ class GameSim:
             behavior = str(entity.extra.get("behavior") or default_behavior)
             base_cooldown = int(entity.extra.get("base_cooldown") or default_cooldown)
             ability = str(entity.extra.get("ability") or default_ability)
+            if boss_id == "package-bureaucrat" and ability == "forms":
+                ability = "rubber-stamp"  # Existing saved Bureaucrats use the new attack too.
             home_x = float(entity.extra.setdefault("home_x", entity.x))
             home_y = float(entity.extra.setdefault("home_y", entity.y))
             phase = float(entity.extra.get("phase") or 0.0) + 0.055
@@ -1300,13 +1618,34 @@ class GameSim:
                 entity.x = home_x - 3.2 + math.sin(phase * 0.9) * 3.0
                 entity.extra["offset_y"] = -8.0 + math.sin(phase * 1.8) * 9.0
 
-            cooldown = int(entity.extra.get("ability_cooldown") or base_cooldown) - 1
+            cooldown = int(entity.extra.get("ability_cooldown") or base_cooldown)
+            max_hp = float(entity.extra.get("max_hp") or BOSS_FIELD_HEALTH)
+            hp = float(entity.extra.get("hp") if "hp" in entity.extra else max_hp)
+            if not entity.extra.get("heated") and hp <= max_hp * 0.5 and hp > 0:
+                entity.extra["heated"] = True
+                boss_name = CAMPAIGN_ROSTER[self.chapter_index].boss.name
+                self.messages.append(f"{boss_name}: ESCALATION PROTOCOL!")
+                self._popup("ESCALATION!", entity.x * TILE + 8, home_y * TILE - 22, color=(255, 130, 96))
+                self._spawn_particles(int(entity.x), int(home_y), "combat")
+                self._add_shake(2.6, 8)
+                self.note("enemy-alert")
+            if entity.extra.get("opening_attack"):
+                cooldown = min(cooldown, BOSS_OPENING_COOLDOWN)
+            cooldown -= 1
             ex = entity.x * TILE + TILE / 2
             ey = home_y * TILE + TILE / 2 + float(entity.extra.get("offset_y") or 0.0) - 14.0
             dx, dy = player_x - ex, player_y - ey
             distance = max(1.0, (dx * dx + dy * dy) ** 0.5)
-            if cooldown <= 0 and distance <= TILE * 18:
+            if distance > TILE * 18:
+                cooldown = max(cooldown, BOSS_WINDUP_TICKS + 1)
+            windup = 0 < cooldown <= BOSS_WINDUP_TICKS
+            if windup and cooldown == BOSS_WINDUP_TICKS:
+                self.note("enemy-alert")
+            entity.extra["ability_windup"] = cooldown if windup else 0
+            if cooldown <= 0:
                 penalty = 70 if boss_id == "goliath" else 55
+                count = int(entity.extra.get("ability_count") or 0) + 1
+                index = arena.beat(entity.extra)
 
                 def emit(
                     sx: float,
@@ -1331,57 +1670,71 @@ class GameSim:
                         }
                     )
 
-                aimed_x, aimed_y = dx / distance, dy / distance
-                if ability == "forms":
-                    # Paperwork descends in a staggered filing row around the
-                    # player's projected position rather than behaving like a
-                    # renamed ordinary bullet.
-                    for index, offset in enumerate((-24.0, 0.0, 24.0)):
-                        emit(player_x + offset, player_y - 72.0 - index * 7.0, offset * -0.006, 2.45 + index * 0.15, life=74)
-                elif ability == "version-volley":
-                    for index in range(5):
-                        spread = (index - 2) * 0.18
-                        cos_a, sin_a = math.cos(spread), math.sin(spread)
-                        emit(ex, ey, (aimed_x * cos_a - aimed_y * sin_a) * 2.75, (aimed_x * sin_a + aimed_y * cos_a) * 2.75)
-                elif ability == "banner-wave":
-                    direction = -1.0 if player_x < ex else 1.0
-                    ground_y = self.body.feet[1] - 4.0
-                    emit(ex, ground_y, direction * 3.7, 0.0, life=100)
-                    emit(ex - direction * 10.0, ground_y - 7.0, direction * 3.25, 0.0, life=106)
-                elif ability == "lock-pulse":
-                    for index in range(8):
-                        angle = math.tau * index / 8.0 + phase * 0.15
-                        emit(ex, ey, math.cos(angle) * 2.35, math.sin(angle) * 2.35, life=105)
-                elif ability == "gravity-shard":
-                    for spread in (-0.20, 0.20):
-                        cos_a, sin_a = math.cos(spread), math.sin(spread)
-                        emit(ex, ey, (aimed_x * cos_a - aimed_y * sin_a) * 2.55, (aimed_x * sin_a + aimed_y * cos_a) * 2.55, life=150, homing=True)
-                elif ability == "malware-fish":
-                    # The remote penguin's launcher spits a low/center/high
-                    # spread, giving the first phase its own readable rhythm.
-                    for index, vertical in enumerate((-0.42, 0.0, 0.42)):
-                        emit(ex, ey - index * 3.0, aimed_x * 3.0, aimed_y * 2.0 + vertical, life=118)
-                else:  # Goliath's argument storm blankets a wide escape fan.
-                    for index in range(7):
-                        spread = (index - 3) * 0.19
-                        cos_a, sin_a = math.cos(spread), math.sin(spread)
-                        speed = 2.8 + (index % 2) * 0.45
-                        emit(ex, ey, (aimed_x * cos_a - aimed_y * sin_a) * speed, (aimed_x * sin_a + aimed_y * cos_a) * speed, life=135)
-                entity.extra["ability_flash"] = 16
-                entity.extra["ability_count"] = int(entity.extra.get("ability_count") or 0) + 1
-                self.messages.append(f"{CAMPAIGN_ROSTER[self.chapter_index].boss.name}: {ability.replace('-', ' ').upper()}!")
+                if ability == "rubber-stamp":
+                    # Alternating applications leave a safe pocket between the
+                    # two committed columns. A single stamp requires movement.
+                    top = max(12, player_y - 76)
+                    columns = arena.stamp_columns(player_x, self.body.vx, self.body.facing, index)
+                    if index == 1:
+                        # Never lead the second stamp outside the sealed room.
+                        gate = self._boss_gate(entity)
+                        left = (gate.x + 1) * TILE + 11 if gate else 11
+                        columns = (max(left, min(columns[0], (len(self.tiles[0]) - 1) * TILE - 11)),)
+                    launches = []
+                    for slot, column in enumerate(columns):
+                        landing = ray_end(self.tiles, (column, top), (column, top + 240))
+                        if landing[1] - top < 10:
+                            continue
+                        delay = slot * STAMP_THROW_GAP
+                        launches.append((column, delay))
+                        self.enemy_projectiles.append(dict(
+                            kind="stamp", style=ability, boss=boss_id, penalty=penalty, direct=index == 0,
+                            x=column, y=top, vx=0.0, vy=.5, gravity=.32,
+                            radius=10, warning=STAMP_WARNING_TICKS + delay, life=90, distance_left=400,
+                            ground_y=landing[1], age=0))
+                    facing = int(entity.extra["dir"])
+                    self.stamp_volley = StampVolley(self.tick, (ex + facing * 17, ey - 18),
+                                                    facing, tuple(launches))
+                else:
+                    arena.fire_pattern(emit, ability, index, (ex, ey), (player_x, player_y),
+                                       (home_y + 1) * TILE, phase)
+                entity.extra.update(ability_flash=16, ability_count=count)
+                entity.extra.pop("opening_attack", None)
+                if count <= entity.extra.get("opening_length", 1):
+                    wait = BOSS_OPENING_DODGE_TICKS
+                    if ability == "rubber-stamp":
+                        wait = BOSS_STAMP_DODGE_TICKS + (STAMP_THROW_GAP if index == 2 else 0)
+                    entity.extra["field_fight_ticks"] = max(wait, entity.extra["field_fight_ticks"])
+                pattern = arena.current_pattern(entity.extra)
+                callout = pattern.name if pattern else ability.replace("-", " ")
+                self.messages.append(f"{CAMPAIGN_ROSTER[self.chapter_index].boss.name}: {callout.upper()}!")
                 self.note("hit")
-                cooldown = base_cooldown
+                cooldown = (
+                    max(BOSS_WINDUP_TICKS + 12, round(base_cooldown * 0.82))
+                    if entity.extra.get("heated")
+                    else base_cooldown
+                )
+                # The finale's longer recovery belongs after the opening.
+                if count < entity.extra.get("opening_length", 0):
+                    cooldown = min(cooldown, 94 if ability == "rubber-stamp" else 84)
             entity.extra["ability_cooldown"] = cooldown
             entity.extra["ability_flash"] = max(0, int(entity.extra.get("ability_flash") or 0) - 1)
 
     def _tick_enemy_projectiles(self) -> None:
+        if self.stamp_impacts:
+            self.stamp_impacts[:] = [impact for impact in self.stamp_impacts
+                                     if self.tick - impact[2] < STAMP_IMPACT_TICKS]
         if self.body is None:
             self.enemy_projectiles = []
             return
         px, py = self.body.center
         live: list[dict[str, Any]] = []
         for shot in self.enemy_projectiles:
+            typed = tick_shot(self, shot)
+            if typed is not None:
+                if typed:
+                    live.append(shot)
+                continue
             initial_speed = math.hypot(float(shot["vx"]), float(shot["vy"]))
             shot.setdefault("distance_left", initial_speed * max(0, int(shot["life"])))
             if shot.get("homing"):
@@ -1422,7 +1775,11 @@ class GameSim:
             shot["x"] = next_x
             shot["y"] = next_y
             shot["life"] -= 1
-            if abs(float(shot["x"]) - px) < 7 and abs(float(shot["y"]) - py) < 10:
+            if segment_hits((old_x, old_y), (next_x, next_y), self.player_hitbox(), radius):
+                if self.hurt_ticks > 0:
+                    if shot["life"] > 0 and float(shot["distance_left"]) > 0.0:
+                        live.append(shot)
+                    continue
                 direction = 1 if float(shot["vx"]) >= 0 else -1
                 self.body = replace(self.body, vx=direction * 2.6, vy=min(self.body.vy, -2.2))
                 style = str(shot.get("style") or "talking-point")
@@ -1430,10 +1787,59 @@ class GameSim:
                 self._penalize_score(int(shot.get("penalty") or 40), f"{style.replace('-', ' ')} impact")
                 self.flash_ticks = 5
                 self.flash_kind = "combat"
+                self.hurt_ticks = 26
+                self._add_shake(3.0, 9)
                 continue
+            self._check_close_call(shot)
             if shot["life"] > 0 and float(shot["distance_left"]) > 0.0:
                 live.append(shot)
         self.enemy_projectiles = live
+
+    def _check_close_call(self, shot: dict[str, Any]) -> bool:
+        """Reward active movement/jumping/sliding narrowly past incoming fire."""
+
+        if (
+            self.scene != "action"
+            or self.combat is not None
+            or self.body is None
+            or self.hurt_ticks > 0
+            or shot.get("grazed")
+            or shot.get("kind") == "beam"
+            or int(shot.get("warning") or 0) > 0
+        ):
+            return False
+        if abs(self.body.vx) <= 0.4 and self.body.on_ground and not self.body.sliding:
+            return False
+        box = self.player_hitbox()
+        sx, sy = float(shot.get("x", 0.0)), float(shot.get("y", 0.0))
+        radius = float(shot.get("radius") or 2.5)
+        # Only reward a shot once it has cleared the player. A near edge
+        # on the way in can still be a direct hit on the very next tick.
+        vx, vy = float(shot.get("vx", 0)), float(shot.get("vy", 0))
+        dx = sx - max(box.x, min(sx, box.x + box.width))
+        dy = sy - max(box.y, min(sy, box.y + box.height))
+        if dx * vx + dy * vy <= 0:
+            return False
+        margin = radius + 11.0
+        if not (
+            box.x - margin <= sx <= box.x + box.width + margin
+            and box.y - margin <= sy <= box.y + box.height + margin
+        ):
+            return False
+        if (
+            box.x - radius <= sx <= box.x + box.width + radius
+            and box.y - radius <= sy <= box.y + box.height + radius
+        ):
+            return False
+        shot["grazed"] = True
+        self.close_calls += 1
+        if self.player_bs > 0:
+            self.player_bs = max(0, self.player_bs - 2)
+        self._award_score(50, "close call", x=self.body.center[0], y=self.body.y - 6, combo_event="momentum")
+        self._popup("CLOSE CALL!", self.body.center[0], self.body.y - 14, color=(125, 249, 255))
+        self._spawn_motion_particles(self.body.center[0], self.body.center[1], "graze")
+        self.note("ui")
+        return True
 
     def _entity_in_viewport(self, entity: Entity) -> bool:
         """True when any of an actor's tile-sized anchor is currently visible."""
@@ -1459,6 +1865,8 @@ class GameSim:
                 elif cell == "E":
                     motifs = tuple(chapter.get("enemyMotifs") or ENEMY_MOTIFS[index % len(ENEMY_MOTIFS)])
                     variant = motifs[(x + y) % len(motifs)]
+                    variant = next((spawn["variant"] for spawn in chapter.get("enemySpawns", ())
+                                    if spawn["x"] == x and spawn["y"] == y), variant)
                     behavior, hp = ENEMY_BEHAVIORS[variant]
                     entities.append(
                         Entity(
@@ -1478,7 +1886,10 @@ class GameSim:
                         item = authored_pool[(x + y + index * 2) % len(authored_pool)]
                     else:
                         item = COMMON_ITEMS[(x + y + index * 2) % len(COMMON_ITEMS)]
-                    entities.append(Entity("item", x, y, extra={"item": item}))
+                    extra = {"item": item}
+                    if x >= 2 and row[x - 2:x] == "WG":
+                        extra["vault"] = True
+                    entities.append(Entity("item", x, y, extra=extra))
                 elif cell == "B":
                     payload = ("penguin", "empty", "bomb", "boost")[(x + y) % 4]
                     entities.append(Entity("block", x, y, extra={"hits": 0, "payload": payload}))
@@ -1510,11 +1921,12 @@ class GameSim:
                             "enemy",
                             x,
                             y,
-                            extra={"hp": 4, "max_hp": 4, "variant": "lint-launcher", "behavior": "shoot", "home": x, "warden": True},
+                            extra={"hp": 4, "max_hp": 4, "variant": "warden", "behavior": "shoot", "home": x, "warden": True},
                         )
                     )
                 elif cell == "G":
-                    entities.append(Entity("gate", x, y, extra={"open": False}))
+                    lock = x > 0 and y + 1 < len(tiles) and tiles[y + 1][x - 1:x + 2] == "WGC"
+                    entities.append(Entity("gate", x, y, extra={"open": False, "lock": lock}))
         boss = next((entity for entity in entities if entity.kind == "boss"), None)
         if boss is not None:
             # The procedural grammar reserves a twenty-tile boss arena. Its
@@ -1572,10 +1984,22 @@ class GameSim:
             entities.append(Entity("tilt-platform", float(spec["x"]), float(spec["y"]), extra=dict(spec)))
         for spec in map_spec.get("movingPlatforms", chapter.get("movingPlatforms") or ()):
             extra = dict(spec)
-            extra.update({"base_x": float(spec["x"]), "base_y": float(spec["y"]), "prev_x": float(spec["x"]), "prev_y": float(spec["y"])})
-            entities.append(Entity("moving-platform", float(spec["x"]), float(spec["y"]), extra=extra))
+            start_y = float(spec["restY"]) if spec.get("motion") == "hoist" else float(spec["y"])
+            extra.update({
+                "base_x": float(spec["x"]),
+                "base_y": start_y,
+                "prev_x": float(spec["x"]),
+                "prev_y": start_y,
+            })
+            entities.append(Entity("moving-platform", float(spec["x"]), start_y, extra=extra))
         for spec in map_spec.get("windColumns", chapter.get("windColumns") or ()):
             entities.append(Entity("wind-column", float(spec["x"]), float(spec["y"]), extra=dict(spec)))
+        if self.world is not None and chapter.get("chapterId") in {spec.id for spec in CAMPAIGN_ROSTER}:
+            for kind, x, y, extra in challenge_specs(tiles, chapter_id=str(chapter.get("chapterId") or "")):
+                if not any(entity.kind in {"moving-platform", "tilt-platform", "wind-column"}
+                           and entity.x - 3 <= x <= entity.x + entity.extra.get("width", 1) + 2
+                           and abs(entity.y - y) <= 3 for entity in entities):
+                    entities.append(Entity(kind, x, y, extra=extra))
         return entities
 
     @property
@@ -1752,7 +2176,6 @@ class GameSim:
         if 0 <= self.secret_map_index < len(self.chapter_map_tiles):
             return self.secret_map_index
         spec = self._cow_level_spec()
-        spec["tiles"], spec["upperTraversal"] = add_skyway(list(spec["tiles"]), self.world.identity.seed + ":cow", "cow", pad=False)
         # An optional workshop shelf by the far exit keeps the cannon's
         # launch lane clear while giving this independently mounted map access.
         rows = list(spec["tiles"])
@@ -1760,7 +2183,9 @@ class GameSim:
         for x in range(ex - 2, ex + 3):
             rows[ey + 1] = rows[ey + 1][:x] + "=" + rows[ey + 1][x + 1:]
         rows[ey] = rows[ey][:ex] + "O" + rows[ey][ex + 1:]
-        spec["tiles"] = rows
+        construction = bool(self.chapter_map_upper and self.chapter_map_upper[0].get("mode") == "construction")
+        spec["tiles"], spec["upperTraversal"] = add_skyway(rows, self.world.identity.seed + ":cow", "cow",
+                                                         pad=False, construction=construction)
         tiles = list(spec["tiles"])
         entities = self._entities_for_map(tiles, self.chapter, spec, self.chapter_index)
         floor = COW_LEVEL_FLOOR
@@ -1893,11 +2318,16 @@ class GameSim:
         self.player_bs = 0
         self._activate_map(target, reset_body=True)
         self.scene = "action"
+        self.secret_visit += 1
+        self.cow_reveal_ticks = COW_REVEAL_TICKS
+        self.note("cow-reveal")
         self.messages.append("THE COW LEVEL · Every animal is one good interaction away from joining you.")
         self.flash_ticks = 12
         self.flash_kind = "convert"
 
     def _leave_secret_level(self) -> None:
+        self.cow_reveal_ticks = 0
+        self.note("portal")
         target = max(0, min(self.secret_return_map, self.secret_map_index - 1))
         return_x, return_y = self.secret_return_position
         # Followers must be instantiated only after the return body has been
@@ -1922,7 +2352,6 @@ class GameSim:
                 self._leave_secret_level()
             else:
                 self._enter_secret_level()
-            self.note("ui")
             return True
         return False
 
@@ -1969,6 +2398,20 @@ class GameSim:
     def _snap_camera(self) -> None:
         self.cam_x, self.cam_y = self.camera_target()
 
+    def _tick_camera(self) -> None:
+        """Advance once per simulation frame, independent of drawing/pausing."""
+        if self.body is None or not self.tiles:
+            return
+        if self.scene in {"installer", "prologue", "stage-map", "appeal", "chapter-credits", "oligarchy", "ending", "credits"}:
+            return
+        if self.scene == "network" and self.network_protocol != "skyway":
+            return
+        if self.scene == "level-intro" and self.level_intro_ticks < LEVEL_INTRO_WORLD_REVEAL_TICK:
+            return
+        target_x, target_y = self.camera_target()
+        self.cam_x += (target_x - self.cam_x) * 0.14
+        self.cam_y += (target_y - self.cam_y) * 0.14
+
     def _activate_map(
         self,
         index: int,
@@ -1983,9 +2426,14 @@ class GameSim:
         self.cannon_launch_active = False
         self.cannon_launch_ticks = 0
         self.cannon_angle = CANNON_DEFAULT_ANGLE
+        self.hurt_ticks = 0
+        self.shake_ticks = 0
+        self.shake_magnitude = 0.0
+        self.kick_arcs = []
         if self.chapter_map_entities and self.entities:
             self.entities[:] = [entity for entity in self.entities if not entity.extra.get("companion")]
         self.map_index = max(0, min(index, len(self.chapter_map_tiles) - 1))
+        self.job.hint = ""
         self.tiles = self.chapter_map_tiles[self.map_index]
         self.original_tiles = self.chapter_map_originals[self.map_index]
         self.entities = self.chapter_map_entities[self.map_index]
@@ -2013,9 +2461,110 @@ class GameSim:
             self._spawn_persistent_companions()
         self._snap_camera()
 
+    @property
+    def job_brief(self):
+        return LEGACY_JOB if self.job.legacy else JOBS[self.chapter_index]
+
+    def _install_job(self, plan: dict) -> None:
+        if self.chapter_index in (1, 2, 4) and len(plan.get("nodes", ())) < 2:
+            self.job.legacy = True
+            return
+        for i, node in enumerate(plan.get("nodes", ())):
+            entities = self.chapter_map_entities[node["map"]]
+            entities.append(Entity("job-node", node["x"], node["y"], extra={
+                "node": node["kind"], "mark": str(i), "ladder": node["ladder"],
+            }))
+        for pair in plan.get("guards", ()):
+            entities = self.chapter_map_entities[pair["map"]]
+            x, y = pair["x"], pair["y"]
+            for n, variant in enumerate(FORMATIONS[self.chapter_index]):
+                behavior, hp = ENEMY_BEHAVIORS[variant]
+                home = x + 3 * n
+                entities.append(Entity("enemy", home, y - 2 * n, extra={
+                    "hp": hp, "max_hp": hp, "variant": variant, "behavior": behavior,
+                    "home": home, "home_x": home, "home_y": y, "dir": -1,
+                    "formation": True, "cooldown": 30 + 35 * n,
+                }))
+            if pair["belt"] and not any(
+                e.kind in {"conveyor-deck", "pulse-trap"} and abs(e.x - x) < 7 for e in entities
+            ):
+                entities.append(Entity("conveyor-deck", x - 3, y + 1,
+                                       extra={"width": 4, "dir": -1, "speed": CONVEYOR_SPEED}))
+
+    @staticmethod
+    def _apply_switch(entities: list[Entity]) -> None:
+        for entity in entities:
+            if entity.kind == "conveyor-deck":
+                entity.extra["dir"] = 1
+            elif entity.kind == "spark-emitter":
+                entity.extra["bypassed"] = True
+                entity.alive = False
+
+    def _visit_job_node(self, entity: Entity, inp: InputState, assist: bool) -> None:
+        node, mark = entity.extra["node"], entity.extra["mark"]
+        if self.job.complete or mark in self.job.marks:
+            return
+        dx = (entity.x + .5) * TILE - self.body.center[0]
+        dy = (entity.y + .5) * TILE - self.body.center[1]
+        if abs(dx) < 5 * TILE and node != "flag":
+            self.job.hint = {"package": "Amber package above", "switch": "Kick the blue switch",
+                             "clock": "Hold UP to race"}[node]
+        if node == "switch":
+            if not (inp.action_pressed and abs(dy) <= 14 and -8 <= dx * self.body.facing <= 30):
+                return
+            self._apply_switch(self.entities)
+            self._popup("LINK UP", *self.body.center)
+        elif not self._entity_overlaps_player(entity, full_sprite=False):
+            return
+        elif node == "clock":
+            if inp.up and not self.job.timer:
+                self.job.timer = RACE_TICKS * (2 if assist else 1)
+                self.note("ui")
+            return
+        elif node == "flag" and not self.job.timer:
+            return
+        self.job.marks.add(mark)
+        self.job.hint = ""
+        self.job.timer = 0
+        self.job.banner = 125
+        self.note("collect")
+        self._spawn_particles(int(entity.x), int(entity.y), "collect")
+
+    def _check_job(self) -> None:
+        if self.job.complete or self.map_index == self.secret_map_index:
+            return
+        if self.chapter_index == 3:
+            before = len(self.job.marks)
+            self.job.glass_landing(self.tiles, self.body)
+            if len(self.job.marks) > before:
+                self.job.banner = 125
+                self.note("collect")
+        brief = self.job_brief
+        if self.job.count(self.chapter_index, self.rebuttals) < brief.goal:
+            return
+        self.job.complete = True
+        self.job.banner = 210
+        for boss in self.entities:
+            if boss.kind == "boss" and boss.extra.get("opening_length"):
+                boss.extra["opening_length"] = 2
+        self._award_score(500, brief.title, x=self.body.center[0], y=self.body.y - 10)
+        self.messages.append(brief.payoff)
+        self.note("convert")
+
     def _load_chapter(self, index: int) -> None:
         assert self.world is not None
+        # The HUD carries campaign totals. The grade belongs to just this chapter.
+        self.job = JobProgress(banner=210)
+        self.chapter_start_score = self.score
+        self.chapter_start_penguins = self.penguins
+        self.best_combo = self.close_calls = self.rebuttals = 0
+        self.combo = self.combo_ticks = 0
+        self.combo_events = {}
+        self.combo_name = ""
+        self.cow_reveal_ticks = 0
         self.chapter_index = index
+        self.rest_stops.clear()
+        self.boss_checkpoint = None
         self.player_bs = 0
         self.post_boss = False
         self.post_boss_ticks = 0
@@ -2030,6 +2579,13 @@ class GameSim:
             self._entities_for_map(self.chapter_map_tiles[map_index], chapter, spec, index)
             for map_index, spec in enumerate(map_specs)
         ]
+        self._install_job(chapter.get("sideJob") or {})
+        if self.season:
+            for offset, (m, x, y) in enumerate(self.season.pair(index, self.world.identity.difficulty)):
+                slot = index * 2 + offset
+                if (slot not in self.souvenirs and m < len(map_specs)
+                        and y < len(self.chapter_map_tiles[m]) and x < len(self.chapter_map_tiles[m][y])):
+                    self.chapter_map_entities[m].append(Entity("souvenir", x, y, extra={"slot": slot}))
         for map_index, upper in enumerate(self.chapter_map_upper):
             for lift in upper.get("lifts", []):
                 self.chapter_map_entities[map_index].extend(self._skyway_lift_pair(lift))
@@ -2042,10 +2598,15 @@ class GameSim:
         self.body = None
         self.entities = []
         self._activate_map(0, reset_body=True)
+        self._reset_corruption_front()
         if len(self.omega_letters) == len(OMEGA_LETTERS):
             self._spawn_omega_door()
         self.editing = False
         self.edit_ops = []
+        self.edit_redo = []
+        self.edit_forecast_job = None
+        self.edit_preparation_job = self.edit_preparation_result = self.edit_seal_job = None
+        self._edit_effective_cache = None
         self.edit_player_ghost = None
         self.edit_reward = None
         self.edit_baseline_reachable = set()
@@ -2054,9 +2615,15 @@ class GameSim:
         self.edit_goal_ready = False
         self.combat = None
         self.projectiles = []
+        self.bomb_bursts.clear()
         self.enemy_projectiles = []
+        self.stamp_volley = None
+        self.stamp_impacts.clear()
         self.attack_timer = 0
         self.action_reset_ticks = 0
+        # Preloaded alpha bounds are assembled during scene setup, never on
+        # the first projectile impact or when switching poses during combat.
+        self.player_hitbox()
         self.battle_queue = []
         self.battle_delay_ticks = 0
         self.battle_actor = ""
@@ -2088,7 +2655,7 @@ class GameSim:
     def dev_warp(self, target: str) -> str:
         """Warp to a deterministic chapter landmark for rapid playtesting.
 
-        Grammar: ``[chapter-id:]start|boss|boss-15|edit|portal|pit|cow|stage-map|prologue|map-N``. A chapter
+        Grammar: ``[chapter-id:]start|boss|boss-15|edit|hoist|portal|pit|corruption|corruption-boss|cow|stage-map|prologue|map-N``. A chapter
         id on its own means that chapter's start. This deliberately operates
         on generated maps and entities rather than hardcoded coordinates.
         """
@@ -2147,21 +2714,22 @@ class GameSim:
         if landmark.startswith("map-"):
             map_index = max(0, min(len(self.chapter_map_tiles) - 1, int(landmark[4:]) - 1))
             landmark = "start"
-        elif landmark in {"boss", "boss-15"}:
-            wanted = "boss-gate" if landmark == "boss" else "boss"
+        elif landmark in {"boss", "boss-15", "corruption-boss"}:
+            wanted = "boss" if landmark == "boss-15" else "boss-gate"
             for i, entities in enumerate(self.chapter_map_entities):
                 target_entity = next((entity for entity in entities if entity.kind == wanted), None)
                 if target_entity is not None:
                     map_index = i
                     break
-        elif landmark in {"edit", "portal"}:
-            wanted = "logo" if landmark == "edit" else "network"
+        elif landmark in {"edit", "portal", "hoist"}:
+            wanted = {"edit": "logo", "portal": "network", "hoist": "moving-platform"}[landmark]
             for i, entities in enumerate(self.chapter_map_entities):
-                target_entity = next((entity for entity in entities if entity.kind == wanted and entity.alive), None)
+                target_entity = next((entity for entity in entities if entity.kind == wanted and entity.alive
+                                      and (landmark != "hoist" or entity.extra.get("motion") == "hoist")), None)
                 if target_entity is not None:
                     map_index = i
                     break
-        elif landmark == "pit":
+        elif landmark in {"pit", "corruption"}:
             for i, tiles in enumerate(self.chapter_map_tiles):
                 pit_cell = next(
                     ((x, y) for y, row in enumerate(tiles) for x, cell in enumerate(row) if cell == "M"),
@@ -2178,7 +2746,7 @@ class GameSim:
         self._activate_map(map_index, reset_body=True)
         assert self.body is not None
         if target_entity is not None:
-            if landmark == "boss":
+            if landmark in {"boss", "corruption-boss"}:
                 target_entity.extra["state"] = "open"
                 target_entity.extra["closing_ticks"] = 0
                 for gx, gy in target_entity.extra.get("cells") or ():
@@ -2190,10 +2758,13 @@ class GameSim:
                 tx = max(1.0, target_entity.x - 2.0)
             elif landmark == "boss-15":
                 tx = max(1.0, float(target_entity.extra.get("arena_x", target_entity.x)) - 15.0)
+            elif landmark == "hoist":
+                tx = target_entity.x - 3.0
             else:
                 direction = int(target_entity.extra.get("direction") or 1)
                 tx = target_entity.x - direction * 1.5
-            ty = float(target_entity.extra.get("floor_y", target_entity.y))
+            ty = float(target_entity.extra["restY"] if landmark == "hoist"
+                       else target_entity.extra.get("floor_y", target_entity.y))
             self.body = replace(
                 self.body,
                 x=tx * TILE + (TILE - self.body.width) / 2,
@@ -2217,6 +2788,22 @@ class GameSim:
                 vy=0.0,
                 on_ground=False,
             )
+            if landmark == "corruption":
+                if self.active_corruption_front is None:
+                    raise ValueError("The advancing corruption prototype is in Chapter 1.")
+                self.body = replace(self.body, x=(px - 2) * TILE + 3,
+                                    y=py * TILE - self.body.height, on_ground=True)
+                self.corruption_front.x = self.body.x - 64
+                self.corruption_front.elapsed = GRACE_TICKS + 1
+        if landmark == "corruption-boss":
+            if self.active_corruption_front is None:
+                raise ValueError("The advancing corruption prototype is in Chapter 1.")
+            # Start inside the arena so an approach guard cannot intercept
+            # this boss-pressure review with an unrelated turn-based encounter.
+            self.body = replace(self.body, x=(target_entity.x + 1) * TILE + 1)
+            self._tick_boss_gates()
+            self.corruption_front.x = self.body.x - 64
+            self.corruption_front.elapsed = GRACE_TICKS + 1
         self._snap_camera()
         self.developer_mode = True
         result = f"{chapter_ids[chapter_index]}:{landmark}:map-{map_index + 1}"
@@ -2267,7 +2854,8 @@ class GameSim:
             unlocked.add(4)
         if 4 in completed:
             unlocked.add(5)
-        return tuple(index for index in range(len(CAMPAIGN_ROSTER)) if index in unlocked)
+        size = len(self.world.chapters) if self.world is not None else len(CAMPAIGN_ROSTER)
+        return tuple(index for index in range(size) if index in unlocked)
 
     def _preferred_stage_cursor(self, preferred: int) -> int:
         unlocked = self.unlocked_stage_indices()
@@ -2299,13 +2887,32 @@ class GameSim:
         return copy.format(character_name=self.character_name)
 
     def step(self, inp: InputState, *, frame_seconds: float = 1 / 60) -> None:
+        self._step_state(inp, frame_seconds=frame_seconds)
+        if self.scene == "action":
+            latest = self.messages[-1] if self.messages else ""
+            if latest != self.last_dispatch:
+                self.last_dispatch, self.dispatch_ticks = latest, 150
+            elif self.dispatch_ticks:
+                self.dispatch_ticks -= 1
+        self._tick_camera()
+
+    def _step_state(self, inp: InputState, *, frame_seconds: float = 1 / 60) -> None:
         self.tick += 1
+        if self.save_notice_ticks:
+            self.save_notice_ticks -= 1
         if self.audio_caption_ticks > 0:
             self.audio_caption_ticks -= 1
             if self.audio_caption_ticks == 0:
                 self.audio_caption = ""
+        if self.scene == "appeal":
+            self.appeal.step(self, inp)
+            return
         self._tick_floaters()
         self._tick_score_combo()
+        if self.shake_ticks > 0:
+            self.shake_ticks -= 1
+            if self.shake_ticks == 0:
+                self.shake_magnitude = 0.0
         if inp.pause and self.scene not in {
             "installer",
             "prologue",
@@ -2402,6 +3009,46 @@ class GameSim:
         return bool(inp.jump_pressed or inp.action_pressed or inp.interact)
 
     def _step_installer(self, inp: InputState) -> None:
+        if self.installer.step == "greeter":
+            if self.load_slots:
+                if inp.pause:
+                    self.load_slots.clear()
+                    self.save_notice_ticks = 0
+                elif inp.up_pressed or inp.down_pressed:
+                    self.load_cursor = (self.load_cursor + (1 if inp.down_pressed else -1)) % len(self.load_slots)
+                elif self._installer_confirm(inp) or inp.turn_pressed:
+                    self.load_from_disk(slot=self.load_slots[self.load_cursor][1])
+                else:
+                    return
+                self.note("ui")
+                return
+            if inp.turn_pressed:
+                choices = [("Regular campaign", self._save_slot())]
+                if self.save_path is None:
+                    choices.extend((r.name + "  /  " + r.title, user_data_dir() / f"{r.seed}.json")
+                                   for r in seasons.ROUTES)
+                slots = [entry for entry in choices if slot_exists(entry[1])]
+                if len(slots) > 1:
+                    self.load_slots, self.load_cursor = slots, 0
+                    self.save_notice_ticks = 0
+                    self.note("ui")
+                else:
+                    self.load_from_disk(slot=slots[0][1] if slots else None)
+                return
+            if inp.left_pressed or inp.right_pressed:
+                routes = seasons.ROUTES
+                current = routes.index(self.calendar) if self.calendar else (-1 if inp.right_pressed else 0)
+                self.calendar = routes[(current + (1 if inp.right_pressed else -1)) % len(routes)]
+                self.note("ui")
+                return
+            if inp.item:
+                if self.calendar is None:
+                    self.calendar = seasons.ROUTES[0]
+                else:
+                    self.installer.set_choice(seed=self.calendar.seed)
+                    self.installer.next_step()
+                self.note("ui")
+                return
         self.installer.preload_characters()
         gum = self.installer.gum_page() is not None
         if gum and (inp.up_pressed or inp.down_pressed):
@@ -2436,7 +3083,7 @@ class GameSim:
             return
         if confirm:
             self.installer.next_step()
-            self.note("ui")
+            self.note("ui-confirm")
 
     def _step_prologue(self, inp: InputState) -> None:
         """Type, complete, and advance beats while supporting hold-to-skip."""
@@ -2497,11 +3144,14 @@ class GameSim:
             "cache-gremlin": "echo",
             "packet-wasp": "compat-shim",
             "lint-launcher": "provenance-pass",
+            "warden": "gate-key",
             "garden-glitch": "gate-key",
             "void-orbiter": "fork-future",
             "justice-signaler": "faction-truce",
             "detractabot": "reclaim",
             "consensus-crier": "reclaim",
+            "firewall-sentinel": "firewall-shell",
+            "linker-drone": "compat-shim",
             "cow": "herd-instinct",
             "llama": "high-ground",
         }.get(variant)
@@ -2525,7 +3175,8 @@ class GameSim:
     def _knockback_side_enemy(self, entity: Entity, direction: int) -> bool:
         """Move a non-boss minion one safe tile and ease the visual impact."""
 
-        if entity.kind != "enemy" or entity.extra.get("converted") or not direction or not self.tiles:
+        if (entity.kind != "enemy" or entity.extra.get("converted") or entity.extra.get("warden")
+                or not direction or not self.tiles):
             return False
         x = int(round(entity.x))
         y = int(round(entity.y))
@@ -2542,6 +3193,23 @@ class GameSim:
         entity.extra["contact_grace"] = 10
         return True
 
+    def _is_tethered(self, entity: Entity) -> bool:
+        """Return whether an active Linker Drone is currently shielding this foe."""
+        if entity.kind != "enemy" or entity.extra.get("variant") == "linker-drone":
+            return False
+        try:
+            idx = self.entities.index(entity)
+        except ValueError:
+            return False
+        return any(
+            other.kind == "enemy"
+            and other.alive
+            and not other.extra.get("converted")
+            and other.extra.get("variant") == "linker-drone"
+            and int(other.extra.get("tether_target", -1)) == idx
+            for other in self.entities
+        )
+
     def _damage_side_enemy(
         self,
         entity: Entity,
@@ -2549,19 +3217,30 @@ class GameSim:
         *,
         item: str = "",
         knockback: int = 0,
+        pierce_shield: bool = False,
+        source_x: float | None = None,
     ) -> bool:
         if entity.kind == "boss":
             if not entity.alive or entity.extra.get("converted"):
                 return False
+            if entity.extra.get("appeal"):
+                if not entity.extra.get("counter_open"):
+                    return False
+                entity.extra.update(kick_landed=True, hit_react_until=self.tick + 7)
+                self._spawn_particles(int(entity.x), int(entity.y), "combat")
+                return True
             max_hp = float(entity.extra.setdefault("max_hp", entity.extra.get("hp") or BOSS_FIELD_HEALTH))
             hp = max(0.0, float(entity.extra.get("hp") or max_hp) - float(power))
             entity.extra["hp"] = hp
             entity.extra["field_damage"] = max_hp - hp
+            if hp <= max_hp / 2:
+                self.job.boss_pressure = True
             # A deliberate hit grants enough grace to keep chaining kicks or
             # throws in the field. Stop attacking and ordinary body contact
             # can still transition into the RPG encounter with this pressure
             # carried forward.
             entity.extra["field_fight_ticks"] = 50
+            entity.extra["hit_react_until"] = self.tick + 7
             self._spawn_particles(int(entity.x), int(entity.y), "bomb" if item else "combat")
             if hp <= 0:
                 boss_spec = CAMPAIGN_ROSTER[self.chapter_index].boss
@@ -2601,11 +3280,28 @@ class GameSim:
         if entity.extra.get("instant_convert"):
             self._convert_side_enemy(entity, points=450)
             return True
+        if variant == "firewall-sentinel" and not pierce_shield and item != "logic-bomb":
+            shield_dir = int(entity.extra.get("dir") or -1)
+            ex = entity.x * TILE + TILE / 2
+            attacker_x = source_x if source_x is not None else (self.body.center[0] if self.body is not None else ex)
+            from_front = (attacker_x - ex) * shield_dir > 2.0
+            above = self.body is not None and source_x is None and self.body.feet[1] < entity.y * TILE
+            if from_front and not above:
+                entity.extra["shield_flash"] = 10
+                self._spawn_particles(entity.x, entity.y, "bomb")
+                self._popup("SHIELDED!", ex, entity.y * TILE - 10, color=(255, 196, 92))
+                self.messages.append("Firewall Sentinel blocks frontal hits! Flank, parry, or lob a Logic Bomb.")
+                self.note("hit")
+                return False
+        if self._is_tethered(entity):
+            power = max(0.5, float(power) * 0.5)
+            self._popup("LINKED!", entity.x * TILE + 8, entity.y * TILE - 10, color=(125, 249, 255))
         fallback_hp = ENEMY_BEHAVIORS.get(variant, ("jump", 2))[1]
         max_hp = float(entity.extra.setdefault("max_hp", entity.extra.get("hp") or fallback_hp))
         hp = float(entity.extra.get("hp") or max_hp) - float(power)
         entity.extra["hp"] = hp
         entity.extra["field_damage"] = max(0.0, max_hp - hp)
+        entity.extra["hit_react_until"] = self.tick + 9
         if knockback:
             self._knockback_side_enemy(entity, knockback)
         self._spawn_particles(entity.x, entity.y, "bomb" if item else "combat")
@@ -2638,7 +3334,7 @@ class GameSim:
             pressure,
         )
 
-    def _nearest_side_target(self, x: float, y: float, radius: float) -> Entity | None:
+    def _side_targets(self, x: float, y: float, radius: float, *, limit: int = 1) -> list[Entity]:
         choices = []
         for entity in self.entities:
             if (
@@ -2655,7 +3351,12 @@ class GameSim:
             dist = abs(ex - x) + abs(ey - y) * 0.6
             if dist <= radius:
                 choices.append((dist, entity))
-        return min(choices, key=lambda pair: pair[0])[1] if choices else None
+        choices.sort(key=lambda pair: pair[0])
+        return [entity for _, entity in choices[: max(1, limit)]]
+
+    def _nearest_side_target(self, x: float, y: float, radius: float) -> Entity | None:
+        found = self._side_targets(x, y, radius, limit=1)
+        return found[0] if found else None
 
     def _use_side_item(self) -> None:
         if self.body is None or not self.inventory:
@@ -2680,7 +3381,7 @@ class GameSim:
             self.note("collect")
             return
         speed = {
-            "logic-bomb": 4.8,
+            "logic-bomb": 4.0,
             "patch-cable": 5.6,
             "manifest": 3.6,
             "penguin-flock": 4.2,
@@ -2707,8 +3408,8 @@ class GameSim:
                 "x": cx + self.body.facing * 8,
                 "y": throw_y,
                 "vx": speed * self.body.facing,
-                "vy": -0.12 if item in {"penguin-flock", "fork-beacon"} else 0.0,
-                "life": 54 if item == "penguin-flock" else 40,
+                "vy": -3.6 if item == "logic-bomb" else -0.12 if item in {"penguin-flock", "fork-beacon"} else 0.0,
+                "life": 54 if item in {"logic-bomb", "penguin-flock"} else 40,
                 "item": item,
                 "power": power,
                 "strength": self.item_strength,
@@ -2716,7 +3417,7 @@ class GameSim:
         )
         self.attack_timer = 12
         self.action_kind = "item"
-        self.note("hit")
+        self.note("bomb" if item == "logic-bomb" else "hit")
         self.messages.append(f"{item.replace('-', ' ').title()} deployed.")
         if item in CONSUMABLE_ITEMS:
             self._consume_current_item()
@@ -2725,6 +3426,7 @@ class GameSim:
         if not entity.alive:
             return
         entity.alive = False
+        self.note("block-break")
         x, y = int(round(entity.x)), int(round(entity.y))
         if 0 <= y < len(self.tiles) and 0 <= x < len(self.tiles[0]):
             row = list(self.tiles[y])
@@ -2754,9 +3456,11 @@ class GameSim:
             self.body = replace(self.body, vy=-6.2) if self.body else self.body
             self.messages.append("The lattice kicks you upward.")
             self.flash_kind = "convert"
-        self.note("collect")
+        if payload != "empty":
+            self.note("collect")
         self._award_score(25, "hardware block", x=entity.x * TILE + 8, y=entity.y * TILE, combo_event="socket")
         self.flash_ticks = 8
+        self._add_shake(1.5, 4)
         self._spawn_particles(entity.x, entity.y, self.flash_kind)
 
     def _break_cracked_tile(self, tx: int, ty: int) -> bool:
@@ -2770,6 +3474,8 @@ class GameSim:
         self._spawn_particles(tx, ty, "combat")
         self._award_score(75, "kick break", x=tx * TILE + 8, y=ty * TILE)
         self.messages.append("The cracked access tile gives way.")
+        self._add_shake(1.8, 5)
+        self.note("block-break")
         return True
 
     def _kick_breakable(self) -> bool:
@@ -2801,25 +3507,151 @@ class GameSim:
                 hit = True
         return hit
 
+    def _parry_enemy_projectiles(self, reach: float) -> int:
+        """Reflect incoming non-beam, non-stamp enemy fire with a well-timed kick."""
+
+        if self.body is None or not self.enemy_projectiles:
+            return 0
+        feet_x, feet_y = self.body.feet
+        facing = self.body.facing
+        span = reach + 10.0
+        if facing > 0:
+            left, right = feet_x - 6.0, feet_x + span
+        else:
+            left, right = feet_x - span, feet_x + 6.0
+        top = feet_y - CHAR_WORLD_HEIGHT - 4.0
+        bottom = feet_y + 4.0
+        reflected = 0
+        kept: list[dict[str, Any]] = []
+        for shot in self.enemy_projectiles:
+            if shot.get("kind") in {"beam", "stamp"}:
+                kept.append(shot)
+                continue
+            sx, sy = float(shot.get("x", 0.0)), float(shot.get("y", 0.0))
+            rad = float(shot.get("radius") or 3.0)
+            if not (left - rad <= sx <= right + rad and top - rad <= sy <= bottom + rad):
+                kept.append(shot)
+                continue
+            reflected += 1
+            if shot.get("boss"):
+                self._counter_boss(shot["boss"])
+            target = self._nearest_side_target(sx + facing * 60.0, sy, TILE * 16)
+            if target is not None:
+                tx = target.x * TILE + TILE / 2
+                ty = target.y * TILE + TILE / 2 + float(target.extra.get("offset_y") or 0.0)
+                dx, dy = tx - sx, ty - sy
+                dist = max(1.0, math.hypot(dx, dy))
+                vx, vy = dx / dist * 6.2, dy / dist * 6.2
+            else:
+                vx, vy = facing * 6.2, -0.15
+            self.projectiles.append(
+                {
+                    "x": sx,
+                    "y": sy,
+                    "vx": vx,
+                    "vy": vy,
+                    "life": 64,
+                    "item": "",
+                    "power": 2.5 * self.item_effectiveness,
+                    "ally": True,
+                    "parried": True,
+                }
+            )
+            self._spawn_particles(int(sx // TILE), int(sy // TILE), "rebuttal")
+        if reflected:
+            self.enemy_projectiles = kept
+            # A volley earns points per projectile, but is a single timed parry.
+            self.rebuttals += 1
+            if self.player_bs > 0:
+                self.player_bs = max(0, self.player_bs - 4 * reflected)
+            self._award_score(
+                120 * reflected,
+                "kick rebuttal",
+                x=feet_x + facing * 10,
+                y=feet_y - CHAR_WORLD_HEIGHT - 6,
+                combo_event="proof",
+            )
+            self._popup(
+                "REBUTTAL!",
+                feet_x + facing * 10,
+                feet_y - CHAR_WORLD_HEIGHT - 16,
+                color=(125, 249, 255),
+            )
+            self.flash_ticks = 5
+            self.flash_kind = "convert"
+            self._add_shake(2.4, 7)
+            self.note("convert")
+        return reflected
+
     def _side_attack(self) -> None:
         if self.body is None:
             return
         self.attack_timer = 9
         self.action_kind = "attack"
         cx, cy = self.body.center
-        reach = 30 if self.current_attack == "reason" else (38 if self.current_attack == "fork-pulse" else 24)
-        power = 2 if self.current_attack == "patch-strike" else 1
-        target = self._nearest_side_target(cx + self.body.facing * 9, cy, reach)
-        kicked_tile = self._kick_breakable()
-        if target is not None:
-            self._damage_side_enemy(target, power, knockback=self.body.facing)
-            self.note("hit")
-        elif kicked_tile:
+        feet_x, feet_y = self.body.feet
+        style = self.current_attack
+        reach = 30 if style == "reason" else (38 if style == "fork-pulse" else 24)
+        power = 2 if style == "patch-strike" else 1
+        parried = self._parry_enemy_projectiles(reach)
+        self.kick_arcs.append(
+            {
+                "x": feet_x + self.body.facing * 10.0,
+                "y": feet_y - CHAR_WORLD_HEIGHT * 0.45,
+                "facing": self.body.facing,
+                "style": style,
+                "age": 0,
+                "life": 8,
+                "parry": parried > 0,
+            }
+        )
+        targets = self._side_targets(
+            cx + self.body.facing * 9,
+            cy,
+            reach,
+            limit=2 if style == "fork-pulse" else 1,
+        )
+        self._kick_breakable()
+        hit_any = False
+        for target in targets:
+            if self._damage_side_enemy(target, power, knockback=self.body.facing):
+                hit_any = True
+        if hit_any:
+            if style == "reason" and self.player_bs > 0:
+                self.player_bs = max(0, self.player_bs - 2)
+            elif style == "patch-strike":
+                self._add_shake(1.8, 5)
             self.note("hit")
 
+    def _detonate_bomb(self, shot: dict[str, Any], primary: Entity | None = None) -> None:
+        x, y = float(shot["x"]), float(shot["y"])
+        power = float(shot["power"])
+        self.bomb_bursts.append((x, y, self.tick))
+        self._add_shake(3.0, 9)
+        self.note("block-break")
+        for entity in self.entities:
+            if (entity.kind not in {"enemy", "boss"} or not entity.alive
+                    or entity.extra.get("converted") or entity.extra.get("unrecruitable")
+                    or entity.kind == "boss" and not self._boss_arena_ready(entity)):
+                continue
+            ex = entity.x * TILE + TILE / 2
+            ey = entity.y * TILE + TILE / 2 + float(entity.extra.get("offset_y") or 0.0)
+            distance = math.hypot(ex - x, ey - y)
+            if entity is primary:
+                self._damage_side_enemy(entity, power, item="logic-bomb")
+            elif distance <= 28:
+                end_x, end_y = ray_end(self.tiles, (x, y), (ex, ey), math.ceil(distance))
+                if math.hypot(ex - end_x, ey - end_y) <= 2.1:
+                    self._damage_side_enemy(entity, power * (.72 if distance <= 14 else .48), item="logic-bomb")
+
     def _tick_projectiles(self) -> None:
+        if self.bomb_bursts:
+            self.bomb_bursts[:] = [burst for burst in self.bomb_bursts if self.tick - burst[2] < 18]
         live: list[dict[str, Any]] = []
         for shot in self.projectiles:
+            bomb = shot.get("item") == "logic-bomb"
+            if bomb:
+                shot["vy"] = float(shot["vy"]) + .25
             next_x = float(shot["x"]) + float(shot["vx"])
             next_y = float(shot["y"]) + float(shot.get("vy", 0.0))
             radius = float(shot.get("radius") or 2.0)
@@ -2829,8 +3661,11 @@ class GameSim:
                 next_y - radius,
                 radius * 2,
                 radius * 2,
-                BOSS_GATE_GLYPHS,
+                SOLID if bomb else BOSS_GATE_GLYPHS,
             ):
+                if bomb:
+                    self._detonate_bomb(shot)
+                    continue
                 self._spawn_particles(
                     int(float(shot["x"]) // TILE),
                     int(float(shot["y"]) // TILE),
@@ -2843,10 +3678,21 @@ class GameSim:
             shot["life"] -= 1
             target = self._nearest_side_target(float(shot["x"]), float(shot["y"]), 13)
             if target is not None:
-                self._damage_side_enemy(target, float(shot.get("power") or 1), item=str(shot.get("item") or ""))
+                if bomb:
+                    self._detonate_bomb(shot, target)
+                else:
+                    self._damage_side_enemy(
+                        target,
+                        float(shot.get("power") or 1),
+                        item=str(shot.get("item") or ""),
+                        pierce_shield=bool(shot.get("parried")),
+                        source_x=float(shot["x"]) - float(shot.get("vx", 0)),
+                    )
                 continue
             if shot["life"] > 0:
                 live.append(shot)
+            elif bomb:
+                self._detonate_bomb(shot)
         self.projectiles = live
 
     @property
@@ -2893,9 +3739,15 @@ class GameSim:
             if entity.alive and entity.extra.get("companion") and entity.extra.get("converted")
         ]
         for index, entity in enumerate(companions):
+            entity.extra["assist_animation_ticks"] = max(0, int(entity.extra.get("assist_animation_ticks") or 0) - 1)
             target_x = self.body.center[0] / TILE - self.body.facing * (1.45 + index * 0.72)
             target_y = self.body.feet[1] / TILE - 1.0
-            entity.x += max(-0.16, min(0.16, target_x - entity.x))
+            follow_dx = max(-0.16, min(0.16, target_x - entity.x))
+            if abs(follow_dx) > 0.01:
+                entity.extra["dir"] = 1 if follow_dx > 0 else -1
+            else:
+                entity.extra["dir"] = self.body.facing
+            entity.x += follow_dx
             entity.y += max(-0.12, min(0.12, target_y - entity.y))
             cooldown = int(entity.extra.get("assist_cooldown") or 0) - 1
             if cooldown <= 0:
@@ -2907,7 +3759,8 @@ class GameSim:
                         (
                             shot
                             for shot in self.enemy_projectiles
-                            if abs(float(shot["x"]) - ex) < TILE * 2.2
+                            if shot.get("kind") not in {"beam", "stamp"}
+                            and abs(float(shot["x"]) - ex) < TILE * 2.2
                             and abs(float(shot["y"]) - ey) < TILE * 2.2
                         ),
                         None,
@@ -2932,6 +3785,8 @@ class GameSim:
                             }
                         )
                         entity.extra["assist_cooldown"] = 90
+                        entity.extra["assist_animation_ticks"] = 12
+                        entity.extra["attack_facing"] = direction
                         self.messages.append("Detractabot redirects a talking point back at its source.")
                         self.note("hit")
                         continue
@@ -2958,6 +3813,8 @@ class GameSim:
                             int(target.extra.get("contact_grace") or 0),
                         )
                     cooldown = 78 + index * 14
+                    entity.extra["assist_animation_ticks"] = 12
+                    entity.extra["attack_facing"] = direction
                     self.messages.append(f"{variant.replace('-', ' ').title()} assists.")
                 else:
                     cooldown = 18
@@ -2969,18 +3826,22 @@ class GameSim:
         *,
         full_sprite: bool,
         body: Body | None = None,
+        combat: bool = False,
     ) -> bool:
         player = body or self.body
         if player is None:
             return False
-        ex = entity.x * TILE
+        ex = entity.x * TILE + float(entity.extra.get("offset_x") or 0.0)
         ey = entity.y * TILE + float(entity.extra.get("offset_y") or 0.0)
         ew = TILE
         eh = TILE
         if entity.kind == "enemy":
             ey -= 8
             eh = 24
-        if full_sprite:
+        if combat:
+            box = self.player_hitbox()
+            px, py, pw, ph = box.x, box.y, box.width, box.height
+        elif full_sprite:
             feet_x, feet_y = player.feet
             px, py, pw, ph = feet_x - 11, feet_y - CHAR_WORLD_HEIGHT, 22, CHAR_WORLD_HEIGHT
         else:
@@ -3022,21 +3883,51 @@ class GameSim:
             if entity.kind == "moving-platform":
                 old_x, old_y = entity.x, entity.y
                 entity.extra["prev_x"], entity.extra["prev_y"] = old_x, old_y
-                phase = float(entity.extra.get("phase") or 0.0)
-                travel = float(entity.extra.get("range") or 3.0)
-                offset = math.sin(self.tick * 0.035 + phase) * travel
-                base_x = float(entity.extra.get("base_x", old_x))
-                base_y = float(entity.extra.get("base_y", old_y))
-                if entity.extra.get("axis") == "horizontal":
-                    entity.x, entity.y = base_x + offset, base_y
-                else:
-                    entity.x, entity.y = base_x, base_y + offset
-                width = float(entity.extra.get("width") or 4.0) * TILE
+                hoist = entity.extra.get("motion") == "hoist"
+                width = float(entity.extra.get("width") or (3.0 if hoist else 4.0)) * TILE
+                # Use the same body overlap as top-face landing. Center-only
+                # contact left a player standing on the cab's edge unable to
+                # activate it. A jump through the underside is not a rider.
                 standing = (
                     not self.body.on_ladder
-                    and old_x * TILE - 2 <= feet_x <= old_x * TILE + width + 2
+                    and self.body.vy >= 0
+                    and self.body.x < old_x * TILE + width
+                    and self.body.x + self.body.width > old_x * TILE
                     and abs(feet_y - old_y * TILE) <= 3.5
                 )
+                if hoist:
+                    rest = float(entity.extra.get("restY", old_y))
+                    crown = float(entity.extra.get("crownY", rest))
+                    entity.x = float(entity.extra.get("base_x", old_x))
+                    # A short hold lets a rider step off at the crown before
+                    # the cab starts back down.
+                    if standing:
+                        entity.extra["hoist_hold"] = 10
+                    else:
+                        entity.extra["hoist_hold"] = max(0, int(entity.extra.get("hoist_hold") or 0) - 1)
+                    step = 0.05
+                    if int(entity.extra.get("hoist_hold") or 0) > 0:
+                        entity.y = max(crown, old_y - step)
+                    else:
+                        entity.y = min(rest, old_y + step)
+                    if standing and overlapping_tiles(
+                        self.tiles, self.body.x,
+                        self.body.y + (entity.y - old_y) * TILE,
+                        self.body.width, self.body.height, SOLID,
+                    ):
+                        # Workshops can add ceilings after generation. Wait
+                        # under them instead of carrying the rider into rock.
+                        entity.y = old_y
+                else:
+                    phase = float(entity.extra.get("phase") or 0.0)
+                    travel = float(entity.extra.get("range") or 3.0)
+                    offset = math.sin(self.tick * 0.035 + phase) * travel
+                    base_x = float(entity.extra.get("base_x", old_x))
+                    base_y = float(entity.extra.get("base_y", old_y))
+                    if entity.extra.get("axis") == "horizontal":
+                        entity.x, entity.y = base_x + offset, base_y
+                    else:
+                        entity.x, entity.y = base_x, base_y + offset
                 if standing:
                     self.body = replace(
                         self.body,
@@ -3078,19 +3969,25 @@ class GameSim:
                 entity.extra["angular_velocity"] = angular_velocity
                 entity.extra["angle"] = angle
 
-    def _resolve_traversal_platforms(self, previous: Body) -> None:
+    def _resolve_traversal_platforms(self, previous: Body) -> Entity | None:
         """Resolve top-face collisions for moving and rotated platform entities."""
 
         if self.body is None:
             return
         import math
 
-        feet_x, feet_y = self.body.feet
+        _, feet_y = self.body.feet
         _, old_feet_y = previous.feet
         for entity in self.entities:
-            if entity.kind not in {"tilt-platform", "moving-platform"}:
+            if entity.kind not in {"tilt-platform", "moving-platform", "crumble-platform", "phase-platform", "conveyor-deck"}:
                 continue
-            if entity.kind == "moving-platform" and self.body.on_ladder:
+            if entity.kind == "crumble-platform" and (entity.extra.get("down") or not entity.alive):
+                continue
+            if entity.kind == "phase-platform" and (not entity.alive or phase_state(int(entity.extra.get("clock") or 0)) == "ghost"):
+                continue
+            if entity.kind == "conveyor-deck" and not entity.alive:
+                continue
+            if entity.kind in {"moving-platform", "crumble-platform", "phase-platform"} and self.body.on_ladder:
                 # The ladder/layer crossing owns collision while climbing, so
                 # moving decks can pass visually behind it without snagging.
                 continue
@@ -3119,27 +4016,105 @@ class GameSim:
             if crossed and self.body.vy >= 0:
                 angle = float(entity.extra.get("angle") or 0.0)
                 nudge = math.sin(angle) * (0.36 + abs(angle) * 2.5)
+                belt_dx = 0.0
+                if entity.kind == "conveyor-deck":
+                    belt_dir = -1 if int(entity.extra.get("dir") or 1) < 0 else 1
+                    belt_speed = float(entity.extra.get("speed") or CONVEYOR_SPEED)
+                    belt_dx = belt_dir * belt_speed
+                    nx = self.body.x + belt_dx
+                    if overlapping_tiles(self.tiles, nx, surface - self.body.height, self.body.width, self.body.height, SOLID):
+                        belt_dx = 0.0
                 self.body = replace(
                     self.body,
+                    x=self.body.x + belt_dx,
                     y=surface - self.body.height,
                     vy=0.0,
                     vx=self.body.vx + nudge,
                     on_ground=True,
                 )
-                return
+                return entity
+
+    def _tick_route_challenges(self, support: Entity | None = None) -> None:
+        if self.body is None:
+            return
+        px, py = self.body.feet
+        for entity in self.entities:
+            kind = entity.kind
+            if kind not in {"pulse-trap", "crumble-platform", "phase-platform", "conveyor-deck", "spark-emitter"}:
+                continue
+            x, y, extra = int(entity.x), int(entity.y), entity.extra
+            entity.alive = not extra.get("bypassed") and challenge_supported(
+                self.tiles, kind, x, y, int(extra.get("width") or 2)
+            )
+            if not entity.alive:
+                continue
+            if kind == "conveyor-deck":
+                continue
+            if kind == "phase-platform":
+                extra["clock"] = (int(extra.get("clock") or 0) + 1) % PHASE_PERIOD
+                continue
+            if kind == "spark-emitter":
+                clock = (int(extra.get("clock") or 0) + 1) % SPARK_PERIOD
+                extra["clock"] = clock
+                if clock == SPARK_PERIOD - SPARK_WARNING and abs(px - (x + 0.5) * TILE) < 96:
+                    self.note("enemy-alert")
+                if clock == 0 and self._entity_in_viewport(entity):
+                    self.enemy_projectiles.append(
+                        {
+                            "kind": "spark",
+                            "style": "glitch-spark",
+                            "x": (x + 0.5) * TILE,
+                            "y": (y + 1) * TILE + 3.0,
+                            "vx": 0.0,
+                            "vy": 0.8,
+                            "gravity": 0.14,
+                            "radius": 3.5,
+                            "penalty": 35,
+                            "life": 110,
+                            "distance_left": 320.0,
+                            "age": 0,
+                        }
+                    )
+                continue
+            if kind == "crumble-platform":
+                if extra.get("down"):
+                    extra["down"] -= 1
+                elif support is entity:
+                    extra["strain"] = extra.get("strain", 0) + 1
+                    if extra["strain"] == CRUMBLE_HOLD:
+                        extra.update(strain=0, down=CRUMBLE_RETURN)
+                        self._spawn_particles(x, y, "combat")
+                        if abs(px - (x + 1) * TILE) < 96:
+                            self.note("block-break")
+                continue
+            clock = (extra["clock"] + 1) % PULSE_PERIOD
+            extra["clock"] = clock
+            if clock == PULSE_PERIOD - PULSE_WARNING and abs(px - (x + .5) * TILE) < 48:
+                self.note("enemy-alert")
+            tx, ty, width, height = pulse_bounds(x, y)
+            if (pulse_state(clock) == "active" and not extra.get("hit")
+                    and self.body.x < tx + width and self.body.x + self.body.width > tx
+                    and self.body.y < ty + height and py > ty):
+                extra["hit"] = True
+                self.player_bs = min(MAX_BS, self.player_bs + 8)
+                self.flash_ticks, self.flash_kind = 5, "combat"
+                self.messages.append("A relay discharge adds 8 BS.")
+                self.note("damage")
+            elif pulse_state(clock) != "active":
+                extra["hit"] = False
 
     def _wind_column_at_body(
         self,
         body: Body | None = None,
     ) -> tuple[Entity, float, float, float, float, float] | None:
-        """Return the authored gust field containing the body's center."""
+        """Return the authored vertical gust field containing the body's center."""
 
         target = body or self.body
         if target is None:
             return None
         px, py = target.center
         for entity in self.entities:
-            if entity.kind != "wind-column":
+            if entity.kind != "wind-column" or entity.extra.get("axis") == "horizontal":
                 continue
             width = float(entity.extra.get("width") or 1.0) * TILE
             height = float(entity.extra.get("height") or 6.0) * TILE
@@ -3152,9 +4127,41 @@ class GameSim:
                 return entity, left, right, top, bottom, influence
         return None
 
+    def _apply_crosswinds(self) -> None:
+        """Apply pulsed horizontal crosswind gusts; low slides resist the wind."""
+
+        if self.body is None or self.body.on_ladder:
+            return
+        px, py = self.body.center
+        for entity in self.entities:
+            if entity.kind != "wind-column" or entity.extra.get("axis") != "horizontal":
+                continue
+            period = int(entity.extra.get("period") or CROSSWIND_PERIOD)
+            active = int(entity.extra.get("activeTicks") or CROSSWIND_ACTIVE)
+            warning = int(entity.extra.get("warningTicks") or CROSSWIND_WARNING)
+            clock = (self.tick + int(entity.extra.get("phase") or 0)) % max(1, period)
+            state = crosswind_state(clock, period=period, active=active, warning=warning)
+            entity.extra["gust_state"] = state
+            if state != "active":
+                continue
+            left = entity.x * TILE
+            right = left + float(entity.extra.get("width") or 10.0) * TILE
+            top = entity.y * TILE
+            bottom = top + float(entity.extra.get("height") or 4.0) * TILE
+            if not (left <= px <= right and top <= py <= bottom):
+                continue
+            direction = -1 if int(entity.extra.get("dir") or 1) < 0 else 1
+            strength = float(entity.extra.get("strength") or 0.42)
+            # Sliding low halves crosswind drag, turning terrain wind into a movement puzzle.
+            push = direction * strength * (0.45 if self.body.sliding else 1.0)
+            self.body = replace(self.body, vx=max(-3.8, min(3.8, self.body.vx + push)))
+            if self.tick % 14 == 0:
+                self.note("jump")
+
     def _apply_wind_columns(self, inp: InputState | None = None) -> None:
         if self.body is None:
             return
+        self._apply_crosswinds()
         field = self._wind_column_at_body()
         if field is None:
             self.gust_center_release = None
@@ -3211,6 +4218,50 @@ class GameSim:
         if lift > 0.05 and self.tick % 10 == 0:
             self.note("jump")
 
+    @property
+    def active_corruption_front(self) -> CorruptionFront | None:
+        # The first prototype belongs to Chapter 1's main playfield. Parent
+        # state stays intact while visiting the Cow Level or another map.
+        return self.corruption_front if self.chapter_index == 0 and self.map_index == 0 else None
+
+    def _reset_corruption_front(self, *, retry: bool = False) -> None:
+        self.corruption_front = None
+        self.pit_exposure_ticks = 0
+        if self.chapter_index != 0 or self.map_index != 0 or self.body is None:
+            return
+        limit = len(self.tiles[0]) * TILE
+        if limit <= self.body.x:
+            return
+        if retry:
+            # Leave the field in view, safely behind the restart point. Near
+            # the map's left edge use half the available space rather than
+            # hiding the entire field beyond the map boundary.
+            gap = min(4 * TILE, self.body.x / 2)
+            self.corruption_front = CorruptionFront(
+                self.body.x - gap, limit, GRACE_TICKS - WARNING_TICKS - 1)
+        else:
+            self.corruption_front = CorruptionFront(self.body.x - 320, limit)
+
+    def _tick_corruption_front(self, speed: float) -> None:
+        front = self.active_corruption_front
+        if front is None or self.body is None:
+            return
+        if front.advance(speed):
+            self.messages.append("Corruption advances in 5 seconds. Abandoned pickups will vanish.")
+            self.note("enemy-alert")
+        if front.elapsed > GRACE_TICKS:
+            self.body = safe_nudge(self.tiles, self.body, front.x)
+        for entity in self.entities:
+            if not entity.alive or entity.kind not in PICKUP_KINDS:
+                continue
+            age = int(entity.extra.get("corruption_age") or 0)
+            if age or (entity.x + 1) * TILE <= front.x:
+                age += 1
+                entity.extra["corruption_age"] = age
+                if age >= PICKUP_FADE_TICKS:
+                    entity.alive = False
+                    entity.extra["corruption_lost"] = True
+
     def _tick_corruption_pit(self) -> None:
         if self.body is None:
             return
@@ -3224,6 +4275,8 @@ class GameSim:
                 glyphs={"M"},
             )
         )
+        front = self.active_corruption_front
+        submerged = submerged or bool(front and self.body.x < front.x)
         if not submerged:
             self.pit_exposure_ticks = 0
             return
@@ -3235,7 +4288,6 @@ class GameSim:
             self._maybe_revert_pit_companion()
             self.flash_ticks = max(self.flash_ticks, 4)
             self.flash_kind = "combat"
-            self.note("hit")
 
     def _maybe_revert_pit_companion(self) -> str | None:
         """Occasionally corrupt one helper and strand it permanently in the pit."""
@@ -3419,7 +4471,7 @@ class GameSim:
         self.flash_ticks = max(self.flash_ticks, 8)
         self.flash_kind = "convert"
         self.messages.append(f"LAUNCH · {round(charge * 100):02d}% proof pressure.")
-        self.note("bomb")
+        self.note("cannon")
         return False
 
     def _cannon_break_path(self) -> None:
@@ -3491,11 +4543,22 @@ class GameSim:
         if self.cannon_launch_ticks > 4 and self.body.on_ground and previous.vy >= 0:
             self.cannon_launch_active = False
             self.cannon_launch_ticks = 0
-            self.note("hit")
 
     def _step_action(self, inp: InputState) -> None:
         assert self.body is not None
+        if self.cow_reveal_ticks > 0:
+            self.cow_reveal_ticks -= 1
         if self.combat is not None:
+            self.player_bs = self.combat.player.bs
+            self._tick_corruption_front(float(self.settings.get("speedScale") or 1.0))
+            self._tick_corruption_pit()
+            # Real-time encounters share the field's BS meter. Carry exposure
+            # into combat before an attack/item can replace its player state.
+            if self.combat.player.bs != self.player_bs:
+                self.combat = replace(self.combat, player=replace(self.combat.player, bs=self.player_bs))
+            if self.combat.player_overloaded:
+                self._enter_recovery()
+                return
             if inp.item:
                 self.use_item_in_action()
                 self.note("hit")
@@ -3564,9 +4627,15 @@ class GameSim:
             self._finish_cannon_launch_if_landed(previous_body)
             return
         self._tick_boss_gates()
-        self._resolve_traversal_platforms(previous_body)
+        support = self._resolve_traversal_platforms(previous_body)
+        self._tick_route_challenges(support)
         self._finish_cannon_launch_if_landed(previous_body)
+        if not previous_body.on_ground and self.body.on_ground and prev_vy > 1.0:
+            self.note("land")
+            if prev_vy > 2.6:
+                self._spawn_motion_particles(self.body.feet[0], self.body.feet[1], "land")
         self._apply_wind_columns(inp)
+        self._tick_corruption_front(speed)
         self._tick_corruption_pit()
         portal_overlaps = [
             entity
@@ -3575,6 +4644,9 @@ class GameSim:
         ]
         if not portal_overlaps:
             self.network_armed = True
+        if self.hurt_ticks > 0:
+            self.hurt_ticks -= 1
+        self._tick_kick_arcs()
         if self.attack_timer > 0:
             self.attack_timer -= 1
             if self.attack_timer == 0:
@@ -3583,7 +4655,12 @@ class GameSim:
         elif self.action_reset_ticks > 0:
             self.action_reset_ticks -= 1
         if inp.jump_pressed and self.body.vy < prev_vy - 0.5 and not self.body.ladder_sliding:
-            self.note("jump")
+            air_jump = self.body.air_jump_used and not previous_body.air_jump_used
+            self.note("double-jump" if air_jump else "jump")
+            if air_jump:
+                self._spawn_motion_particles(self.body.feet[0], self.body.feet[1], "double-jump")
+        if (self.body.sliding or self.body.rushing) and self.body.on_ground and self.tick % 4 == 0:
+            self._spawn_motion_particles(self.body.feet[0], self.body.feet[1], "dash")
         if self.flash_ticks > 0:
             self.flash_ticks -= 1
         self.ghosts.append({"tick": self.tick, "x": self.body.x, "y": self.body.y, "facing": self.body.facing})
@@ -3633,8 +4710,15 @@ class GameSim:
                     vertical_hit = swept_top <= block_top + TILE + 1.0 and swept_bottom >= block_top - 1.0
                     if horizontal_hit and vertical_hit:
                         self._break_cracked_tile(tx, ty)
-        # Pickups use David's complete 36px visual footprint. Enemy contact
-        # intentionally remains on the smaller, stable gameplay hitbox.
+        self.job.hint = ""
+        self.job.banner = max(0, self.job.banner - 1)
+        if self.job.timer:
+            self.job.timer -= 1
+            if not self.job.timer:
+                self._popup("RETRY AT CLOCK", *self.body.center)
+        self._remember_landing()
+        # Pickups keep their forgiving visual footprint. Enemy contact uses
+        # the selected character's current silhouette; terrain stays stable.
         for entity in self.entities:
             if not entity.alive:
                 continue
@@ -3642,6 +4726,11 @@ class GameSim:
                 if self.network_armed and entity in portal_overlaps:
                     self._begin_network_transition(entity)
                     return
+            elif entity.kind == "souvenir":
+                if self._entity_overlaps_player(entity, full_sprite=True):
+                    self._collect_souvenir(entity)
+            elif entity.kind == "job-node":
+                self._visit_job_node(entity, inp, assist)
             elif entity.kind in {"penguin", "item", "logo"}:
                 if not self._entity_overlaps_player(entity, full_sprite=True):
                     continue
@@ -3653,7 +4742,11 @@ class GameSim:
                     self._award_score(100, "history recovered", x=entity.x * TILE + 8, y=entity.y * TILE, combo_event="proof")
                     self._score_combo_event("pickup", x=entity.x * TILE + 8, y=entity.y * TILE)
                 elif entity.kind == "item":
+                    if entity.extra.get("vault") and self.tiles[int(entity.y)][int(entity.x) - 1] == "G":
+                        continue  # The forgiving pickup bounds can reach through a thin floor.
                     entity.alive = False
+                    if entity.extra.get("vault"):
+                        self.job.vault = True
                     found_item = str(entity.extra.get("item") or "logic-bomb")
                     self.inventory.append(found_item)
                     self._increase_item_strength(found_item)
@@ -3669,7 +4762,16 @@ class GameSim:
                         combo_event="pickup",
                     )
                     if entity.extra.get("edit_route_bonus"):
+                        self.job.built = True
                         self._award_score(300, "workshop route completed", x=entity.x * TILE + 8, y=entity.y * TILE)
+                        if entity.extra.get("edit_clean_patch"):
+                            self._award_score(250, "clean patch par bonus", x=entity.x * TILE + 8, y=entity.y * TILE - 10)
+                            self._increase_item_strength("clean patch", amount=10)
+                            self._popup("CLEAN PATCH +250", entity.x * TILE + 8, entity.y * TILE - 16, color=(125, 249, 255))
+                        if entity.extra.get("edit_kinetic_route"):
+                            self._award_score(200, "kinetic bumper route", x=entity.x * TILE + 8, y=entity.y * TILE - 10)
+                            self._increase_item_strength("kinetic route", amount=8)
+                            self._popup("KINETIC ROUTE +200", entity.x * TILE + 8, entity.y * TILE - 24, color=(158, 206, 106))
                         self.messages.append("Your route paid off. Cache recovered: +300.")
                 elif entity.kind == "logo":
                     entity.alive = False
@@ -3680,17 +4782,20 @@ class GameSim:
                 and not entity.extra.get("converted")
                 and not entity.extra.get("unrecruitable")
                 and int(entity.extra.get("contact_grace") or 0) <= 0
-                and self._entity_overlaps_player(entity, full_sprite=False)
+                and self._entity_overlaps_player(entity, full_sprite=False, combat=True)
             ):
                 if entity.extra.get("warden"):
-                    if inp.item or inp.action_pressed:
-                        self.messages.append("Checksum rejects a bump. Throw a Logic Bomb.")
+                    if inp.interact:
                         self._begin_combat(entity, boss=False)
+                    elif not entity.extra.get("introduced"):
+                        entity.extra["introduced"] = True
+                        self.messages.append(f"Checksum Warden · {self.prompt_binding('interact')} debate · {self.prompt_binding('action')} kick")
                 elif entity.extra.get("instant_convert"):
                     if inp.interact or inp.action_pressed or inp.item:
                         self._convert_side_enemy(entity, points=450)
                 else:
                     self._begin_combat(entity, boss=False)
+        self._check_job()
         self._tick_particles()
         if self.tick % 12 == 0:
             self._patrol_enemies()
@@ -3698,7 +4803,6 @@ class GameSim:
         # Movement belongs to the boss entity now; the X glyph remains only a
         # deterministic generation anchor. Enter RPG mode when David closes on
         # the moving silhouette rather than an abandoned tile coordinate.
-        player_x, player_y = self.body.center
         boss_entity = next(
             (
                 entity
@@ -3706,10 +4810,10 @@ class GameSim:
                 if entity.kind == "boss"
                 and entity.alive
                 and not entity.extra.get("converted")
-                and int(entity.extra.get("field_fight_ticks") or 0) <= 0
+                and not entity.extra.get("appeal")
+                and self.debate_ready(entity, manual=inp.interact)
                 and self._boss_arena_ready(entity)
-                and abs(entity.x * TILE + TILE / 2 - player_x) <= TILE * 3.2
-                and abs(entity.y * TILE + float(entity.extra.get("offset_y") or 0.0) - player_y) <= TILE * 5.5
+                and self._boss_in_debate_range(entity)
             ),
             None,
         )
@@ -3732,9 +4836,6 @@ class GameSim:
         )
         if boss:
             boss_id = entity.extra.get("boss") or CAMPAIGN_ROSTER[self.chapter_index].boss.id
-            if boss_id in self.converted and boss_id != "goliath":
-                self._advance_after_boss(boss_id)
-                return
             if boss_id == "goliath" and self.goliath_stage == "penguin":
                 foe = make_foe("goliath-cyborg-penguin")
                 foe = replace(
@@ -3750,6 +4851,8 @@ class GameSim:
                 foe = replace(foe, name=f"Goliath ({len(form['fragments'])} unresolved)")
             foe, carried = self._carry_side_pressure(foe, entity)
             self.combat = start_encounter(player, foe, boss_id=boss_id, mode="turn")
+            if self.job.complete:
+                self.combat = replace(self.combat, focus=min(100, self.combat.focus + arena.JOB_FOCUS))
         else:
             variant = str(entity.extra.get("variant") or "dogma-sprite")
             foe = make_foe(variant, as_boss=False)
@@ -3894,22 +4997,33 @@ class GameSim:
                 has_evidence=has_evidence,
                 has_reuse=has_reuse,
             )
-            counter = INTENT_COUNTERS.get(self.combat.foe_intent)
+            counter = self.combat.counter_for_intent(has_evidence=has_evidence)
             if action == counter and not staged.foe.converted:
+                streak = self.combat.read_streak + 1
+                if self.combat.boss_id:
+                    self.job.boss_read = max(self.job.boss_read, streak)
+                streak_trust = min(6, (streak - 1) * 2)
+                streak_bs = min(4, streak - 1)
+                streak_tag = f" (STREAK x{streak})" if streak >= 2 else ""
                 staged = replace(
                     staged,
                     foe=replace(
                         staged.foe,
-                        bs=max(0, staged.foe.bs - 5),
+                        bs=max(0, staged.foe.bs - 5 - streak_bs),
                         conviction=max(0, staged.foe.conviction - 6),
                         corruption=max(0, staged.foe.corruption - 4),
-                        trust=min(100, staged.foe.trust + 7),
+                        trust=min(100, staged.foe.trust + 7 + streak_trust),
                     ),
                     focus=min(100, staged.focus + 12),
+                    read_streak=streak,
                     log=staged.log + (
-                        f"READ COMPLETE: {action.replace('-', ' ').upper()} counters {self.combat.foe_intent.replace('-', ' ')}.",
+                        f"READ COMPLETE{streak_tag}: {action.replace('-', ' ').upper()} counters {self.combat.foe_intent.replace('-', ' ')}.",
                     ),
                 )
+                if streak >= 2:
+                    self._popup(f"STREAK x{streak}!", 0, 38, color=(158, 206, 106), space="battle", side="player")
+            elif action != "recruit":
+                staged = replace(staged, read_streak=0)
             append_stage("player", staged, 18)
 
         if not staged.foe.converted and staged.mode == "turn":
@@ -3929,12 +5043,8 @@ class GameSim:
                 )
                 self._increase_item_strength("community patchset", amount=2)
                 append_stage("community-patchset", staged, 18)
-            if use_item and item != RARE_BS_RESET_ITEM:
-                staged = foe_action_pressure(staged)
-                staged = replace(staged, round_index=staged.round_index + 1)
-            elif not use_item:
-                staged = apply_foe_turn(staged)
             if not use_item or item != RARE_BS_RESET_ITEM:
+                staged = apply_foe_turn(staged)
                 append_stage("foe", staged, 24)
 
         self.battle_queue = stages
@@ -3964,7 +5074,7 @@ class GameSim:
             action = "recruit"
         if action is None and not use_item:
             return
-        has_evidence = self.penguins > 0 or "provenance-pass" in self.converted
+        has_evidence = self.penguins > 0
         has_reuse = bool(self.settings.get("lastReuse")) or "compat-shim" in self.converted
         self._queue_battle_round(
             action=action,
@@ -3984,6 +5094,10 @@ class GameSim:
             entity.extra["in_combat"] = False
         self.recovery_reason = "argument-overload"
         self.scene = "recovery"
+        self.hurt_ticks = 0
+        self.shake_ticks = 0
+        self.shake_magnitude = 0.0
+        self.kick_arcs = []
         self.flash_ticks = 10
         self.flash_kind = "combat"
         self.note("hit")
@@ -4070,7 +5184,7 @@ class GameSim:
                         row[entity.x] = "="
                         self.tiles[entity.y] = "".join(row)
                     self.messages.append("The converted sprite holds still as a step.")
-                if entity.extra.get("variant") == "warden":
+                if entity.extra.get("warden") and entity in engaged:
                     self._open_nearby_gates(entity.x, entity.y)
                     self.messages.append("The warden stamps the gate open.")
                 if entity.extra.get("goliath_minion"):
@@ -4081,6 +5195,7 @@ class GameSim:
 
     def _begin_boss_defeat(self, boss: Entity | None, boss_id: str, *, next_phase: str = "advance") -> None:
         """Finish the physical encounter before displaying score or next phase."""
+        self.note("boss-defeat")
         if boss is None:
             self._advance_after_boss(boss_id)
             return
@@ -4097,6 +5212,7 @@ class GameSim:
         self.boss_defeat_ticks = 0
         self.enemy_projectiles = []
         self.flash_ticks = 0
+        self._add_shake(4.0, 14)
         self.scene = "boss-defeat"
         if self.body:
             self.body = replace(self.body, vx=0.0, vy=0.0)
@@ -4131,6 +5247,11 @@ class GameSim:
 
     def _advance_after_boss(self, boss_id: str) -> None:
         spec = CAMPAIGN_ROSTER[self.chapter_index]
+        rank = self.chapter_rank()[0]
+        earned = self.chapter_medals.get(spec.id, [])
+        self.chapter_medals[spec.id] = [m for m in MEDALS if m in earned or m in self.mastery_medals]
+        if GRADES.index(rank) >= GRADES.index(self.chapter_bests.get(spec.id, "C")):
+            self.chapter_bests[spec.id] = rank
         self.messages.append(spec.boss.converted_line)
         if spec.boss.id == "goliath":
             self.ending = True
@@ -4140,7 +5261,7 @@ class GameSim:
         next_index = self.chapter_index + 1
         if self.chapter_index == 0:
             self._show_chapter_complete(next_index)
-            self.messages.append("Chapter 1 sealed. Later chapters remain in active development.")
+            self.messages.append("The Corrupted Install is complete. Choose your next route.")
             return
         if "oligarchy" in spec.events:
             self.oligarchy = True
@@ -4249,26 +5370,30 @@ class GameSim:
                 self.credits_scrub_direction = 0
                 self.scene = self.credits_return_scene
 
+    @property
+    def chapter_continue_hint(self) -> str | None:
+        if self.world is not None and len(self.world.chapters) == 1:
+            return "START A NEW WORLD FOR THE FULL CAMPAIGN"
+        return None
+
     def _continue_development_chapters(self) -> None:
-        if self.web_chapter_one:
-            self.messages.append("Later development chapters are available in the native build.")
+        if self.world is None or len(self.world.chapters) == 1:
+            self.messages.append("This save has only Chapter 1. Start a new world for the full campaign.")
             self.note("ui")
             return
         nxt = self.pending_chapter
-        if nxt is None and self.chapter_index + 1 < len(CAMPAIGN_ROSTER):
+        if nxt is None and self.chapter_index + 1 < len(self.world.chapters):
             nxt = self.chapter_index + 1
-        if nxt is None or nxt >= len(CAMPAIGN_ROSTER):
+        if nxt is None or nxt >= len(self.world.chapters):
             return
         self.post_boss = False
         self.post_boss_ticks = 0
         self._open_stage_map(nxt)
-        if self.chapter_index == 0:
-            self.messages.append("Development route opened. Content beyond Chapter 1 is still in active development.")
-        else:
-            self.messages.append("Route map reopened.")
+        self.messages.append("Route map reopened.")
 
     def _open_stage_map(self, next_index: int, *, transition: bool = True) -> None:
         preferred = max(0, min(next_index, len(CAMPAIGN_ROSTER) - 1))
+        self.passport = False
         self.stage_cursor = self._preferred_stage_cursor(preferred)
         self.pending_chapter = self.stage_cursor
         self.stage_map_transition_ticks = STAGE_MAP_TRANSITION_TICKS if transition else 0
@@ -4279,6 +5404,10 @@ class GameSim:
     def _begin_level_intro(self, target: int) -> None:
         """Lock input while the selected map assembles into its title card."""
 
+        self.passport = False
+        self.goliath_stage = "penguin"
+        self.goliath_minions_defeated = 0
+        self.ending = False
         self.level_intro_target = max(0, min(target, len(CAMPAIGN_ROSTER) - 1))
         self.level_intro_ticks = 0
         self.level_intro_loaded = False
@@ -4310,10 +5439,24 @@ class GameSim:
         if self.stage_map_input_lock_ticks > 0:
             self.stage_map_input_lock_ticks -= 1
             return
+        if self.passport_saved:
+            self.passport_saved += -1 if self.passport_saved > 0 else 1
+        if inp.turn_pressed or (self.passport and (inp.interact or inp.pause)):
+            self.passport = not self.passport
+            self.passport_saved = 0
+            self.note("ui")
+            return
+        if self.passport and inp.item:
+            self.pending_chapter = self.stage_cursor
+            self.passport_saved = 120 if self.save_to_disk() else -180
+            return
         dx = int(inp.right_pressed) - int(inp.left_pressed)
         dy = int(inp.down_pressed) - int(inp.up_pressed)
         if dx or dy:
-            target = self._spatial_stage_neighbor(dx, dy)
+            if self.passport:
+                target = (self.stage_cursor + (dy or dx)) % len(self.world.chapters)
+            else:
+                target = self._spatial_stage_neighbor(dx, dy)
             if target != self.stage_cursor:
                 self.stage_cursor = target
                 self.pending_chapter = target
@@ -4327,6 +5470,12 @@ class GameSim:
             self.messages.append(f"{spec.name}: LOCKED. Complete the connected installations first.")
             self.note("hit")
             return
+        if inp.action_pressed and CAMPAIGN_ROSTER[target].boss.id in self.converted:
+            self.passport_saved = 0
+            self.appeal = Appeal.open(self)
+            self.scene = "appeal"
+            self.note("ui")
+            return
         self.pending_chapter = None
         self._begin_level_intro(target)
 
@@ -4339,6 +5488,15 @@ class GameSim:
         else:
             self.pending_chapter = None
             self.scene = "action"
+
+    def player_hitbox(self):
+        """Cached, pose-aware bounds for damage and hostile body contact."""
+        record = self.world.character if self.world else self.installer.choices.character.to_record()
+        key = (record.get("assetPack", ""), record.get("assetDigest", ""), record.get("kind", "david"))
+        if key != self._player_profile_key:
+            self._player_profile = character_profile(record, self.installer.character_roots)
+            self._player_profile_key = key
+        return world_hitbox(self.body, self.side_sprite_frame(), self._player_profile)
 
     def side_sprite_frame(self) -> str:
         """Return the authored side-view pose represented by current physics."""
@@ -4378,16 +5536,34 @@ class GameSim:
         self.flight_ticks = FLIGHT_TICKS
         self.flight_direction = "out"
         self.editing = False
+        self.edit_preparation_result = None
+        rows, start, map_index = list(self.tiles), self._tile_under_player(), self.map_index
+        def prepare():
+            yield from prepare_jump_geometry_steps()
+            baseline = yield from reachability_steps(rows, start, nodes_per_yield=ROUTE_CHECK_NODES,
+                                                     stable_yields=True, network_pairs=self.edit_network_pairs)
+            preview = normalize_ladder_tiles(rows)
+            reached = baseline if preview == rows else (yield from reachability_steps(
+                preview, start, nodes_per_yield=ROUTE_CHECK_NODES, stable_yields=True,
+                network_pairs=self.edit_network_pairs))
+            return (tuple(rows), start, map_index), baseline, preview, reached
+        self.edit_preparation_job = prepare()
         self.messages.append(f"{self.character_name} flies out of the playfield toward the edit view.")
 
     def _step_flight(self, inp: InputState) -> None:
+        if self.flight_direction == "out" and self.edit_preparation_job is not None:
+            try:
+                next(self.edit_preparation_job)
+            except StopIteration as done:
+                self.edit_preparation_result = done.value
+                self.edit_preparation_job = None
         self.flight_ticks = max(0, self.flight_ticks - 1)
         if self.flight_ticks <= 0:
             if self.flight_direction == "in":
                 self.scene = "action"
                 self.edit_player_ghost = None
                 self.messages.append(f"{self.character_name} lands back in the playfield.")
-            else:
+            elif self.edit_preparation_job is None:
                 self._enter_edit()
 
     def _begin_network_transition(self, entity: Entity) -> None:
@@ -4407,7 +5583,7 @@ class GameSim:
         self.body = replace(self.body, vx=0.0, vy=0.0)
         if self.network_protocol != "skyway":
             self.messages.append(f"{self.network_protocol.upper()}: {self.network_operation}.")
-        self.note("ui")
+        self.note("portal")
 
     def _step_network(self, inp: InputState) -> None:
         """Run a short deterministic connection/traversal interstitial."""
@@ -4466,7 +5642,6 @@ class GameSim:
         self.scene = "action"
         if self.network_protocol != "skyway":
             self.messages.append(f"Link established. Traversed by {self.network_protocol.upper()}.")
-        self.note("collect")
 
     def _edit_bounds(self) -> tuple[int, int, int, int]:
         min_x = max(0, int(self.cam_x // TILE))
@@ -4474,6 +5649,12 @@ class GameSim:
         max_x = min(len(self.tiles[0]) - 1, int((self.cam_x + 320 - 1) // TILE))
         max_y = len(self.tiles) - 1
         return min_x, min_y, max_x, max_y
+
+    @property
+    def edit_network_pairs(self) -> bool:
+        # On a mounted hardware island, both terminals lead to other maps.
+        # Pairing those local N glyphs would invent a shortcut across it.
+        return not bool(self.chapter.get("maps"))
 
     @staticmethod
     def _rect_cells(x: float, y: float, width: float, height: float) -> set[tuple[int, int]]:
@@ -4489,6 +5670,9 @@ class GameSim:
         """Cells occupied by the left-behind player pose or live helpers."""
 
         reserved: set[tuple[int, int]] = self.skyway_reserved_cells()
+        for e in self.entities:
+            if e.kind == "job-node":
+                reserved.update((int(e.x), int(e.y) + dy) for dy in (-1, 0, 1))
         ghost = self.edit_player_ghost
         if ghost and int(ghost.get("map_index", -1)) == self.map_index:
             feet_x = float(ghost["feet_x"])
@@ -4528,6 +5712,8 @@ class GameSim:
                 for offset in (-2, -1, 0, 1)}
 
     def _begin_return_flight(self) -> None:
+        self.edit_forecast_job = None
+        self.edit_preparation_job = self.edit_preparation_result = self.edit_seal_job = None
         self.editing = False
         self.scene = "flight"
         self.flight_direction = "in"
@@ -4541,6 +5727,7 @@ class GameSim:
         min_x, min_y, max_x, max_y = self._edit_bounds()
         self.edit_cursor = (max(min_x, min(max_x, tx)), max(min_y, min(max_y, ty - 4)))
         self.edit_ops = []
+        self.edit_redo = []
         self.edit_tile_index = 0
         self.edit_move_cooldown = 0
         self.edit_move_direction = (0, 0)
@@ -4553,15 +5740,37 @@ class GameSim:
         self.zone_history = [list(self.tiles)]
         self.edit_start = (tx, ty)
         self.edit_goal_ready = False
-        self.edit_baseline_reachable = reachable_from(self.tiles, self.edit_start)
+        prepared = self.edit_preparation_result
+        if prepared is not None and prepared[0] != (tuple(self.tiles), self.edit_start, self.map_index):
+            prepared = None
+        self.edit_preparation_job = self.edit_preparation_result = None
+        self.edit_baseline_reachable = set(prepared[1]) if prepared else reachable_from(
+            self.tiles, self.edit_start, network_pairs=self.edit_network_pairs)
         occupied = self.edit_reserved_cells() | {(e.x, e.y) for e in self.entities if e.alive}
         upper = self.active_upper_route
-        self.edit_reward = None if upper else cache_goal(self.tiles, self.edit_start, self._edit_bounds(), occupied, self.edit_baseline_reachable)
-        if self.edit_reward:
+        self.edit_reward = None
+        if upper.get("mode") == "construction":
+            goals = {tuple(ascent["goal"]) for ascent in upper.get("ascents", [])}
+            targets = [e for e in self.entities if e.alive and e.kind == "item"
+                       and (e.x, e.y) in goals and (e.x, e.y) not in self.edit_baseline_reachable
+                       and min_x <= e.x <= max_x]
+            if targets:
+                target = min(targets, key=lambda e: abs(e.x - tx) + abs(e.y - ty))
+                self.edit_reward = (int(target.x), int(target.y))
+                target.extra.update(edit_reward=True, edit_pending=True, edit_existing=True)
+        if not self.edit_reward and (not upper or upper.get("mode") == "construction"):
+            self.edit_reward = cache_goal(self.tiles, self.edit_start, self._edit_bounds(), occupied, self.edit_baseline_reachable)
+            new_reward = self.edit_reward is not None
+        else:
+            new_reward = False
+        if new_reward:
             reward_x, reward_y = self.edit_reward
             item = COMMON_ITEMS[(self.chapter_index + reward_x) % len(COMMON_ITEMS)]
             self.entities.append(Entity("item", reward_x, reward_y, extra={"item": item, "edit_reward": True, "edit_pending": True}))
-        self._refresh_edit_routes()
+        if prepared:
+            self._finish_edit_forecast(prepared[2], prepared[3])
+        else:
+            self._refresh_edit_routes()
         self.messages.append(
             f"Edit view: {self.prompt_binding('action')} place · "
             f"{self.prompt_binding('item')} erase · {self.prompt_binding('turn')} tile type · "
@@ -4576,11 +5785,16 @@ class GameSim:
     def _new_edit_landings(self, tiles: list[str]) -> list[tuple[int, int]]:
         left, top, right, bottom = self._edit_bounds()
         reserved = self.edit_reserved_cells()
+        supports = {"#", "=", "I", "+", "B", "D", "G"}
         return [
-            (x, y) for x, y in self.edit_new_reachable
+            (x, y) for x, y in self.edit_reachable
             if left <= x <= right and top <= y <= bottom and y >= 2 and y + 1 < len(tiles)
             and tiles[y][x] in {".", "L", "+"}
-            and tiles[y + 1][x] in {"#", "=", "I", "+", "B", "D", "G"}
+            and tiles[y + 1][x] in supports
+            # A graph cell can already be reachable in mid-jump. Giving it a
+            # permanent landing (for example bridging a code pit) is still a
+            # useful new route. Repainting existing support earns nothing.
+            and ((x, y) in self.edit_new_reachable or self.original_tiles[y + 1][x] not in supports)
             and all(tiles[yy][x] in {".", "L", "+"} for yy in (y - 1, y - 2))
             and (x, y) not in reserved
             and not any(e.alive and int(e.x) == x and int(e.y) == y for e in self.entities)
@@ -4598,6 +5812,12 @@ class GameSim:
         upper = self.active_upper_route
         if not upper or not self.edit_goal_ready:
             return
+        if upper.get("mode") == "construction":
+            # New worlds gain access through the player's actual terrain.
+            # Old sealed worlds retain their authored ring portals.
+            upper["unlocked"] = any(tuple(point) in self.edit_reachable for point in upper["entries"])
+            self._store_upper_route(upper)
+            return
         candidates = self._new_edit_landings(self.tiles)
         if not candidates:
             return
@@ -4607,6 +5827,10 @@ class GameSim:
         upper["lifts"] = [*upper.get("lifts", []), lift]
         upper["unlocked"] = True
         self.entities.extend(self._skyway_lift_pair(lift))
+        self._store_upper_route(upper)
+        self.note("collect")
+
+    def _store_upper_route(self, upper: dict[str, Any]) -> None:
         # Keep runtime-map metadata with the sealed chapter. Cow's ephemeral
         # map is persisted separately in progress along with its tile edits.
         chapter = dict(self.chapter)
@@ -4617,13 +5841,16 @@ class GameSim:
         elif self.map_index == 0:
             chapter["upperTraversal"] = dict(upper)
         self.world.chapters[self.chapter_index] = chapter
-        self.note("collect")
 
     def _refresh_edit_routes(self) -> None:
         # Sealing normalizes ladder ends. Forecast that same arrangement, and
         # recompute only after edits/undo/reset rather than on every frame.
         preview = normalize_ladder_tiles(self.tiles)
-        self.edit_reachable = reachable_from(preview, self.edit_start)
+        self._finish_edit_forecast(preview, reachable_from(preview, self.edit_start, network_pairs=self.edit_network_pairs))
+
+    def _finish_edit_forecast(self, preview, reached) -> None:
+        self.edit_forecast_job = None
+        self.edit_reachable = set(reached)
         self.edit_new_reachable = self.edit_reachable - self.edit_baseline_reachable
         was_ready = self.edit_goal_ready
         if self.edit_reward is not None:
@@ -4634,7 +5861,85 @@ class GameSim:
             self.messages.append("Route connected in the forecast. Seal, then try it in play.")
             self.note("ui")
 
-    def _finish_edit_reward(self, *, sealed: bool) -> None:
+    def _queue_edit_forecast(self) -> None:
+        rows, start = list(self.tiles), self.edit_start
+        left, _, right, _ = self._edit_bounds()
+        left, right = max(0, left - 8), min(len(rows[0]), right + 9)
+        def forecast():
+            preview = normalize_ladder_tiles(rows)
+            yield
+            # An interactive forecast needs only this construction site plus
+            # one jump's margin. This proves local routes; a creative detour
+            # outside the view is checked against the entire map on sealing.
+            reached = yield from reachability_steps([row[left:right] for row in preview], (start[0] - left, start[1]),
+                                                    stable_yields=True, network_pairs=self.edit_network_pairs)
+            return preview, {(x + left, y) for x, y in reached}
+        self.edit_forecast_job = forecast()
+        self.edit_forecast_delay = 6
+        self.edit_goal_ready = False
+        self.edit_new_reachable = set()
+
+    def _tick_edit_forecast(self) -> None:
+        if self.edit_forecast_job is None:
+            return
+        if self.edit_forecast_delay:
+            self.edit_forecast_delay -= 1
+            return
+        try:
+            next(self.edit_forecast_job)
+        except StopIteration as done:
+            self._finish_edit_forecast(*done.value)
+
+    def edit_tactical_summary(self, tiles: list[str] | None = None) -> dict[str, Any]:
+        """Analyze efficiency and tactical impact of the current unsealed OTS edit."""
+
+        ops = self.effective_edit_ops()
+        preview = list(tiles) if tiles is not None else list(self.tiles)
+        placed_ops = [op for op in ops if op.get("op") == "place"]
+        connected = self.edit_reward is not None and self.edit_goal_ready
+        clean_patch = connected and 0 < len(placed_ops) <= 5
+        kinetic_route = connected and any(op.get("tile") == "^" for op in placed_ops)
+        insulated = sum(
+            1
+            for entity in self.entities
+            if entity.alive
+            and entity.kind in {"pulse-trap", "spark-emitter"}
+            and challenge_supported(self.original_tiles, entity.kind, int(entity.x), int(entity.y))
+            and not challenge_supported(preview, entity.kind, int(entity.x), int(entity.y))
+        )
+        cover_cells = {(int(op["x"]), int(op["y"])) for op in placed_ops if op.get("tile") in {"#", "D"}}
+        cover_blocks = 0
+        if cover_cells:
+            sx, sy = self.edit_start
+            min_x, _, max_x, _ = self._edit_bounds()
+            for entity in self.entities:
+                if (
+                    entity.kind != "enemy"
+                    or not entity.alive
+                    or entity.extra.get("converted")
+                    or entity.extra.get("variant") not in MUZZLES
+                    or not (min_x <= entity.x <= max_x)
+                ):
+                    continue
+                ex, ey = int(round(entity.x)), int(round(entity.y))
+                if abs(ey - sy) > 3 or abs(ex - sx) < 2:
+                    continue
+                lo, hi = sorted((sx, ex))
+                # Count each newly screened foe once. Sample the sightline
+                # between cell centers, not the whole rectangle between them.
+                lane = [(x, round(sy + (ey - sy) * (x - sx) / (ex - sx))) for x in range(lo + 1, hi)]
+                if (not cover_cells.isdisjoint(lane)
+                        and all(self.original_tiles[y][x] not in SOLID for x, y in lane)):
+                    cover_blocks += 1
+        return {
+            "clean_patch": clean_patch,
+            "kinetic_route": kinetic_route,
+            "insulated_hazards": insulated,
+            "cover_blocks": cover_blocks,
+        }
+
+    def _finish_edit_reward(self, *, sealed: bool, summary: dict[str, Any] | None = None) -> None:
+        info = summary or {}
         for entity in self.entities:
             if not entity.extra.get("edit_pending"):
                 continue
@@ -4643,12 +5948,29 @@ class GameSim:
                 # Collection is the proof and earns the bonus, even when the
                 # static forecast could not recognize a creative solution.
                 entity.extra["edit_route_bonus"] = True
-            else:
+                if info.get("clean_patch"):
+                    entity.extra["edit_clean_patch"] = True
+                if info.get("kinetic_route"):
+                    entity.extra["edit_kinetic_route"] = True
+            elif not entity.extra.pop("edit_existing", False):
                 entity.alive = False
+            else:
+                entity.extra.pop("edit_reward", None)
         if not sealed:
             self.edit_reward = None
 
     def _step_edit(self, inp: InputState) -> None:
+        if self.edit_seal_job is not None:
+            if inp.interact:
+                self.edit_seal_job = None
+                self.messages.append("Check cancelled. Continue building.")
+            else:
+                try:
+                    next(self.edit_seal_job)
+                except StopIteration:
+                    self.edit_seal_job = None
+            return
+        self._tick_edit_forecast()
         cx, cy = self.edit_cursor
         min_x, min_y, max_x, max_y = self._edit_bounds()
         direction = (int(inp.right or inp.right_pressed) - int(inp.left or inp.left_pressed),
@@ -4672,13 +5994,16 @@ class GameSim:
         if move_now:
             cx = max(min_x, min(max_x, cx + direction[0]))
             cy = max(min_y, min(max_y, cy + direction[1]))
+        cursor_moved = (cx, cy) != self.edit_cursor
         self.edit_cursor = (cx, cy)
-        palette = ("=", "L", "^")
-        if inp.turn_pressed:
+        palette = EDIT_PALETTE
+        if inp.turn_pressed and not inp.interact:
             self.edit_tile_index = (self.edit_tile_index + 1) % len(palette)
-            self.messages.append(f"Edit tile: {palette[self.edit_tile_index]}")
-        if inp.action_pressed:
-            tile = palette[self.edit_tile_index]
+            tile_name = {"=": "Deck", "L": "Ladder", "^": "Bumper", "#": "Cover Wall", "D": "Break-Wall"}[palette[self.edit_tile_index]]
+            self.messages.append(f"Edit tile: {palette[self.edit_tile_index]} ({tile_name})")
+            self.note("ui")
+        if inp.action_pressed or (inp.action and cursor_moved):
+            tile = palette[self.edit_tile_index % len(palette)]
             if (cx, cy) in self.edit_reserved_cells():
                 self.messages.append("Edit blocked: player and helper positions are protected.")
                 self.note("hit")
@@ -4687,8 +6012,10 @@ class GameSim:
             else:
                 op = {"op": "place", "x": cx, "y": cy, "tile": tile}
                 self.edit_ops.append(op)
-                if self._refresh_edit_preview():
+                if self._refresh_edit_preview(defer_routes=True):
+                    self.edit_redo.clear()
                     self.messages.append(f"Placed {tile} (unsealed).")
+                    self.note("ui")
                 else:
                     self.edit_ops.pop()
         if inp.item:
@@ -4699,19 +6026,29 @@ class GameSim:
                 self.messages.append("Tile is already empty; budget unchanged.")
             else:
                 self.edit_ops.append({"op": "remove", "x": cx, "y": cy})
-                if self._refresh_edit_preview():
+                if self._refresh_edit_preview(defer_routes=True):
+                    self.edit_redo.clear()
                     self.messages.append("Removed tile (unsealed).")
+                    self.note("block-break")
                 else:
                     self.edit_ops.pop()
         if inp.customize:
             self.edit_ops = []
-            self._refresh_edit_preview()
+            self.edit_redo = []
+            self._refresh_edit_preview(defer_routes=True)
             self.messages.append("Edit reset to the untouched zone.")
             return
         if inp.interact and not inp.jump_pressed:
-            if self.edit_ops:
-                self.edit_ops.pop()
-                self._refresh_edit_preview()
+            if inp.turn and self.edit_redo:
+                op = self.edit_redo.pop()
+                self.edit_ops.append(op)
+                self._refresh_edit_preview(defer_routes=True)
+                self.messages.append("Last edit restored.")
+            elif inp.turn:
+                self.messages.append("Nothing to redo.")
+            elif self.edit_ops:
+                self.edit_redo.append(self.edit_ops.pop())
+                self._refresh_edit_preview(defer_routes=True)
                 self.messages.append("Last edit undone.")
             else:
                 self.tiles = list(self.original_tiles)
@@ -4721,7 +6058,9 @@ class GameSim:
                 self._begin_return_flight()
             return
         if inp.jump_pressed:
-            self._seal_edit()
+            self.edit_forecast_job = None
+            self.edit_seal_job = self._seal_edit_steps()
+            self.messages.append("Checking safe passage before sealing…")
 
     def effective_edit_ops(self) -> list[dict[str, Any]]:
         """Collapse edit history to one budgeted final mutation per cell.
@@ -4732,6 +6071,9 @@ class GameSim:
         placed during this event restores its budget point.
         """
 
+        key = (tuple(self.original_tiles), tuple(tuple(sorted(op.items())) for op in self.edit_ops))
+        if self._edit_effective_cache is not None and self._edit_effective_cache[0] == key:
+            return self._edit_effective_cache[1]
         edited = apply_operations(list(self.original_tiles), self.edit_ops)
         operations: list[dict[str, Any]] = []
         for y, (before_row, after_row) in enumerate(zip(self.original_tiles, edited)):
@@ -4742,7 +6084,12 @@ class GameSim:
                     operations.append({"op": "remove", "x": x, "y": y})
                 else:
                     operations.append({"op": "place", "x": x, "y": y, "tile": after})
+        self._edit_effective_cache = (key, operations)
         return operations
+
+    @property
+    def edit_placed_used(self) -> int:
+        return sum(op["op"] == "place" for op in self.effective_edit_ops())
 
     @property
     def edit_budget_used(self) -> int:
@@ -4751,7 +6098,7 @@ class GameSim:
         except (IndexError, KeyError, TypeError, ValueError):
             return MAX_OPS + 1
 
-    def _refresh_edit_preview(self) -> bool:
+    def _refresh_edit_preview(self, *, defer_routes: bool = False) -> bool:
         reserved = self.edit_reserved_cells()
         if any((int(op["x"]), int(op["y"])) in reserved for op in self.edit_ops):
             self.messages.append("Edit rejected: player and helper positions are protected.")
@@ -4770,11 +6117,20 @@ class GameSim:
             return False
         self.tiles = preview
         self.chapter_map_tiles[self.map_index] = self.tiles
-        self.zone_history.append(list(self.tiles))
-        self._refresh_edit_routes()
+        # Undo is operation-based; retaining a full campaign map for every
+        # cursor brush stroke needlessly grows browser memory.
+        self.zone_history[:] = [list(self.original_tiles), list(self.tiles)]
+        if defer_routes and effective:
+            self._queue_edit_forecast()
+        else:
+            self._refresh_edit_routes()
         return True
 
     def _seal_edit(self) -> None:
+        """Synchronous entry for headless callers; interactive play yields."""
+        finish_search(self._seal_edit_steps())
+
+    def _seal_edit_steps(self):
         assert self.world is not None
         operations = self.effective_edit_ops()
         if not operations:
@@ -4782,9 +6138,22 @@ class GameSim:
             self.messages.append("No changes to seal. Returning to play.")
             self._begin_return_flight()
             return
+        preview = normalize_ladder_tiles(self.tiles)
+        reached = yield from reachability_steps(preview, self.edit_start, nodes_per_yield=ROUTE_CHECK_NODES,
+                                                stable_yields=True, network_pairs=self.edit_network_pairs)
+        self._finish_edit_forecast(preview, reached)
+        anchors = {(x, y) for y, row in enumerate(self.original_tiles) for x, glyph in enumerate(row)
+                   if glyph in "SPHONX" and (x, y) in self.edit_baseline_reachable}
+        anchors.update((int(e.x), int(e.y)) for e in self.entities if e.alive and e.kind == "network"
+                       and (int(e.x), int(e.y)) in self.edit_baseline_reachable)
+        if not anchors <= reached:
+            self.messages.append("Keep a route to the pickups and exits. Undo or adjust the blocking tiles.")
+            self.error = "invalid-zone-delta"
+            return
+        summary = self.edit_tactical_summary(preview)
         chapter = dict(self.chapter)
         if len(self.chapter_map_tiles) > 1:
-            self.tiles = normalize_ladder_tiles(self.tiles)
+            self.tiles = preview
             maps = [dict(spec) for spec in chapter.get("maps") or ()]
             if self.map_index < len(maps):
                 maps[self.map_index]["tiles"] = list(self.tiles)
@@ -4797,12 +6166,13 @@ class GameSim:
             self.chapter_map_tiles[self.map_index] = self.tiles
             self.messages.append("Hardware-island delta sealed. Reversible within this world.")
             self._award_score(500, "world edit sealed")
-            self._finish_edit_reward(sealed=True)
+            self._apply_edit_tactical_payoffs(operations, summary)
+            self._finish_edit_reward(sealed=True, summary=summary)
             self._build_skyway_lift()
             self._begin_return_flight()
             return
         chapter["tiles"] = list(self.original_tiles)
-        delta, report = make_delta(
+        delta, report = yield from make_delta_steps(
             chapter,
             operations,
             world_digest=self.world.identity.digest(),
@@ -4813,7 +6183,9 @@ class GameSim:
             self.messages.append("Invalid arrangement: " + ",".join(report["errors"]))
             self.error = "invalid-zone-delta"
             return
-        updated = apply_delta(chapter, delta)
+        # Validation already produced these normalized tiles. Reapplying and
+        # renormalizing the same delta would repeat a whole-map scan here.
+        updated = {**chapter, "tiles": list(report["tiles"]), "activeDelta": delta.to_record()}
         self.tiles = list(updated["tiles"])
         self.chapter_map_tiles[self.map_index] = self.tiles
         self.world.chapters[self.chapter_index] = updated
@@ -4821,9 +6193,29 @@ class GameSim:
         self.chapter_map_originals[self.map_index] = self.original_tiles
         self.messages.append("Zone delta sealed. Reversible.")
         self._award_score(500, "world edit sealed")
-        self._finish_edit_reward(sealed=True)
+        self._apply_edit_tactical_payoffs(operations, summary)
+        self._finish_edit_reward(sealed=True, summary=summary)
         self._build_skyway_lift()
         self._begin_return_flight()
+
+    def _apply_edit_tactical_payoffs(self, operations: list[dict[str, Any]], summary: dict[str, Any]) -> None:
+        for op in operations[:12]:
+            self._spawn_particles(int(op["x"]), int(op["y"]), "convert")
+        self.note("convert")
+        insulated = int(summary.get("insulated_hazards") or 0)
+        if insulated:
+            if self.player_bs > 0:
+                self.player_bs = max(0, self.player_bs - 6 * insulated)
+            self._increase_item_strength("hazard insulation", amount=8 * insulated)
+            self._award_score(200 * insulated, "hazard insulated")
+            self.messages.append(f"Tactical edit: {insulated} hazard insulated! BS reduced.")
+        cover_blocks = int(summary.get("cover_blocks") or 0)
+        if cover_blocks:
+            if self.player_bs > 0:
+                self.player_bs = max(0, self.player_bs - 4 * cover_blocks)
+            self._increase_item_strength("tactical cover", amount=6 * cover_blocks)
+            self._award_score(150 * cover_blocks, "tactical cover wall")
+            self.messages.append("Cover wall blocks enemy sightline!")
 
     def pause_rows(self) -> tuple[str, ...]:
         if self.display == "crt" and not self.accessibility.reduced_motion:
@@ -4839,8 +6231,9 @@ class GameSim:
                 "reroll",
                 "omega-code",
                 "credits",
+                "feedback",
             )
-        return ("fidelity", "display", "items", "audio", "controls", "reroll", "omega-code", "credits")
+        return ("fidelity", "display", "items", "audio", "controls", "reroll", "omega-code", "credits", "feedback")
 
     def _adjust_crt_control(self, control: str, delta: int) -> None:
         current = dict(self.settings.get("crt") or {})
@@ -4866,6 +6259,9 @@ class GameSim:
             return
         delta = -1 if inp.left_pressed else (1 if inp.right_pressed else 0)
         selected = rows[self.pause_cursor]
+        if selected == "feedback" and (inp.jump_pressed or inp.action_pressed):
+            self.feedback_requested = True
+            return
         if selected == "credits" and (inp.jump_pressed or inp.action_pressed):
             self.start_credits()
             return
@@ -5119,7 +6515,6 @@ class GameSim:
                 settings=settings,
                 force_logo=self.installer.force_logo,
                 content=load_content(self.installer.content_paths),
-                chapter_ids=("corrupted-install",) if self.web_chapter_one else None,
             )
             next_settings = apply_presentation(settings, quality=str(settings.get("quality") or self.fidelity))
             next_quality = str(next_settings.get("quality") or self.fidelity)
@@ -5150,7 +6545,11 @@ class GameSim:
         self.reroll_root_seed = root_seed
         self.installer.choices.seed = next_seed
         self.installer.world = new_world
+        if self.season and self.save_path == (user_data_dir() / f"{self.season.seed}.json"):
+            # A reroll leaves the event. Preserve its last manual save.
+            self.save_path = None
         self.world = new_world
+        self.souvenirs.clear()
         self.settings = next_settings
         self.quality = next_quality
         self.fidelity, self.display = next_fidelity, next_display
@@ -5162,10 +6561,6 @@ class GameSim:
         self.selected_attack = ATTACKS[0]
         self.score = 0
         self.player_bs = 0
-        self.combo = 0
-        self.combo_ticks = 0
-        self.combo_events = {}
-        self.combo_name = ""
         self.omega_letters = ""
         self.omega_door_spawned = False
         self.omega_door_map = -1
@@ -5184,6 +6579,9 @@ class GameSim:
         self.reroll_confirm_yes = False
         self.recovery_reason = ""
         self.messages = []
+        self.chapter_bests.clear()
+        self.chapter_medals.clear()
+        self.appeal_bests.clear()
         self._load_chapter(0)
         self.scene = "action"
         self.messages.append(f"World rerolled as {next_seed}. Previous world archived.")
@@ -5196,11 +6594,26 @@ class GameSim:
     def _retry_checkpoint(self) -> None:
         if not self.tiles:
             return
+        self.job.timer = 0
+        self.job.hint = ""
         self._reset_boss_gate_for_checkpoint()
-        self._activate_map(self.map_index, reset_body=True)
+        self._activate_map(self.map_index, reset_body=True, spawn_companions=False)
+        self.body = self._boss_checkpoint_body() or self._field_landing() or self.body
+        # Keep the retry field visible behind its validated restart point,
+        # with a five-second warning. Lost pickups remain lost this run.
+        if self.active_corruption_front is not None:
+            self._reset_corruption_front(retry=True)
+        self.pit_exposure_ticks = 0
+        self._spawn_persistent_companions()
+        self._snap_camera()
         self.combat = None
+        self.boss_defeat = {}
+        self.boss_defeat_ticks = 0
         self.projectiles = []
+        self.bomb_bursts.clear()
         self.enemy_projectiles = []
+        self.stamp_volley = None
+        self.stamp_impacts.clear()
         self.attack_timer = 0
         self.action_reset_ticks = 0
         for entity in self.entities:
@@ -5268,43 +6681,71 @@ class GameSim:
                 )
             )
 
-    def save_to_disk(self) -> None:
+    def _save_slot(self):
+        if self.save_path is not None:
+            return self.save_path
+        return user_data_dir() / (f"{self.season.seed}.json" if self.season else "save.json")
+
+    def save_to_disk(self) -> bool:
         if self.world is None:
-            return
-        path = self.save_path or (user_data_dir() / "save.json")
-        write_save(path, self.save_record())
+            return False
+        path = self._save_slot()
+        self.save_notice_ticks = 180
+        try:
+            write_save(path, self.save_record())
+        except (OSError, RuntimeError, ValueError) as exc:
+            self.messages.append(f"Save failed: {exc}")
+            self.save_notice = "Save failed. Check local storage."
+            self.note("hit")
+            return False
         self.save_path = path
+        self.save_notice = f"Saved locally   /   {self.season.name if self.season else 'Campaign'}"
         self.messages.append(f"Saved locally ({path.name}).")
         self.note("ui")
+        return True
 
-    def load_from_disk(self) -> None:
-        path = self.save_path or (user_data_dir() / "save.json")
+    def load_from_disk(self, *, slot=None) -> None:
+        path = slot or self._save_slot()
+        # Commit the replacement only after validation, content loading,
+        # rebuilding maps and restoring progress have all succeeded.
         try:
             record = read_save(path)
-        except SaveError as exc:
+            restored = GameSim(installer=self.installer, save_path=path, tick=self.tick,
+                               last_input_device=self.last_input_device, developer_mode=self.developer_mode,
+                               theme_palette=self.theme_palette)
+            restored._restore_record(record)
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError,
+                RuntimeError, OverflowError) as exc:
             self.messages.append(f"Load failed: {exc}")
+            self.save_notice = ("Save needs a different content pack" if isinstance(exc, ContentCompatibilityError)
+                                else "Cannot load a compatible local save")
+            self.save_notice_ticks = 180
+            self.note("hit")
             return
-        from .generation import SealedWorld
+        self.__dict__.update(restored.__dict__)
+        self.installer.world = self.world
+        self.installer.set_choice(seed=self.world.identity.seed)
+
+    def _restore_record(self, record):
         from .identity import WorldIdentity
 
         world_rec = record["world"]
         identity = WorldIdentity.from_record(world_rec["identity"])
-        try:
-            require_exact_content(identity, load_content(self.installer.content_paths))
-        except (ContentCompatibilityError, ValueError) as exc:
-            self.messages.append(f"Load failed: {exc}")
-            return
-        self.world = SealedWorld(
+        content = load_content(self.installer.content_paths)
+        require_exact_content(identity, content, sealed_save=True)
+        restored_world = SealedWorld(
             identity=identity,
             chapters=world_rec["chapters"],
             receipt=world_rec.get("receipt") or {},
             character=world_rec.get("character") or {},
             settings=world_rec.get("settings") or {},
         )
+        self.world = expand_chapter_one_world(restored_world, content)
         progress = record.get("progress") or {}
         self.penguins = int(progress.get("penguins") or 0)
         self.converted = list(progress.get("converted") or [])
-        self.inventory = list(progress.get("inventory") or self.inventory)
+        saved_inventory = progress.get("inventory")
+        self.inventory = list(STARTING_INVENTORY if saved_inventory is None else saved_inventory)
         self.item_strength = max(
             0,
             min(MAX_ITEM_STRENGTH, int(progress.get("itemStrength", STARTING_ITEM_STRENGTH))),
@@ -5313,7 +6754,6 @@ class GameSim:
         attack = str(progress.get("selectedAttack") or self.selected_attack)
         self.selected_attack = attack if attack in ATTACKS else ATTACKS[0]
         self.score = int(progress.get("score") or 0)
-        self.player_bs = max(0, min(MAX_BS, int(progress.get("playerBS") or 0)))
         restored_letters = str(progress.get("omegaLetters") or "")
         self.omega_letters = "".join(letter for letter in OMEGA_LETTERS if letter in restored_letters)
         self.rerolls = int(progress.get("rerolls") or 0)
@@ -5333,7 +6773,48 @@ class GameSim:
             min(GOLIATH_MINION_COUNT, int(progress.get("goliathMinionsDefeated") or 0)),
         )
         idx = int(progress.get("chapterIndex") or 0)
+        if not 0 <= idx < len(CAMPAIGN_ROSTER):
+            raise SaveError("invalid chapter")
+        tokens = progress.get("souvenirs")
+        if self.season and isinstance(tokens, list):
+            self.souvenirs = {n for n in tokens if type(n) is int and 0 <= n < 12}
         self._load_chapter(idx)
+        legacy = self.job.legacy
+        self.job = JobProgress.restore(progress.get("chapterJob"))
+        self.job.legacy = legacy
+        bests = progress.get("chapterBests")
+        self.chapter_bests = {
+            spec.id: bests[spec.id] for spec in CAMPAIGN_ROSTER
+            if isinstance(bests, dict) and bests.get(spec.id) in GRADES
+        }
+        self.passport = False
+        self.appeal = None
+        self.chapter_medals = {}
+        self.appeal_bests = {}
+        medals = progress.get("chapterMedals")
+        appeals = progress.get("appealBests")
+        for spec in CAMPAIGN_ROSTER:
+            if isinstance(medals, dict) and isinstance(medals.get(spec.id), list):
+                self.chapter_medals[spec.id] = [m for m in MEDALS if m in medals[spec.id]]
+            result = appeals.get(spec.id) if isinstance(appeals, dict) else None
+            if (isinstance(result, list) and len(result) == 2 and all(type(v) is int for v in result)
+                    and 0 <= result[0] < 3 and 0 < result[1] < 3600):
+                self.appeal_bests[spec.id] = tuple(result)
+        for entities in self.chapter_map_entities:
+            if any(e.kind == "job-node" and e.extra["node"] == "switch"
+                   and e.extra["mark"] in self.job.marks for e in entities):
+                self._apply_switch(entities)
+        # Older saves only recorded the running total. For later chapters
+        # with no known starting point, count new earnings from here.
+        self.chapter_start_score = int(progress.get("chapterStartScore", self.score if idx else 0))
+        self.chapter_start_penguins = int(progress.get("chapterStartPenguins", self.penguins if idx else 0))
+        self.best_combo = max(0, min(9, int(progress.get("bestCombo") or 0)))
+        self.rebuttals = max(0, int(progress.get("rebuttals") or 0))
+        self.close_calls = max(0, int(progress.get("closeCalls") or 0))
+        # Entering a new chapter clears BS; restoring this chapter must keep
+        # the saved meter instead of silently treating the load as a victory.
+        self.player_bs = max(0, min(MAX_BS, int(progress.get("playerBS") or 0)))
+        self.paused_from = "action"
         secret = progress.get("workshopSecret")
         if isinstance(secret, dict):
             secret_index = self._ensure_secret_level()
@@ -5352,6 +6833,16 @@ class GameSim:
         restored_map = int(progress.get("mapIndex") or 0)
         if restored_map and restored_map < len(self.chapter_map_tiles):
             self._activate_map(restored_map, reset_body=True)
+        checkpoint = progress.get("bossCheckpoint")
+        if (isinstance(checkpoint, dict)
+                and checkpoint.get("chapter") == CAMPAIGN_ROSTER[idx].id
+                and type(checkpoint.get("map")) is int
+                and 0 <= checkpoint["map"] < len(self.chapter_map_entities)
+                and checkpoint.get("boss") == CAMPAIGN_ROSTER[idx].boss.id
+                and any(entity.kind == "boss-gate"
+                        and entity.extra.get("boss") == checkpoint["boss"]
+                        for entity in self.chapter_map_entities[checkpoint["map"]])):
+            self.boss_checkpoint = (checkpoint["map"], checkpoint["boss"])
         for cache in progress.get("workshopCaches") or ():
             if not isinstance(cache, dict):
                 continue
@@ -5361,18 +6852,59 @@ class GameSim:
             if not 0 <= map_index < len(self.chapter_map_tiles):
                 continue
             rows = self.chapter_map_tiles[map_index]
-            if not (0 <= y < len(rows) and 0 <= x < len(rows[0])) or cache.get("item") not in COMMON_ITEMS:
+            if not (0 <= y < len(rows) and 0 <= x < len(rows[0])) or cache.get("item") not in ITEMS:
                 continue
-            self.chapter_map_entities[map_index].append(Entity("item", x, y, extra={
-                "item": cache["item"], "edit_reward": True, "edit_route_bonus": True,
-            }))
+            # Authored construction caches already exist as ordinary items.
+            # Restore their bonus on that entity instead of duplicating it.
+            matching = next((e for e in self.chapter_map_entities[map_index]
+                             if e.alive and e.kind == "item" and (e.x, e.y) == (x, y)), None)
+            if matching is None:
+                matching = Entity("item", x, y, extra={"item": cache["item"]})
+                self.chapter_map_entities[map_index].append(matching)
+            matching.extra.update(edit_reward=True, edit_route_bonus=True)
+            if cache.get("cleanPatch"):
+                matching.extra["edit_clean_patch"] = True
+            if cache.get("kineticRoute"):
+                matching.extra["edit_kinetic_route"] = True
+        field_save.restore(self, progress.get("field"))
+        # Preserve consumed pickups and irreversible warnings across retries.
+        front_record = progress.get("corruptionFront")
+        if self.corruption_front is not None and isinstance(front_record, dict):
+            pickup_records = front_record.get("pickups")
+            for pickup in pickup_records if isinstance(pickup_records, list) else ():
+                if not isinstance(pickup, dict) or pickup.get("kind") not in PICKUP_KINDS:
+                    continue
+                x, y, age = pickup.get("x"), pickup.get("y"), pickup.get("age")
+                if (type(x) is not int or type(y) is not int or type(age) is not int
+                        or not 0 <= x < len(self.chapter_map_tiles[0][0])
+                        or not 0 <= y < len(self.chapter_map_tiles[0])
+                        or not 1 <= age <= PICKUP_FADE_TICKS):
+                    continue
+                entity = next((e for e in self.chapter_map_entities[0]
+                               if (e.kind, e.x, e.y) == (pickup["kind"], x, y)), None)
+                if entity is not None:
+                    entity.extra["corruption_age"] = age
+                    if pickup.get("gone") is True or age == PICKUP_FADE_TICKS:
+                        entity.alive = False
+                        entity.extra["corruption_lost"] = True
         restored_scene = str(progress.get("scene") or "action")
+        if restored_scene == "pause":
+            restored_scene = str(progress.get("pausedFrom") or "pause")
         defeat = progress.get("bossDefeat")
-        if (isinstance(defeat, dict) and defeat.get("bossId") == CAMPAIGN_ROSTER[idx].boss.id
+        if restored_scene == "recovery":
+            # Loading a recorded loss must use the same fresh encounter and
+            # player recovery as pressing Retry, rather than restoring 100 BS.
+            self._retry_checkpoint()
+        elif (isinstance(defeat, dict) and defeat.get("bossId") == CAMPAIGN_ROSTER[idx].boss.id
                 and defeat.get("nextPhase") in {"advance", "duel", "minions"}
                 and restored_scene in {"boss-defeat", "pause"}):
             boss = next((entity for entity in self.entities if entity.kind == "boss"), None)
             self._begin_boss_defeat(boss, defeat["bossId"], next_phase=defeat["nextPhase"])
+        elif (restored_scene == "oligarchy" and self.oligarchy
+              and "oligarchy" in CAMPAIGN_ROSTER[idx].events
+              and CAMPAIGN_ROSTER[idx].boss.id in self.converted):
+            self.scene = "oligarchy"
+            self.pending_chapter = idx + 1 if idx + 1 < len(CAMPAIGN_ROSTER) else None
         elif (
             idx < len(CAMPAIGN_ROSTER) - 1
             and restored_scene in {"chapter-complete", "chapter-credits"}
@@ -5386,12 +6918,24 @@ class GameSim:
                 self.start_credits(return_scene="chapter-complete")
         elif restored_scene == "stage-map" and progress.get("pendingChapter") is not None:
             self.post_boss = True
-            self._open_stage_map(int(progress["pendingChapter"]), transition=False)
+            selected = int(progress["pendingChapter"])
+            self._open_stage_map(selected, transition=False)
+            if selected in self.unlocked_stage_indices():
+                self.pending_chapter = self.stage_cursor = selected
         else:
             self.pending_chapter = None
             self.post_boss = False
             self.scene = "action"
-        self.messages.append("Save restored.")
+            checkpoint_body = self._boss_checkpoint_body() or self._field_landing()
+            if (checkpoint_body is not None
+                    and (self.boss_checkpoint or checkpoint_body.feet != self.body.feet)):
+                self.body = checkpoint_body
+                if self.active_corruption_front is not None:
+                    self._reset_corruption_front(retry=True)
+                self.entities[:] = [entity for entity in self.entities if not entity.extra.get("companion")]
+                self._spawn_persistent_companions()
+                self._snap_camera()
+        self.messages.append("Save restored. Full campaign available." if self.world is not restored_world else "Save restored.")
         self.note("ui")
 
     def export_omega_code(self) -> None:
@@ -5457,6 +7001,17 @@ class GameSim:
 
     def progress_record(self) -> dict[str, Any]:
         return {
+            "field": field_save.journal(self),
+            **({"souvenirs": sorted(self.souvenirs)} if self.season else {}),
+            "corruptionFront": ({"x": self.corruption_front.x, "elapsed": self.corruption_front.elapsed,
+                                 "pickups": [{"kind": e.kind, "x": int(e.x), "y": int(e.y),
+                                              "age": e.extra["corruption_age"], "gone": not e.alive}
+                                             for e in self.chapter_map_entities[0]
+                                             if e.kind in PICKUP_KINDS and e.extra.get("corruption_age")]}
+                                if self.corruption_front else None),
+            **({"bossCheckpoint": {"chapter": CAMPAIGN_ROSTER[self.chapter_index].id,
+                                   "map": self.boss_checkpoint[0], "boss": self.boss_checkpoint[1]}}
+               if self.boss_checkpoint is not None else {}),
             "chapterIndex": self.chapter_index,
             "converted": list(self.converted),
             "convertedCapabilities": list(self.converted),
@@ -5468,14 +7023,26 @@ class GameSim:
             "inventory": list(self.inventory),
             "itemStrength": self.item_strength,
             "mapIndex": self.map_index,
-            "workshopSecret": ({"tiles": self.chapter_map_tiles[self.secret_map_index], "upperTraversal": self.chapter_map_upper[self.secret_map_index],
+            "workshopSecret": ({"tiles": (self.original_tiles if self.editing and self.map_index == self.secret_map_index
+                                           else self.chapter_map_tiles[self.secret_map_index]), "upperTraversal": self.chapter_map_upper[self.secret_map_index],
                                  "returnMap": self.secret_return_map, "returnPosition": list(self.secret_return_position)}
                                if 0 <= self.secret_map_index < len(self.chapter_map_upper) else None),
             "selectedItem": self.selected_item,
             "selectedAttack": self.current_attack,
             "score": self.score,
+            "chapterBests": dict(self.chapter_bests),
+            "chapterMedals": {k: list(v) for k, v in self.chapter_medals.items()},
+            "appealBests": {k: list(v) for k, v in self.appeal_bests.items()},
+            "chapterJob": self.job.record(),
+            "chapterStartScore": self.chapter_start_score,
+            "chapterStartPenguins": self.chapter_start_penguins,
+            "bestCombo": self.best_combo,
+            "rebuttals": self.rebuttals,
+            "closeCalls": self.close_calls,
             "workshopCaches": [
-                {"map": map_index, "x": int(entity.x), "y": int(entity.y), "item": entity.extra["item"]}
+                {"map": map_index, "x": int(entity.x), "y": int(entity.y), "item": entity.extra["item"],
+                 **({"cleanPatch": True} if entity.extra.get("edit_clean_patch") else {}),
+                 **({"kineticRoute": True} if entity.extra.get("edit_kinetic_route") else {})}
                 for map_index, entities in enumerate(self.chapter_map_entities)
                 for entity in entities
                 if entity.alive and entity.extra.get("edit_route_bonus")
@@ -5490,6 +7057,7 @@ class GameSim:
             "rerollRootSeed": self.reroll_root_seed,
             "rerolls": self.rerolls,
             "scene": self.scene,
+            **({"pausedFrom": self.paused_from} if self.scene == "pause" else {}),
             "settings": self.settings,
             "sharePolicy": self.settings.get("sharePolicy", "local-only"),
         }

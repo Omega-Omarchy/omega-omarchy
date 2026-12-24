@@ -1,0 +1,284 @@
+.........FFFFF.FFFFF............                                         [100%]
+=================================== FAILURES ===================================
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-0] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 0, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-1] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 1, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-2] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 2, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-3] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 3, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[field-4] ________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 4, mode = 'field'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-0] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 0, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-1] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 1, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-2] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 2, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-3] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 3, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+________ test_loss_retry_starts_a_full_strength_boss_encounter[turn-4] _________
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+chapter = 4, mode = 'turn'
+
+    @pytest.mark.parametrize("chapter", range(len(CAMPAIGN_ROSTER)))
+    @pytest.mark.parametrize("mode", ("field", "turn"))
+    def test_loss_retry_starts_a_full_strength_boss_encounter(sim, chapter, mode):
+        gate = enter_arena(sim, chapter)
+        boss = next(entity for entity in sim.entities if entity.kind == "boss")
+        sim._damage_side_enemy(boss, 3)
+        boss.extra.update(phase=5.0, ability_flash=8, phasing=True)
+        if mode == "turn":
+            sim._begin_combat(boss, boss=True)
+            assert any("Field pressure carries over" in line for line in sim.combat.log)
+        sim._enter_recovery()
+        sim.step(InputState(jump_pressed=True))
+        assert sim.scene == "action" and sim.combat is None
+        assert boss.extra["hp"] == boss.extra["max_hp"] == BOSS_FIELD_HEALTH
+        assert boss.extra["field_damage"] == 0
+        assert boss.extra["phase"] == 0 and not boss.extra["phasing"]
+        assert boss.extra["ability_flash"] == 0
+>       assert boss.extra["ability_cooldown"] == boss.extra["base_cooldown"]
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'base_cooldown'
+
+tests/test_boss_checkpoint.py:107: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-0]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-1]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-2]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-3]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[field-4]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-0]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-1]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-2]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-3]
+FAILED tests/test_boss_checkpoint.py::test_loss_retry_starts_a_full_strength_boss_encounter[turn-4]
+10 failed, 22 passed in 7.06s

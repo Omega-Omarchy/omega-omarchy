@@ -25,6 +25,39 @@
       chapterId: active.record.chapter.chapterId, baseDigest: active.record.baseDigest, tiles: active.history.tiles,
       changeCount: active.history.changes().length };
   }
+  async function play(payload, recordedText = null) {
+    if (location.protocol === "file:") throw Error("Serve this workshop over HTTP to play drafts.");
+    if (active.record.chapter.maps?.length) throw Error("This chapter uses linked maps; review it in the native campaign.");
+    const response = await fetch("rehearsal/index.html", {method: "HEAD"});
+    if (!response.ok) throw Error("Build the draft player: scripts/review-chapter-one.py --play --serve");
+    // Preserve Python's exact number representation in hashed recordings
+    // (for example 1.0). Parsing and re-stringifying through JS changes it.
+    sessionStorage.setItem("omega-workshop-play", recordedText ?? JSON.stringify(payload));
+    $("play-dialog").showModal();
+    $("draft-player").src = "rehearsal/";
+  }
+  const stopPlay = () => { $("draft-player").src = "about:blank"; $("play-dialog").close(); viewport.focus(); };
+  window.addEventListener("message", event => {
+    if (event.origin === location.origin && event.source === $("draft-player").contentWindow && event.data?.type === "omega-draft-return") stopPlay();
+  });
+  $("play-dialog").addEventListener("cancel", event => { event.preventDefault(); stopPlay(); });
+  $("play-draft").onclick = async () => {
+    try { finishGesture(); await play({format: "omega-rehearsal-v1", fixture: {record: active.record, draft: portable(), start: $("play-start").value, quality: $("play-quality").value}}); }
+    catch (error) { status(error.message); }
+  };
+  $("replay").onclick = () => $("replay-file").click();
+  $("replay-file").onchange = async event => {
+    try {
+      const file = event.target.files[0]; if (!file) return;
+      if (file.size > 8 * 1024 * 1024) throw Error("Replay exceeds 8 MiB.");
+      const recordedText = await file.text();
+      const payload = JSON.parse(recordedText);
+      checkedDraftTiles(payload.fixture?.draft, active.record);
+      await play(payload, recordedText);
+      status("Replay loaded");
+    } catch (error) { status(error.message); }
+    event.target.value = "";
+  };
   function save() {
     try {
       if (active.history.changes().length) localStorage.setItem(key(active.record), JSON.stringify(portable()));
@@ -112,6 +145,12 @@
     const rows = active.history.tiles;
     canvas.width = rows[0].length * 16; canvas.height = rows.length * 16;
     $("map-info").textContent = `${rows[0].length} × ${rows.length} tiles · generator ${data.generatorVersion}`;
+    for (const option of $("play-start").options) {
+      const route = {hoist: "spire", workshop: "workshop", underpass: "underpass"}[option.value];
+      option.disabled = Boolean(route && !active.record.chapter.placements?.some(s => s.route === route)) ||
+        (option.value === "construction" && !active.record.chapter.upperTraversal?.ascents?.length);
+    }
+    if ($("play-start").selectedOptions[0]?.disabled) $("play-start").value = "spawn";
     // An in-flight response from a previous visit must not overwrite this view.
     active.revision++; active.checking = false;
     if (active.report) showReport(active.report);
@@ -165,7 +204,15 @@
     // Dynamic objects remain visible for context; this draft edits the tile layer.
     for (const [kind, color] of [["movingPlatforms", "#dd93ff"], ["tiltingPlatforms", "#ffa974"], ["windColumns", "#63cddd"]]) {
       ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
-      for (const feature of active.record.chapter[kind] || []) ctx.strokeRect(feature.x * 16, feature.y * 16, feature.width * 16, (feature.height || .4) * 16);
+      for (const feature of active.record.chapter[kind] || []) {
+        const y = feature.motion === "hoist" ? feature.restY : feature.y;
+        ctx.strokeRect(feature.x * 16, y * 16, feature.width * 16, (feature.height || .4) * 16);
+        if (feature.motion === "hoist") {
+          const center = (feature.x + feature.width / 2) * 16, top = feature.crownY * 16;
+          ctx.beginPath(); ctx.moveTo(center, y * 16); ctx.lineTo(center, top);
+          ctx.moveTo(center - 7, top + 7); ctx.lineTo(center, top); ctx.lineTo(center + 7, top + 7); ctx.stroke();
+        }
+      }
     }
     ctx.setLineDash([]); ctx.strokeStyle = locked ? "#ffffff" : "#b4e77a"; ctx.lineWidth = 2;
     ctx.strokeRect(cursor[0] * 16 + 1, cursor[1] * 16 + 1, 14, 14);
@@ -241,7 +288,8 @@
 
   async function request(path, rows) {
     if (location.protocol === "file:") throw Error("Live checks need the local server. Run ./scripts/omega editor and open its editor link.");
-    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tiles: rows }) });
+    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tiles: rows, upperMode: active.record.chapter.upperTraversal?.mode }) });
     if (!response.headers.get("content-type")?.includes("application/json")) throw Error("This server has no traversal checker. Run ./scripts/omega editor and open its editor link.");
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "The traversal checker could not read this map.");

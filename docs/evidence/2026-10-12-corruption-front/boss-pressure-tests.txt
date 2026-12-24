@@ -1,0 +1,75 @@
+......................F..F.............................................. [ 66%]
+............F........................                                    [100%]
+=================================== FAILURES ===================================
+_____________ test_front_crosses_sealed_boss_gate_and_entire_arena _____________
+
+template = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+
+    def test_front_crosses_sealed_boss_gate_and_entire_arena(template):
+        game = deepcopy(template)
+        gate = next(e for e in game.entities if e.kind == "boss-gate")
+        assert game.corruption_front.limit == len(game.tiles[0]) * TILE
+        game.corruption_front.elapsed = GRACE_TICKS + 1
+        game.corruption_front.x = gate.x * TILE - 20 * TILE
+        game.body = replace(game.body, x=(gate.x + 1) * TILE + 1)
+        game._tick_boss_gates()
+        assert game.boss_checkpoint is not None
+        for _ in range(601):
+            game._tick_corruption_front(1)
+>       assert game.corruption_front.x > (gate.x + 1) * TILE
+E       AssertionError: assert 6211.037500000219 > ((388 + 1) * 16)
+E        +  where 6211.037500000219 = CorruptionFront(x=6211.037500000219, limit=6528, elapsed=1802).x
+E        +    where CorruptionFront(x=6211.037500000219, limit=6528, elapsed=1802) = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0).corruption_front
+E        +  and   388 = Entity(kind='boss-gate', x=388, y=81, alive=True, extra={'state': 'closing', 'height': 82, 'closing_ticks': 12, 'close...8, 71), (388, 72), (388, 73), (388, 74), (388, 75), (388, 76), (388, 77), (388, 78), (388, 79), (388, 80), (388, 81)]}).x
+
+tests/test_corruption_front.py:238: AssertionError
+__ test_real_time_encounter_shares_corruption_damage_and_pickup_expiry[True] ___
+
+sim = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0)
+attack = True
+
+    @pytest.mark.parametrize("attack", [False, True])
+    def test_real_time_encounter_shares_corruption_damage_and_pickup_expiry(sim, attack):
+        sim.body = standing(x=len(sim.tiles[0]) * TILE - sim.body.width)
+        sim.corruption_front.x = sim.corruption_front.limit = len(sim.tiles[0]) * TILE
+        sim.corruption_front.elapsed += 1
+        sim.score = 500
+        sim._begin_combat(Entity("boss", 20, 4, extra={"boss": "package-bureaucrat"}), boss=True)
+        sim.combat = replace(sim.combat, mode="action")
+        sim.scene = "action"
+        pickup = Entity("penguin", 0, 4, extra={"corruption_age": PICKUP_FADE_TICKS - 1})
+        sim.entities.append(pickup)
+        baseline = deepcopy(sim)
+        baseline.corruption_front = None
+        for tick in range(12):
+            inp = InputState(action_pressed=attack and tick == 11)
+            sim.step(inp)
+            baseline.step(inp)
+>       assert sim.combat.player.bs == sim.player_bs == baseline.player_bs + 2
+E       AssertionError: assert 9 == (9 + 2)
+E        +  where 9 = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0).player_bs
+E        +  and   9 = GameSim(installer=InstallerSession(step_index=13, choices=InstallerChoices(input_mode='auto', character=Character(name...non_launch_active=False, cannon_launch_ticks=0, cannon_angle=30.0, goliath_stage='penguin', goliath_minions_defeated=0).player_bs
+
+tests/test_corruption_front.py:281: AssertionError
+________ test_action_mode_pressure_uses_the_same_visible_recovery_path _________
+
+    def test_action_mode_pressure_uses_the_same_visible_recovery_path():
+        sim = GameSim.from_play_now()
+        sim.selected_attack = "patch-strike"
+        sim._begin_combat(Entity("enemy", 8, 8, extra={"variant": "lint-launcher"}), boss=False)
+        assert sim.combat is not None
+        sim.combat = replace(sim.combat, player=replace(sim.combat.player, bs=99), mode="action")
+        sim.scene = "action"
+        sim.step(InputState(action_pressed=True))
+>       assert sim.scene == "recovery"
+E       AssertionError: assert 'action' == 'recovery'
+E
+E         - recovery
+E         + action
+
+tests/test_sim_events.py:307: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_corruption_front.py::test_front_crosses_sealed_boss_gate_and_entire_arena
+FAILED tests/test_corruption_front.py::test_real_time_encounter_shares_corruption_damage_and_pickup_expiry[True]
+FAILED tests/test_sim_events.py::test_action_mode_pressure_uses_the_same_visible_recovery_path
+3 failed, 106 passed in 90.90s (0:01:30)

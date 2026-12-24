@@ -38,6 +38,11 @@ def boss_masters(path: str) -> tuple[Image.Image, ...]:
     cells = []
     for index in range(3):
         left, right = round(index * sheet.width / 3), round((index + 1) * sheet.width / 3)
+        if Path(path).stem == "singularity-v1" and index == 2:
+            # The active pose extends six pixels into the final third. Cut
+            # inside its transparent gutter (x=6..52), keeping every detached
+            # piece of the fallen boss rather than isolating one component.
+            left += 32
         if "dependency-hydra" in path:
             left, right = max(0, left - 32), min(sheet.width, right + 32)
         cell = sheet.crop((left, 0, right, sheet.height))

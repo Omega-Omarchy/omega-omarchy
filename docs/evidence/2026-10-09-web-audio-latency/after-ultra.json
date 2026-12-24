@@ -1,0 +1,69 @@
+{
+  "backend": "web-audio-effects",
+  "contextState": "running",
+  "readyEffects": 20,
+  "sdlMusicBufferSamples": 512,
+  "sdlMusicBufferMs": 10.67,
+  "lastPlay": {
+    "cue": "ui",
+    "tier": "ultra",
+    "inputToRequestMs": null,
+    "sourceStartDelayMs": 0,
+    "readyEffects": 20,
+    "activeVoices": 1,
+    "baseLatencyMs": 10.67,
+    "outputLatencyMs": 56
+  },
+  "recent": [
+    {
+      "cue": "ui",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 48
+    },
+    {
+      "cue": "jump",
+      "tier": "ultra",
+      "inputToRequestMs": 4.5,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 56
+    },
+    {
+      "cue": "land",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 64
+    },
+    {
+      "cue": "jump",
+      "tier": "ultra",
+      "inputToRequestMs": 8.2,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 56
+    },
+    {
+      "cue": "ui",
+      "tier": "ultra",
+      "inputToRequestMs": null,
+      "sourceStartDelayMs": 0,
+      "readyEffects": 20,
+      "activeVoices": 1,
+      "baseLatencyMs": 10.67,
+      "outputLatencyMs": 56
+    }
+  ]
+}

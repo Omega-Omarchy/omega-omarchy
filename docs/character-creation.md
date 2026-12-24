@@ -3,14 +3,18 @@
 The installer offers **David**, **The Omarch King**, and **The Omarch
 Queen**, with a live portrait and an editable name. Up/down or left/right
 changes the appearance; typing replaces the name; Enter selects it. Selection
-does not change movement, collision, abilities, or map generation. Default
+does not change movement, terrain collision, abilities, or map generation.
+Incoming attacks and hostile body contact use the visible bounds of the current
+pose, so a head, crown, or taller custom character can be hit where it is drawn.
+Transparent canvas padding is excluded. Default
 David records retain their previous serialized form and identity.
 
 **Create with your agent** explains the workflow and, on native builds, copies
 the portable kit to `character-agent-kit.zip` in the game's user data folder
 (`~/.local/share/omega-omarchy/` by default). The browser has a kit download and
-an **Import character ZIP** control below the game. The agent choice remains
-on character setup until the player selects an actual character.
+an **Import character ZIP** control below the game during character setup.
+Selecting **Create with your agent** scrolls to those controls. Up or Down
+returns to selection. Choose a character to continue.
 
 ## The complete replacement contract
 
@@ -87,7 +91,11 @@ offline build. The source README and prompt record document that step.
 
 All lower fidelities derive from the same Ultra artwork. The build preserves
 the ordinary 120 × 108 canvas and 36-world-pixel visual height, including
-headroom in low poses; collision remains 10 × 18. No shader tint stands in for
+headroom in low poses; terrain collision remains 10 × 18. Combat bounds use
+Ultra alpha at every fidelity, including left-facing mirroring and the slide's
+eight-pixel placement offset. Bounds are cached during character admission and
+scene setup; combat does not decode images. Existing version-1 packs acquire
+these bounds automatically without a new manifest or recompilation. No shader tint stands in for
 a new character. Special rear busts, portraits, flight, and prologue poses have
 their own artwork and dimensions.
 

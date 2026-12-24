@@ -1,0 +1,92 @@
+[
+  {
+    "seed": "whole-pass-0",
+    "difficulty": "casual",
+    "maps": 10,
+    "attempts": [
+      0,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    "seconds": 10.6,
+    "errors": []
+  },
+  {
+    "seed": "whole-pass-1",
+    "difficulty": "standard",
+    "maps": 10,
+    "attempts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "seconds": 10.62,
+    "errors": []
+  },
+  {
+    "seed": "whole-pass-2",
+    "difficulty": "precise",
+    "maps": 10,
+    "attempts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "seconds": 11.78,
+    "errors": []
+  },
+  {
+    "seed": "whole-pass-3",
+    "difficulty": "casual",
+    "maps": 10,
+    "attempts": [
+      0,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    "seconds": 10.02,
+    "errors": []
+  },
+  {
+    "seed": "whole-pass-4",
+    "difficulty": "standard",
+    "maps": 10,
+    "attempts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "seconds": 8.02,
+    "errors": []
+  },
+  {
+    "seed": "whole-pass-5",
+    "difficulty": "precise",
+    "maps": 10,
+    "attempts": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+    ],
+    "seconds": 11.32,
+    "errors": []
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "sixteen-bit": {
+    "nativeEffectOnlyMedianMs": 0.051400973461568356,
+    "nativeEffectOnlyP95Ms": 0.07010099943727255,
+    "plateBytes": 43008,
+    "transition": "chapter-complete"
+  },
+  "high": {
+    "nativeEffectOnlyMedianMs": 0.08615100523456931,
+    "nativeEffectOnlyP95Ms": 0.16960198991000652,
+    "plateBytes": 172032,
+    "transition": "chapter-complete"
+  },
+  "ultra": {
+    "nativeEffectOnlyMedianMs": 0.1196019584313035,
+    "nativeEffectOnlyP95Ms": 0.20060304086655378,
+    "plateBytes": 387072,
+    "transition": "chapter-complete"
+  }
+}

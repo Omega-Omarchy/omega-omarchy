@@ -54,7 +54,7 @@ def test_side_item_is_a_projectile_and_awards_score_on_conversion():
     target = Entity(
         "enemy",
         int((cx + 42) // TILE),
-        int(cy // TILE),
+        int(cy // TILE) - 2,  # the airborne target lies on the Logic Bomb's rising arc
         extra={"hp": 2, "variant": "hydra-node", "home": int((cx + 42) // TILE), "dir": 1},
     )
     sim.entities = [target]
@@ -114,6 +114,7 @@ def test_new_sessions_default_to_ultra_and_crt_exposes_independent_controls():
         "reroll",
         "omega-code",
         "credits",
+        "feedback",
     )
     sim.scene = "pause"
     before_scanline = float(sim.settings["crt"]["scanline"])
@@ -179,6 +180,9 @@ def test_new_enemy_roster_replaces_boss_derivatives_and_supports_special_behavio
     )
     sim.entities = [shooter]
     sim._tick_enemy_behaviors()
+    assert shooter.extra["attack_state"] == "windup" and not sim.enemy_projectiles
+    for _ in range(26):
+        sim._tick_enemy_behaviors()
     assert sim.enemy_projectiles
 
 
@@ -505,8 +509,9 @@ def test_stage_selection_uses_powered_artifact_emblem_and_shorter_side_meter():
     meter.fill((0, 0, 0))
     renderer._vs = 1
     renderer._side_meter(meter, 3, 37, 100, 100, "BS", (255, 0, 0))
-    assert meter.get_at((3, 37 + 62))[:3] != (0, 0, 0)
-    assert meter.get_at((3, 37 + 63))[:3] == (0, 0, 0)
+    # Check the center because the new frame has transparent chamfered corners.
+    assert meter.get_at((7, 37 + 62))[:3] != (0, 0, 0)
+    assert meter.get_at((7, 37 + 63))[:3] == (0, 0, 0)
 
     renderer._fid_cur = "sixteen-bit"
     assert renderer._legible_text_color((100, 80, 60)) == (115, 92, 69)
@@ -587,7 +592,7 @@ def test_ladders_are_deferred_until_after_dynamic_platform_art():
     renderer._vs = 1
     renderer._iw, renderer._ih = 320, 180
     renderer._world(pygame.Surface((320, 180)), sim)
-    deck = next(index for index, rel in enumerate(calls) if rel.endswith("_=.png"))
+    deck = next(index for index, rel in enumerate(calls) if rel.endswith(("_=.png", "_deck-atlas.png")))
     ladder = next(index for index, rel in enumerate(calls) if rel.endswith("_L.png"))
     assert deck < ladder
     pygame.quit()
@@ -611,6 +616,9 @@ def test_hostile_shots_wait_for_visible_mobs_then_ricochet_with_a_fixed_budget()
     shooter.y = 8
     shooter.extra["cooldown"] = 1
     sim._tick_enemy_behaviors()
+    assert shooter.extra["attack_state"] == "windup" and not sim.enemy_projectiles
+    for _ in range(26):
+        sim._tick_enemy_behaviors()
     assert sim.enemy_projectiles
 
     sim.entities = []
@@ -757,6 +765,50 @@ def test_item_pickups_fill_a_capped_strength_meter_and_scale_effectiveness():
     sim._increase_item_strength("patch-cable")
     assert sim.item_strength == 100
     assert sim.item_effectiveness == 1.25
+
+
+def test_service_hoist_rises_only_while_ridden():
+    sim = _flat_action_sim()
+    # The whole shaft must exist in the map: out-of-bounds space is solid,
+    # and the rider-clearance check now correctly refuses to enter it.
+    sim.tiles = ["." * 40 for _ in range(12)] + ["#" * 40]
+    sim.original_tiles = list(sim.tiles)
+    assert sim.body is not None
+    hoist = Entity(
+        "moving-platform",
+        1,
+        8,
+        extra={
+            "width": 3,
+            "axis": "vertical",
+            "range": 3,
+            "motion": "hoist",
+            "restY": 8,
+            "crownY": 2,
+            "y": 5,
+            "base_x": 1.0,
+            "base_y": 8.0,
+            "prev_x": 1.0,
+            "prev_y": 8.0,
+        },
+    )
+    sim.entities = [hoist]
+    sim.body = replace(sim.body, x=30 * TILE, y=4 * TILE, vx=0, vy=0, on_ground=True)
+    for _ in range(20):
+        sim._tick_traversal_features()
+    assert hoist.y == 8
+
+    sim.body = replace(sim.body, x=TILE + 4, y=8 * TILE - 18, vx=0, vy=0, on_ground=True)
+    for _ in range(40):
+        sim._tick_traversal_features()
+    assert hoist.y < 7
+    assert sim.body.y < 8 * TILE - 18
+    risen = hoist.y
+    sim.body = replace(sim.body, x=30 * TILE, y=4 * TILE, vx=0, vy=0, on_ground=True)
+    for _ in range(220):
+        sim._tick_traversal_features()
+    assert hoist.y > risen
+    assert abs(hoist.y - 8) < 0.001
 
 
 def test_tilting_lifts_and_updrafts_have_real_player_physics():

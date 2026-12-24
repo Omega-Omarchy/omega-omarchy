@@ -1,10 +1,40 @@
 {
-  "buildDigest": "sha256:a8fb2f09549ee17fc18db09f48075237dcea66a69092745506a97f29c1d5f5bd",
-  "buildVersion": "omega-audio-render/9-prepared-cues",
+  "buildDigest": "sha256:28416505f9ba727ed1e72563f2c286017965325db4dc646dc1d31011522be6d6",
+  "buildVersion": "omega-audio-render/10-gameplay-palette",
   "cues": {
+    "block-break": {
+      "bus": "sfx",
+      "caption": "Block broken",
+      "cooldownMs": 75,
+      "files": {
+        "high": "high/sfx/block-break.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/block-break.ogg",
+        "ultra": "ultra/sfx/block-break.ogg"
+      },
+      "gain": 0.64,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -23.6,
+          "peakDbfs": -9.1
+        },
+        "sixteen-bit": {
+          "meanDbfs": -25.4,
+          "peakDbfs": -9.0
+        },
+        "ultra": {
+          "meanDbfs": -23.7,
+          "peakDbfs": -6.0
+        }
+      },
+      "maxVoices": 2,
+      "priority": 4,
+      "sourceDigest": "sha256:ff045eecdd3b22d77d48ea73c7b830fa206ac5f79f226cc35c25a3dae03ad9af"
+    },
     "bomb": {
       "bus": "sfx",
       "caption": "Logic Bomb thrown",
+      "cooldownMs": 0,
       "files": {
         "high": "high/sfx/bomb.ogg",
         "sixteen-bit": "sixteen-bit/sfx/bomb.ogg",
@@ -14,7 +44,7 @@
       "kind": "sfx",
       "levels": {
         "high": {
-          "meanDbfs": -17.6,
+          "meanDbfs": -17.7,
           "peakDbfs": -6.6
         },
         "sixteen-bit": {
@@ -28,11 +58,70 @@
       },
       "maxVoices": 4,
       "priority": 7,
-      "sourceDigest": "sha256:ed486456687ea9a4fbcaf7addb62e3c80dacc9408070e208380bd1d7fa2b5e56"
+      "sourceDigest": "sha256:d7418133601d47bda3b10da3789cc3ae4599c59cc6d126623980ca7dccefa492"
+    },
+    "boss-defeat": {
+      "bus": "sfx",
+      "caption": "Boss defeated",
+      "cooldownMs": 1000,
+      "files": {
+        "high": "high/sfx/boss-defeat.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/boss-defeat.ogg",
+        "ultra": "ultra/sfx/boss-defeat.ogg"
+      },
+      "gain": 0.78,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -24.2,
+          "peakDbfs": -11.9
+        },
+        "sixteen-bit": {
+          "meanDbfs": -24.4,
+          "peakDbfs": -12.5
+        },
+        "ultra": {
+          "meanDbfs": -25.1,
+          "peakDbfs": -12.4
+        }
+      },
+      "maxVoices": 1,
+      "priority": 10,
+      "sourceDigest": "sha256:1f5ce14044c6a23e52bdbb03abe98f2f5b070bbde6473b0a3b773ff78c691ce1"
+    },
+    "cannon": {
+      "bus": "sfx",
+      "caption": "Cannon fired",
+      "cooldownMs": 180,
+      "files": {
+        "high": "high/sfx/cannon.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/cannon.ogg",
+        "ultra": "ultra/sfx/cannon.ogg"
+      },
+      "gain": 0.74,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -20.4,
+          "peakDbfs": -5.7
+        },
+        "sixteen-bit": {
+          "meanDbfs": -21.3,
+          "peakDbfs": -7.0
+        },
+        "ultra": {
+          "meanDbfs": -20.9,
+          "peakDbfs": -5.2
+        }
+      },
+      "maxVoices": 2,
+      "priority": 7,
+      "sourceDigest": "sha256:aba909b385e347fd87033299488662f3ea00f577d81dcca2d7d771031416b8ae"
     },
     "collect": {
       "bus": "sfx",
       "caption": "Item collected",
+      "cooldownMs": 75,
       "files": {
         "high": "high/sfx/collect.ogg",
         "sixteen-bit": "sixteen-bit/sfx/collect.ogg",
@@ -42,25 +131,26 @@
       "kind": "sfx",
       "levels": {
         "high": {
-          "meanDbfs": -22.7,
-          "peakDbfs": -10.8
+          "meanDbfs": -26.3,
+          "peakDbfs": -13.0
         },
         "sixteen-bit": {
-          "meanDbfs": -23.5,
-          "peakDbfs": -11.9
+          "meanDbfs": -26.7,
+          "peakDbfs": -13.4
         },
         "ultra": {
-          "meanDbfs": -24.2,
-          "peakDbfs": -11.4
+          "meanDbfs": -27.3,
+          "peakDbfs": -13.5
         }
       },
       "maxVoices": 4,
       "priority": 7,
-      "sourceDigest": "sha256:6fb12ce83d84778f634ae57d04231b2ef2b2bfd02a48c44e1b0cbee08b3ec442"
+      "sourceDigest": "sha256:bbb7cf7e153cf9d293dd7939597dac23010e3de44afdbf5d38b384589bce7875"
     },
     "convert": {
       "bus": "sfx",
       "caption": "Opponent converted",
+      "cooldownMs": 0,
       "files": {
         "high": "high/sfx/convert.ogg",
         "sixteen-bit": "sixteen-bit/sfx/convert.ogg",
@@ -70,21 +160,50 @@
       "kind": "sfx",
       "levels": {
         "high": {
-          "meanDbfs": -22.8,
-          "peakDbfs": -11.4
+          "meanDbfs": -23.1,
+          "peakDbfs": -11.0
         },
         "sixteen-bit": {
-          "meanDbfs": -23.3,
+          "meanDbfs": -23.5,
           "peakDbfs": -12.2
         },
         "ultra": {
-          "meanDbfs": -23.6,
-          "peakDbfs": -11.8
+          "meanDbfs": -24.0,
+          "peakDbfs": -11.4
         }
       },
       "maxVoices": 3,
       "priority": 8,
-      "sourceDigest": "sha256:bbcaf248274614f7adbcbb61d6ffda8f58cb09df3833560eda44cd16503916dd"
+      "sourceDigest": "sha256:f7041638f402ba63600c3da125efcadc2db90ec3e3eb223c550f0080a6860434"
+    },
+    "cow-reveal": {
+      "bus": "sfx",
+      "caption": "Secret Cow Level!",
+      "cooldownMs": 1000,
+      "files": {
+        "high": "high/sfx/cow-reveal.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/cow-reveal.ogg",
+        "ultra": "ultra/sfx/cow-reveal.ogg"
+      },
+      "gain": 0.8,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -23.8,
+          "peakDbfs": -8.5
+        },
+        "sixteen-bit": {
+          "meanDbfs": -24.1,
+          "peakDbfs": -9.1
+        },
+        "ultra": {
+          "meanDbfs": -24.7,
+          "peakDbfs": -8.8
+        }
+      },
+      "maxVoices": 1,
+      "priority": 10,
+      "sourceDigest": "sha256:4ee3dc5bca4ad5037e18f1ec32d9a2f26a0b21f91994178d56e7cd820012434e"
     },
     "credits-roll": {
       "bus": "music",
@@ -170,9 +289,97 @@
         "ultra": "sha256:5aa8d30eca2056a7ce9d3577d7b95ce7bffecadabf79c20a68144d359906e286"
       }
     },
+    "damage": {
+      "bus": "sfx",
+      "caption": "Player hurt",
+      "cooldownMs": 180,
+      "files": {
+        "high": "high/sfx/damage.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/damage.ogg",
+        "ultra": "ultra/sfx/damage.ogg"
+      },
+      "gain": 0.78,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -23.1,
+          "peakDbfs": -8.6
+        },
+        "sixteen-bit": {
+          "meanDbfs": -23.5,
+          "peakDbfs": -8.4
+        },
+        "ultra": {
+          "meanDbfs": -24.2,
+          "peakDbfs": -8.5
+        }
+      },
+      "maxVoices": 2,
+      "priority": 10,
+      "sourceDigest": "sha256:75cdba34d2184fcbed409687f9e6f64bbe4e90bb9f2244626cce9eca986f466a"
+    },
+    "double-jump": {
+      "bus": "sfx",
+      "caption": "Double jump",
+      "cooldownMs": 65,
+      "files": {
+        "high": "high/sfx/double-jump.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/double-jump.ogg",
+        "ultra": "ultra/sfx/double-jump.ogg"
+      },
+      "gain": 0.66,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -27.6,
+          "peakDbfs": -15.3
+        },
+        "sixteen-bit": {
+          "meanDbfs": -28.3,
+          "peakDbfs": -15.1
+        },
+        "ultra": {
+          "meanDbfs": -28.6,
+          "peakDbfs": -15.9
+        }
+      },
+      "maxVoices": 2,
+      "priority": 6,
+      "sourceDigest": "sha256:d0b372e441181a9ffed231d69f8ab9bd5cf6e0be9c2438b0f0715d788a7b1be9"
+    },
+    "enemy-alert": {
+      "bus": "sfx",
+      "caption": "Enemy preparing to attack",
+      "cooldownMs": 240,
+      "files": {
+        "high": "high/sfx/enemy-alert.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/enemy-alert.ogg",
+        "ultra": "ultra/sfx/enemy-alert.ogg"
+      },
+      "gain": 0.58,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -26.8,
+          "peakDbfs": -17.4
+        },
+        "sixteen-bit": {
+          "meanDbfs": -28.3,
+          "peakDbfs": -17.7
+        },
+        "ultra": {
+          "meanDbfs": -27.8,
+          "peakDbfs": -17.9
+        }
+      },
+      "maxVoices": 2,
+      "priority": 8,
+      "sourceDigest": "sha256:fc34a1462167d32d44be012e5c7114efdb7a43a76cdbe432a169145ed74d8e1d"
+    },
     "hit": {
       "bus": "sfx",
       "caption": "Impact",
+      "cooldownMs": 65,
       "files": {
         "high": "high/sfx/hit.ogg",
         "sixteen-bit": "sixteen-bit/sfx/hit.ogg",
@@ -183,24 +390,25 @@
       "levels": {
         "high": {
           "meanDbfs": -21.3,
-          "peakDbfs": -6.5
+          "peakDbfs": -6.3
         },
         "sixteen-bit": {
           "meanDbfs": -22.5,
-          "peakDbfs": -7.3
+          "peakDbfs": -7.1
         },
         "ultra": {
-          "meanDbfs": -21.6,
-          "peakDbfs": -5.9
+          "meanDbfs": -21.7,
+          "peakDbfs": -6.3
         }
       },
       "maxVoices": 5,
       "priority": 8,
-      "sourceDigest": "sha256:2f05fb7f39df4706a657cc13d729b90bde7afbccc8b376613a404f53fa1d2afe"
+      "sourceDigest": "sha256:c6a8453954c5b15977907fab0d29e35e7df5a874d93380b761c708dd3b9dcdb4"
     },
     "jump": {
       "bus": "sfx",
       "caption": "Jump",
+      "cooldownMs": 0,
       "files": {
         "high": "high/sfx/jump.ogg",
         "sixteen-bit": "sixteen-bit/sfx/jump.ogg",
@@ -210,25 +418,113 @@
       "kind": "sfx",
       "levels": {
         "high": {
-          "meanDbfs": -22.3,
-          "peakDbfs": -10.4
-        },
-        "sixteen-bit": {
-          "meanDbfs": -23.7,
+          "meanDbfs": -26.6,
           "peakDbfs": -10.8
         },
+        "sixteen-bit": {
+          "meanDbfs": -27.1,
+          "peakDbfs": -11.4
+        },
         "ultra": {
-          "meanDbfs": -23.8,
-          "peakDbfs": -10.9
+          "meanDbfs": -27.6,
+          "peakDbfs": -11.6
         }
       },
       "maxVoices": 3,
       "priority": 6,
-      "sourceDigest": "sha256:e0b2cb46bef1dd5e33f18ca802e568f22a159ea7653c6229591c3b7b136f3d67"
+      "sourceDigest": "sha256:f6be9ea00f3f2fc8267640ba7344062f31c338eaeda7c5019a53a7dfb226747d"
+    },
+    "land": {
+      "bus": "sfx",
+      "caption": "Landed",
+      "cooldownMs": 120,
+      "files": {
+        "high": "high/sfx/land.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/land.ogg",
+        "ultra": "ultra/sfx/land.ogg"
+      },
+      "gain": 0.48,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -23.6,
+          "peakDbfs": -11.3
+        },
+        "sixteen-bit": {
+          "meanDbfs": -24.5,
+          "peakDbfs": -11.4
+        },
+        "ultra": {
+          "meanDbfs": -24.8,
+          "peakDbfs": -12.0
+        }
+      },
+      "maxVoices": 2,
+      "priority": 2,
+      "sourceDigest": "sha256:1a7c4f49048346c2048c9c1554b063e7be4c2e26340a49df5180eae758d1d8ae"
+    },
+    "laser-charge": {
+      "bus": "sfx",
+      "caption": "Laser charging",
+      "cooldownMs": 200,
+      "files": {
+        "high": "high/sfx/laser-charge.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/laser-charge.ogg",
+        "ultra": "ultra/sfx/laser-charge.ogg"
+      },
+      "gain": 0.65,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -28.1,
+          "peakDbfs": -14.1
+        },
+        "sixteen-bit": {
+          "meanDbfs": -28.4,
+          "peakDbfs": -15.0
+        },
+        "ultra": {
+          "meanDbfs": -29.2,
+          "peakDbfs": -15.0
+        }
+      },
+      "maxVoices": 2,
+      "priority": 8,
+      "sourceDigest": "sha256:a5ff17ef260159e6a822303088ec09743345de3aee96e103ee0c5b474299f962"
+    },
+    "laser-fire": {
+      "bus": "sfx",
+      "caption": "Laser fired",
+      "cooldownMs": 110,
+      "files": {
+        "high": "high/sfx/laser-fire.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/laser-fire.ogg",
+        "ultra": "ultra/sfx/laser-fire.ogg"
+      },
+      "gain": 0.68,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -24.3,
+          "peakDbfs": -9.5
+        },
+        "sixteen-bit": {
+          "meanDbfs": -25.0,
+          "peakDbfs": -10.1
+        },
+        "ultra": {
+          "meanDbfs": -25.3,
+          "peakDbfs": -9.8
+        }
+      },
+      "maxVoices": 2,
+      "priority": 8,
+      "sourceDigest": "sha256:20b192b7d12bbaa9a2093f04bc5415bd7b5644871ed7f545adca9b41bb8eaa93"
     },
     "logo": {
       "bus": "ui",
       "caption": "Omega signal",
+      "cooldownMs": 0,
       "files": {
         "high": "high/sfx/logo.ogg",
         "sixteen-bit": "sixteen-bit/sfx/logo.ogg",
@@ -254,9 +550,39 @@
       "priority": 8,
       "sourceDigest": "sha256:ac3e0907e7c0980244bbfe201151bb66a4a71f7faa9d2ad96a3377b7914f8002"
     },
+    "portal": {
+      "bus": "sfx",
+      "caption": "Portal transfer",
+      "cooldownMs": 350,
+      "files": {
+        "high": "high/sfx/portal.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/portal.ogg",
+        "ultra": "ultra/sfx/portal.ogg"
+      },
+      "gain": 0.7,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -26.0,
+          "peakDbfs": -14.1
+        },
+        "sixteen-bit": {
+          "meanDbfs": -26.5,
+          "peakDbfs": -14.7
+        },
+        "ultra": {
+          "meanDbfs": -26.8,
+          "peakDbfs": -14.9
+        }
+      },
+      "maxVoices": 1,
+      "priority": 8,
+      "sourceDigest": "sha256:6ea9b078e1ff8581b038ea54e656f0f3241f7142ba3e74fcfd1b98f14de22a38"
+    },
     "ui": {
       "bus": "ui",
       "caption": "Menu selection",
+      "cooldownMs": 0,
       "files": {
         "high": "high/sfx/ui.ogg",
         "sixteen-bit": "sixteen-bit/sfx/ui.ogg",
@@ -266,21 +592,79 @@
       "kind": "sfx",
       "levels": {
         "high": {
-          "meanDbfs": -18.1,
-          "peakDbfs": -10.4
+          "meanDbfs": -23.3,
+          "peakDbfs": -14.8
         },
         "sixteen-bit": {
-          "meanDbfs": -21.1,
-          "peakDbfs": -10.8
+          "meanDbfs": -27.0,
+          "peakDbfs": -15.2
         },
         "ultra": {
-          "meanDbfs": -19.3,
-          "peakDbfs": -10.7
+          "meanDbfs": -24.5,
+          "peakDbfs": -15.9
         }
       },
       "maxVoices": 3,
       "priority": 9,
-      "sourceDigest": "sha256:9d5e6ea389d07e8c6b13c7525e0c3268a2b4d2e31773937361ae524f8d909f53"
+      "sourceDigest": "sha256:cac0e1f943b368ce83eacac76ce3406fc8646842d812c159b6560d4f2b62a389"
+    },
+    "ui-confirm": {
+      "bus": "ui",
+      "caption": "Menu confirmed",
+      "cooldownMs": 75,
+      "files": {
+        "high": "high/sfx/ui-confirm.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/ui-confirm.ogg",
+        "ultra": "ultra/sfx/ui-confirm.ogg"
+      },
+      "gain": 0.65,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -23.3,
+          "peakDbfs": -12.3
+        },
+        "sixteen-bit": {
+          "meanDbfs": -24.8,
+          "peakDbfs": -13.2
+        },
+        "ultra": {
+          "meanDbfs": -24.4,
+          "peakDbfs": -13.1
+        }
+      },
+      "maxVoices": 2,
+      "priority": 9,
+      "sourceDigest": "sha256:d22951d2c7aee9d348415fb101f90919362b776396ff8fd7badc8ff3513da118"
+    },
+    "voice-wave": {
+      "bus": "sfx",
+      "caption": "Voice wave fired",
+      "cooldownMs": 140,
+      "files": {
+        "high": "high/sfx/voice-wave.ogg",
+        "sixteen-bit": "sixteen-bit/sfx/voice-wave.ogg",
+        "ultra": "ultra/sfx/voice-wave.ogg"
+      },
+      "gain": 0.62,
+      "kind": "sfx",
+      "levels": {
+        "high": {
+          "meanDbfs": -26.8,
+          "peakDbfs": -12.3
+        },
+        "sixteen-bit": {
+          "meanDbfs": -26.7,
+          "peakDbfs": -12.7
+        },
+        "ultra": {
+          "meanDbfs": -27.7,
+          "peakDbfs": -13.0
+        }
+      },
+      "maxVoices": 2,
+      "priority": 5,
+      "sourceDigest": "sha256:6c7079db5661a3a6c253fba6d1b8701ce33fff6edbde830d3f20f985c9c0e15b"
     }
   },
   "defaultFidelity": "ultra",

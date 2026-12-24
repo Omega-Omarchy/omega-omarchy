@@ -7,6 +7,7 @@ import pygame
 import pytest
 
 from omega_omarchy.audio import (
+    AUDIO_CAPTIONS,
     AUDIO_FIDELITIES,
     AUDIO_SETTING_ROWS,
     AudioManager,
@@ -50,7 +51,7 @@ def test_source_sfx_masters_are_deterministic_and_stereo(tmp_path):
     _emit_sfx_masters(tmp_path)
     second = {path.relative_to(tmp_path): _digest(path) for path in tmp_path.rglob("*.wav")}
     assert first == second
-    assert set(path.parts[-2] for path in first) == {"ui", "logo", "jump", "collect", "convert", "hit", "bomb"}
+    assert set(path.parts[-2] for path in first) == set(AUDIO_CAPTIONS)
     with wave.open(str(tmp_path / "sfx" / "convert" / "master.wav"), "rb") as source:
         assert source.getframerate() == 48_000
         assert source.getnchannels() == 2

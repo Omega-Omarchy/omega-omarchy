@@ -13,8 +13,10 @@ hair, proportions, and accessories in every frame. Do not leave David artwork
 in the deliverable. Generate the art with your image tool, inspect all poses,
 and replace every path in character.json with the finished 26 PNGs.
 
-This is a visual replacement. Do not alter collisions, speed, jump, abilities,
-map generation, or game code. Keep descriptive metadata honest, including the
+This replaces the player art. Do not alter terrain physics, speed, jump,
+abilities, map generation, or game code. Incoming attacks and enemy contact
+automatically follow the visible bounds of each Ultra side-view pose; preserve
+consistent proportions and make low poses visibly low. Keep metadata honest, including the
 author and license; do not assume reference art transfers its license to new art.
 
 ## Delivery contract (version 1)
@@ -28,11 +30,14 @@ author and license; do not assume reference art transfers its license to new art
   bottom edge. Grounded feet should meet y=107, with body center around x=60.
   Keep consistent head scale and support-foot placement through the walk cycle.
   Do not independently enlarge a kick or crouch to fill its whole canvas.
-- Collision stays **10 × 18 world pixels**, below the visible shoulders/head.
-  TILE stays 16. Crowns, hair, capes, and weapons grant no extra reach.
+- Terrain collision stays **10 × 18 world pixels** (12 pixels tall while low),
+  and TILE stays 16. Combat bounds come from the current Ultra pose's visible
+  alpha (threshold 64), mirrored and anchored exactly like the sprite at every
+  detail setting. Transparent padding grants no hit area. Taller/shorter art
+  changes where incoming attacks can hit; it does not grant extra attack reach.
 - Right-facing side poses are flipped at runtime for left travel. Climbing,
   away, flight, and OTS are rear views. Portrait/turn face the viewer.
-- A slide uses the normal 120 × 108 canvas and is lowered by six world pixels
+- A slide uses the normal 120 × 108 canvas and is lowered by eight world pixels
   at runtime. Its lowest visible pixel is y=86, matching David (28 in
   Sixteen-bit, 57 in High). The compiler registers this baseline in each tier.
 - Prologue poses are centered compositions fitted to their dedicated canvases.

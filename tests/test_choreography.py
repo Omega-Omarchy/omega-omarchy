@@ -1,6 +1,8 @@
 from dataclasses import replace
 from math import dist
+from types import SimpleNamespace
 
+import pygame
 import pytest
 
 from omega_omarchy.articulation import custodian_pose, custodian_x
@@ -114,3 +116,43 @@ def test_saving_during_defeat_restores_progress_without_reward_duplication(tmp_p
     for _ in range(BOSS_SETTLE_TICKS + BOSS_DEFEAT_HOLD_TICKS):
         loaded.step(InputState())
     assert loaded.scene == "chapter-complete" and loaded.score == sim.score
+
+
+@pytest.mark.parametrize("scale", (1, 2, 3))
+def test_singularity_landing_energy_is_deterministic_bounded_and_accessible(scale):
+    renderer = Renderer(ensure_assets=False)
+    renderer._vs = scale
+    sim = SimpleNamespace(scene="boss-defeat", paused_from="boss-defeat",
+                          boss_defeat={"bossId": "singularity"},
+                          boss_defeat_ticks=BOSS_SETTLE_TICKS - 1,
+                          settings={}, accessibility=SimpleNamespace(reduced_motion=False))
+
+    def draw():
+        target = pygame.Surface((160 * scale, 100 * scale))
+        target.fill((11, 19, 27))
+        renderer._singularity_defeat_energy(target, sim, 80 * scale, 90 * scale)
+        return pygame.image.tobytes(target, "RGB")
+
+    baseline = draw()
+    assert renderer._defeat_energy is None
+    sim.boss_defeat_ticks = BOSS_SETTLE_TICKS + 8
+    impact = draw()
+    assert impact != baseline and draw() == impact
+    plate = renderer._defeat_energy
+    assert plate.get_size() == (128 * scale, 84 * scale)
+    sim.scene = "pause"
+    assert draw() == impact and renderer._defeat_energy is plate
+    sim.settings["reducedMotion"] = True
+    assert draw() == baseline
+    sim.settings.clear()
+    sim.accessibility.reduced_motion = True
+    assert draw() == baseline
+    sim.accessibility.reduced_motion = False
+    sim.boss_defeat_ticks = BOSS_SETTLE_TICKS + 48
+    assert draw() == baseline
+    sim.boss_defeat_ticks = BOSS_SETTLE_TICKS + 8
+    sim.boss_defeat["bossId"] = "package-bureaucrat"
+    assert draw() == baseline
+    sim.boss_defeat["bossId"] = "singularity"
+    sim.scene = "action"
+    assert draw() == baseline

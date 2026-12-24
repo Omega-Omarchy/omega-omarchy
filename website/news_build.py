@@ -63,6 +63,9 @@ def render_entry(entry: dict) -> str:
     e = lambda value: escape(str(value), quote=True)
     label = {"news": "News", "commit": "Commit", "release": "Release"}[entry["type"]]
     paragraphs = "".join(f"<p>{e(p)}</p>" for p in entry.get("paragraphs", []))
+    if entry.get("playtest") and entry["type"] == "news":
+        paragraphs += ('<p class="playtest-links"><a href="/play/">Play in your browser →</a>'
+                       '<a href="/#source">Get Omega for Linux →</a></p>')
     sha = f'<span class="news-sha">{e(entry["sha"])}</span>' if entry.get("sha") else ""
     return (f'<article class="news-entry" id="{e(entry["id"])}" data-kind="{e(entry["type"])}">'
             f'<div class="news-meta"><time datetime="{e(entry["date"])}">{display_date(entry["date"])}</time>'

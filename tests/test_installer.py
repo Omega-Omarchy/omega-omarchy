@@ -1,4 +1,4 @@
-from omega_omarchy import INSTALLER_COMPLETION_ACTION
+from omega_omarchy import DEFAULT_PLAY_SEED, INSTALLER_COMPLETION_ACTION
 from omega_omarchy.campaign import CAMPAIGN_ROSTER
 from omega_omarchy.installer import (
     CONFIRM_PROMPT,
@@ -32,7 +32,7 @@ def test_completion_action_is_play_now_not_reboot_now():
     assert deck["progressTitle"] == PROGRESS_TITLE
     world = session.play_now()
     assert session.completion_action == "Play Now"
-    assert world.identity.seed == "omega-fixture-1"
+    assert world.identity.seed == DEFAULT_PLAY_SEED
 
 
 def test_quality_list_navigates_with_up_down_not_left_right():
@@ -246,6 +246,30 @@ def test_confirmation_draws_progress_before_any_generation_and_keeps_real_time(m
     elapsed = session.total_elapsed_s
     clock[0] += 50
     assert session.complete and session.total_elapsed_s == elapsed
+
+
+def test_realtime_skip_yields_between_expensive_work_units(monkeypatch):
+    import omega_omarchy.installer as installer
+    now = [0.0]
+    monkeypatch.setattr(installer.time, "perf_counter", lambda: now[0])
+    prepared = object()
+
+    def work(self):
+        for i in range(3):
+            now[0] += .03
+            yield (i + 1)/4, "Preparing"
+        return prepared
+
+    monkeypatch.setattr(InstallerSession, "_prepare_world", work)
+    session = InstallerSession(step_index=PARODY_STEPS.index("confirm"), realtime=True)
+    session.next_step()
+    session.skip_progress()
+    assert session.step == "progress" and session.progress_fraction == .25
+    session.skip_progress()
+    assert session.progress_fraction == .5
+    session.tick_progress()
+    session.tick_progress()
+    assert session.complete and session.awaiting_release and session.world is prepared
 
 
 def test_character_preload_begins_at_greeter_and_selection_reuses_validation(monkeypatch):

@@ -1,0 +1,569 @@
+{
+  "platform": "linux",
+  "python": "3.12.3",
+  "pygame": "2.5.8",
+  "sdl": [
+    2,
+    32,
+    10
+  ],
+  "seed": "omega-fixture-1",
+  "mapSize": [
+    408,
+    82
+  ],
+  "results": [
+    {
+      "scenario": "field-dodge",
+      "fidelity": "sixteen-bit",
+      "frames": 336,
+      "pixelPairs": 360,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 3,
+      "update": {
+        "medianMs": 0.232,
+        "p95Ms": 0.331
+      },
+      "before": {
+        "medianMs": 0.798,
+        "p95Ms": 1.03,
+        "coldMs": 14.883
+      },
+      "after": {
+        "medianMs": 0.778,
+        "p95Ms": 0.972,
+        "coldMs": 13.866
+      },
+      "buckets": {
+        "ability": {
+          "frames": 45,
+          "before": {
+            "medianMs": 0.821,
+            "p95Ms": 1.182
+          },
+          "after": {
+            "medianMs": 0.81,
+            "p95Ms": 1.219
+          }
+        },
+        "projectiles": {
+          "frames": 222,
+          "before": {
+            "medianMs": 0.802,
+            "p95Ms": 1.032
+          },
+          "after": {
+            "medianMs": 0.781,
+            "p95Ms": 0.984
+          }
+        },
+        "flash": {
+          "frames": 10,
+          "before": {
+            "medianMs": 0.861,
+            "p95Ms": 1.716
+          },
+          "after": {
+            "medianMs": 0.839,
+            "p95Ms": 1.57
+          }
+        },
+        "moving-camera": {
+          "frames": 336,
+          "before": {
+            "medianMs": 0.798,
+            "p95Ms": 1.03
+          },
+          "after": {
+            "medianMs": 0.778,
+            "p95Ms": 0.972
+          }
+        }
+      },
+      "improvementPercent": 2.6
+    },
+    {
+      "scenario": "field-dodge",
+      "fidelity": "high",
+      "frames": 336,
+      "pixelPairs": 360,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 3,
+      "update": {
+        "medianMs": 0.241,
+        "p95Ms": 0.328
+      },
+      "before": {
+        "medianMs": 1.169,
+        "p95Ms": 1.442,
+        "coldMs": 57.668
+      },
+      "after": {
+        "medianMs": 1.176,
+        "p95Ms": 1.494,
+        "coldMs": 53.715
+      },
+      "buckets": {
+        "ability": {
+          "frames": 45,
+          "before": {
+            "medianMs": 1.202,
+            "p95Ms": 1.457
+          },
+          "after": {
+            "medianMs": 1.231,
+            "p95Ms": 1.507
+          }
+        },
+        "projectiles": {
+          "frames": 222,
+          "before": {
+            "medianMs": 1.192,
+            "p95Ms": 1.443
+          },
+          "after": {
+            "medianMs": 1.187,
+            "p95Ms": 1.486
+          }
+        },
+        "flash": {
+          "frames": 10,
+          "before": {
+            "medianMs": 1.342,
+            "p95Ms": 2.456
+          },
+          "after": {
+            "medianMs": 1.31,
+            "p95Ms": 2.404
+          }
+        },
+        "moving-camera": {
+          "frames": 336,
+          "before": {
+            "medianMs": 1.169,
+            "p95Ms": 1.442
+          },
+          "after": {
+            "medianMs": 1.176,
+            "p95Ms": 1.494
+          }
+        }
+      },
+      "improvementPercent": -0.6
+    },
+    {
+      "scenario": "field-dodge",
+      "fidelity": "ultra",
+      "frames": 336,
+      "pixelPairs": 360,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 3,
+      "update": {
+        "medianMs": 0.267,
+        "p95Ms": 0.364
+      },
+      "before": {
+        "medianMs": 2.25,
+        "p95Ms": 2.726,
+        "coldMs": 150.815
+      },
+      "after": {
+        "medianMs": 2.253,
+        "p95Ms": 2.877,
+        "coldMs": 149.987
+      },
+      "buckets": {
+        "ability": {
+          "frames": 45,
+          "before": {
+            "medianMs": 2.304,
+            "p95Ms": 2.726
+          },
+          "after": {
+            "medianMs": 2.378,
+            "p95Ms": 2.878
+          }
+        },
+        "projectiles": {
+          "frames": 222,
+          "before": {
+            "medianMs": 2.242,
+            "p95Ms": 2.682
+          },
+          "after": {
+            "medianMs": 2.272,
+            "p95Ms": 2.877
+          }
+        },
+        "flash": {
+          "frames": 10,
+          "before": {
+            "medianMs": 2.58,
+            "p95Ms": 3.394
+          },
+          "after": {
+            "medianMs": 2.461,
+            "p95Ms": 3.209
+          }
+        },
+        "moving-camera": {
+          "frames": 336,
+          "before": {
+            "medianMs": 2.25,
+            "p95Ms": 2.726
+          },
+          "after": {
+            "medianMs": 2.253,
+            "p95Ms": 2.877
+          }
+        }
+      },
+      "improvementPercent": -0.1
+    },
+    {
+      "scenario": "field-items",
+      "fidelity": "sixteen-bit",
+      "frames": 336,
+      "pixelPairs": 360,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 3,
+      "update": {
+        "medianMs": 0.243,
+        "p95Ms": 0.338
+      },
+      "before": {
+        "medianMs": 0.816,
+        "p95Ms": 1.04,
+        "coldMs": 12.664
+      },
+      "after": {
+        "medianMs": 0.785,
+        "p95Ms": 0.987,
+        "coldMs": 12.678
+      },
+      "buckets": {
+        "ability": {
+          "frames": 45,
+          "before": {
+            "medianMs": 0.841,
+            "p95Ms": 1.14
+          },
+          "after": {
+            "medianMs": 0.817,
+            "p95Ms": 1.103
+          }
+        },
+        "projectiles": {
+          "frames": 279,
+          "before": {
+            "medianMs": 0.819,
+            "p95Ms": 1.035
+          },
+          "after": {
+            "medianMs": 0.79,
+            "p95Ms": 1.008
+          }
+        },
+        "flash": {
+          "frames": 10,
+          "before": {
+            "medianMs": 0.902,
+            "p95Ms": 1.781
+          },
+          "after": {
+            "medianMs": 0.845,
+            "p95Ms": 1.591
+          }
+        },
+        "moving-camera": {
+          "frames": 336,
+          "before": {
+            "medianMs": 0.816,
+            "p95Ms": 1.04
+          },
+          "after": {
+            "medianMs": 0.785,
+            "p95Ms": 0.987
+          }
+        }
+      },
+      "improvementPercent": 3.7
+    },
+    {
+      "scenario": "field-items",
+      "fidelity": "high",
+      "frames": 336,
+      "pixelPairs": 360,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 3,
+      "update": {
+        "medianMs": 0.249,
+        "p95Ms": 0.339
+      },
+      "before": {
+        "medianMs": 1.196,
+        "p95Ms": 1.52,
+        "coldMs": 45.526
+      },
+      "after": {
+        "medianMs": 1.201,
+        "p95Ms": 1.496,
+        "coldMs": 49.951
+      },
+      "buckets": {
+        "ability": {
+          "frames": 45,
+          "before": {
+            "medianMs": 1.225,
+            "p95Ms": 1.549
+          },
+          "after": {
+            "medianMs": 1.257,
+            "p95Ms": 1.496
+          }
+        },
+        "projectiles": {
+          "frames": 279,
+          "before": {
+            "medianMs": 1.198,
+            "p95Ms": 1.548
+          },
+          "after": {
+            "medianMs": 1.202,
+            "p95Ms": 1.496
+          }
+        },
+        "flash": {
+          "frames": 10,
+          "before": {
+            "medianMs": 1.344,
+            "p95Ms": 2.238
+          },
+          "after": {
+            "medianMs": 1.351,
+            "p95Ms": 2.122
+          }
+        },
+        "moving-camera": {
+          "frames": 336,
+          "before": {
+            "medianMs": 1.196,
+            "p95Ms": 1.52
+          },
+          "after": {
+            "medianMs": 1.201,
+            "p95Ms": 1.496
+          }
+        }
+      },
+      "improvementPercent": -0.4
+    },
+    {
+      "scenario": "field-items",
+      "fidelity": "ultra",
+      "frames": 336,
+      "pixelPairs": 360,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 3,
+      "update": {
+        "medianMs": 0.28,
+        "p95Ms": 0.383
+      },
+      "before": {
+        "medianMs": 2.357,
+        "p95Ms": 2.99,
+        "coldMs": 139.134
+      },
+      "after": {
+        "medianMs": 2.291,
+        "p95Ms": 2.928,
+        "coldMs": 148.295
+      },
+      "buckets": {
+        "ability": {
+          "frames": 45,
+          "before": {
+            "medianMs": 2.481,
+            "p95Ms": 3.064
+          },
+          "after": {
+            "medianMs": 2.562,
+            "p95Ms": 3.135
+          }
+        },
+        "projectiles": {
+          "frames": 279,
+          "before": {
+            "medianMs": 2.36,
+            "p95Ms": 2.992
+          },
+          "after": {
+            "medianMs": 2.314,
+            "p95Ms": 2.966
+          }
+        },
+        "flash": {
+          "frames": 10,
+          "before": {
+            "medianMs": 2.803,
+            "p95Ms": 3.798
+          },
+          "after": {
+            "medianMs": 2.466,
+            "p95Ms": 3.158
+          }
+        },
+        "moving-camera": {
+          "frames": 336,
+          "before": {
+            "medianMs": 2.357,
+            "p95Ms": 2.99
+          },
+          "after": {
+            "medianMs": 2.291,
+            "p95Ms": 2.928
+          }
+        }
+      },
+      "improvementPercent": 2.8
+    },
+    {
+      "scenario": "rpg-turn",
+      "fidelity": "sixteen-bit",
+      "frames": 156,
+      "pixelPairs": 180,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 0,
+      "update": {
+        "medianMs": 0.006,
+        "p95Ms": 0.012
+      },
+      "before": {
+        "medianMs": 0.822,
+        "p95Ms": 1.147,
+        "coldMs": 12.742
+      },
+      "after": {
+        "medianMs": 0.773,
+        "p95Ms": 1.013,
+        "coldMs": 11.989
+      },
+      "buckets": {
+        "settled-camera": {
+          "frames": 156,
+          "before": {
+            "medianMs": 0.822,
+            "p95Ms": 1.147
+          },
+          "after": {
+            "medianMs": 0.773,
+            "p95Ms": 1.013
+          }
+        }
+      },
+      "improvementPercent": 6.1
+    },
+    {
+      "scenario": "rpg-turn",
+      "fidelity": "high",
+      "frames": 156,
+      "pixelPairs": 180,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 0,
+      "update": {
+        "medianMs": 0.008,
+        "p95Ms": 0.012
+      },
+      "before": {
+        "medianMs": 1.36,
+        "p95Ms": 1.722,
+        "coldMs": 47.655
+      },
+      "after": {
+        "medianMs": 1.219,
+        "p95Ms": 1.541,
+        "coldMs": 50.713
+      },
+      "buckets": {
+        "settled-camera": {
+          "frames": 156,
+          "before": {
+            "medianMs": 1.36,
+            "p95Ms": 1.722
+          },
+          "after": {
+            "medianMs": 1.219,
+            "p95Ms": 1.541
+          }
+        }
+      },
+      "improvementPercent": 10.4
+    },
+    {
+      "scenario": "rpg-turn",
+      "fidelity": "ultra",
+      "frames": 156,
+      "pixelPairs": 180,
+      "pixelsEqual": true,
+      "maxChannelDifference": 0,
+      "cameraEqual": true,
+      "gameplayUnchanged": true,
+      "maxProjectiles": 0,
+      "update": {
+        "medianMs": 0.01,
+        "p95Ms": 0.026
+      },
+      "before": {
+        "medianMs": 2.55,
+        "p95Ms": 3.093,
+        "coldMs": 134.947
+      },
+      "after": {
+        "medianMs": 1.894,
+        "p95Ms": 2.35,
+        "coldMs": 149.068
+      },
+      "buckets": {
+        "settled-camera": {
+          "frames": 156,
+          "before": {
+            "medianMs": 2.55,
+            "p95Ms": 3.093
+          },
+          "after": {
+            "medianMs": 1.894,
+            "p95Ms": 2.35
+          }
+        }
+      },
+      "improvementPercent": 25.7
+    }
+  ],
+  "reference": "4879fdc6b54e5f04042ae10fde8970a8c2d59a7a",
+  "referenceRendererSha256": "eacc68877e91fac831a016983a289cffb9951b12e72aee4598d0575db48cff89",
+  "candidateRendererSha256": "7c7b965053dab0cc188bb8fddd78dc379b1a46fcb49c52440866d358142a0fe0"
+}

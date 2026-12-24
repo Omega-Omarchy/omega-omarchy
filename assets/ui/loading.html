@@ -1,0 +1,80 @@
+<style>
+@font-face{font-family:OmegaStartup;src:url("feedback-font.ttf") format("truetype");font-display:swap}
+html.omega-startup-active,html.omega-startup-active body{min-height:100vh!important;overflow:hidden!important}
+html.omega-startup-active #character-tools{visibility:hidden}
+#infobox{box-sizing:border-box;position:fixed!important;inset:0!important;transform:none!important;width:100vw;height:100dvh;margin:0;padding:24px;border:0!important;background:#0e0e14!important;color:#b9f27c!important;z-index:999999;text-align:center;font:15px/1.5 OmegaStartup,monospace}
+#infobox:not([hidden]){display:grid!important;place-items:center}
+#infobox[hidden],#omega-start[hidden],#omega-reload[hidden]{display:none!important}
+.omega-loading-content{width:min(784px,80vw)}
+.omega-loading-mark{width:100%;margin:0 auto 48px;text-align:left}
+.omega-loading-mark span{display:table;color:#c48448;border-bottom:2px solid #7dcfff;margin:0 0 0 2%;font-size:clamp(14px,2.5vw,30px);font-weight:700;line-height:1}
+.omega-loading-mark img{display:block;width:100%;height:auto;image-rendering:pixelated}
+#infobox-msg{font-weight:400;min-height:24px}
+.omega-loading-motion{width:140px;height:6px;margin:24px auto;overflow:hidden;background:#273024}
+.omega-loading-motion::after{content:"";display:block;width:40px;height:100%;background:#b9f27c;animation:omega-loading-sweep 1.6s ease-in-out infinite alternate}
+@keyframes omega-loading-sweep{from{transform:translateX(0)}to{transform:translateX(100px)}}
+#infobox[data-ready] .omega-loading-motion{display:none}
+#infobox-build{font-size:11px;color:#858f9f;margin:28px 0 0;letter-spacing:.02em}
+#omega-start,#omega-reload{padding:12px 22px;margin:4px auto;background:transparent;color:#b9f27c;border:1px solid #61764e;font:inherit;cursor:pointer}
+#omega-start{text-transform:uppercase;letter-spacing:.06em}
+#omega-start:hover,#omega-reload:hover{background:#202c20}
+#omega-start:focus-visible,#omega-reload:focus-visible{outline:2px solid #7dcfff;outline-offset:4px}
+#omega-start-help{font-size:12px;color:#9ca9af;margin-top:16px}
+#infobox:not([data-ready]) #omega-start-help{display:none}
+#transfer{display:none!important}
+@media(prefers-reduced-motion:reduce){.omega-loading-motion::after{animation:none;margin:auto}}
+@media(max-height:480px){.omega-loading-mark{width:65%;margin-bottom:20px}#infobox-build{margin-top:12px}#omega-start-help{margin-top:8px}}
+</style>
+<div id="infobox" role="region" aria-label="Omega Omarchy startup">
+  <div class="omega-loading-content">
+    <h1 class="omega-loading-mark" aria-label="Omega Omarchy"><span aria-hidden="true">OMEGA</span><img src="__OMEGA_WORDMARK__" alt="Omarchy" width="196" height="46"></h1>
+    <div id="infobox-msg" role="status" aria-live="polite">Loading Omega Omarchy...</div>
+    <div class="omega-loading-motion" aria-hidden="true"></div>
+    <button id="omega-start" type="button" hidden>Press Enter to continue</button>
+    <button id="omega-reload" type="button" hidden>Reload game</button>
+    <div id="omega-start-help">Or click above · Gamepad: confirm · F: feedback</div>
+    <div id="infobox-build">__OMEGA_BUILD__</div>
+  </div>
+</div>
+<script>
+(() => {
+  const screen = document.getElementById('infobox');
+  const prompt = document.getElementById('infobox-msg');
+  const start = document.getElementById('omega-start');
+  const retry = document.getElementById('omega-reload');
+  let ready = false;
+  let enterHeld = false;
+  document.documentElement.classList.add('omega-startup-active');
+  window.omegaStartRequested = false;
+  window.omegaLoadingReady = () => {
+    ready = true;
+    screen.dataset.ready = 'true';
+    prompt.textContent = 'Ready when you are.';
+    start.hidden = false;
+    document.getElementById('canvas')?.focus();
+  };
+  window.omegaLoadingDismiss = () => { screen.hidden = true; document.documentElement.classList.remove('omega-startup-active'); document.getElementById('canvas')?.focus(); };
+  window.omegaLoadingError = () => {
+    if (screen.hidden) return;
+    ready = false;
+    screen.dataset.ready = 'error';
+    prompt.textContent = 'The game could not load. Please try again.';
+    start.hidden = true;
+    retry.hidden = false;
+  };
+  const begin = () => { if (ready) window.omegaStartRequested = true; };
+  start.addEventListener('click', begin);
+  retry.addEventListener('click', () => window.location.reload());
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && enterHeld) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+    if (ready && !screen.hidden && !document.getElementById('omega-feedback')?.open && event.key === 'Enter' && !event.repeat) {
+      enterHeld = true;
+      event.preventDefault(); event.stopImmediatePropagation(); begin();
+    }
+  }, true);
+  window.addEventListener('keyup', event => {
+    if (event.key === 'Enter' && enterHeld) { enterHeld = false; event.stopImmediatePropagation(); }
+  }, true);
+  window.addEventListener('error', () => { if (!ready) window.omegaLoadingError(); });
+})();
+</script>

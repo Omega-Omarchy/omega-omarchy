@@ -28,7 +28,7 @@ usage() {
   echo "  ./scripts/omega web-serve"
   echo "  ./scripts/omega website [--landing-only | --game-dir PATH]"
   echo "  ./scripts/omega website-serve [--port 8820]"
-  echo "  ./scripts/omega editor [--seed SEED] [--port 8814]"
+  echo "  ./scripts/omega editor [--play] [--seed SEED] [--port 8814]"
   echo "  ./scripts/omega audio"
   echo "  ./scripts/omega credits [--check | --refresh-github]"
   echo "  ./scripts/omega chiptune SOURCE TARGET.wav [--style snes|genesis]"
@@ -43,16 +43,16 @@ test_scope() {
       set -- tests/test_physics.py tests/test_collision.py tests/test_save.py tests/test_identity.py tests/test_privacy.py
       ;;
     gameplay)
-      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_gameplay_upgrade.py tests/test_omega_milestone.py tests/test_golden_path.py
+      set -- tests/test_physics.py tests/test_collision.py tests/test_sim_events.py tests/test_boss_checkpoint.py tests/test_gameplay_upgrade.py tests/test_spire_routes.py tests/test_rehearsal.py tests/test_edit_challenge.py tests/test_construction_routes.py tests/test_omega_milestone.py tests/test_golden_path.py
       ;;
     combat)
-      set -- tests/test_combat.py tests/test_sim_events.py tests/test_gameplay_upgrade.py -k "combat or battle or helper or boss or rpg"
+      set -- tests/test_combat.py tests/test_sim_events.py tests/test_boss_checkpoint.py tests/test_gameplay_upgrade.py -k "combat or battle or helper or boss or rpg"
       ;;
     presentation)
       set -- tests/test_render_layout.py tests/test_flight_render.py tests/test_gameplay_upgrade.py
       ;;
     generation)
-      set -- tests/test_generation.py tests/test_chapter_design.py tests/test_identity.py tests/test_zone_delta.py
+      set -- tests/test_generation.py tests/test_chapter_design.py tests/test_construction_routes.py tests/test_route_index.py tests/test_identity.py tests/test_zone_delta.py
       ;;
     content)
       set -- tests/test_content_packs.py tests/test_pack_store.py tests/test_zone_delta.py
@@ -61,7 +61,7 @@ test_scope() {
       set -- tests/test_installer.py tests/test_golden_path.py
       ;;
     assets)
-      set -- tests/test_assets.py
+      set -- tests/test_assets.py tests/test_mob_animation.py
       ;;
     audio)
       set -- tests/test_audio.py tests/test_installer.py tests/test_web.py -k "audio or sound"
@@ -86,10 +86,22 @@ case "$cmd" in
     usage
     ;;
   check|release-check)
-    "$PY" -m omega_omarchy assets
+    # Bake once, then run the asset tests in the same process. They reuse
+    # the completed bake. No other process may read the assets mid-write.
+    "$PY" - <<'PYTHON'
+import pytest
+from omega_omarchy.assets import build_assets
+
+build_assets()
+raise SystemExit(pytest.main(["tests/test_assets.py"]))
+PYTHON
     "$PY" -m omega_omarchy validate-pack "$ROOT/src/omega_omarchy/data/content-packs/omega-core"
     "$PY" -m omega_omarchy validate-pack "$ROOT/examples/content-packs/vertical-garden"
-    "$PY" -m pytest "$ROOT/tests"
+    workers=()
+    if [[ -n "${OMEGA_TEST_WORKERS:-}" ]]; then
+      workers=(-n "$OMEGA_TEST_WORKERS" --dist loadfile)
+    fi
+    "$PY" -m pytest "${workers[@]}" --ignore=tests/test_assets.py tests
     "$PY" -m omega_omarchy dump-identity --seed omega-fixture-1 --no-installed-content
     "$PY" -m omega_omarchy dump-campaign
     SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-dummy}" "$PY" -m omega_omarchy run \

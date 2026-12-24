@@ -15,6 +15,88 @@ from omega_omarchy.render import Renderer
 from omega_omarchy.runtime_assets import asset_dir
 
 
+@pytest.mark.parametrize("blit_flags", [0, pygame.BLEND_ALPHA_SDL2])
+def test_settled_background_reuse_preserves_layers_and_invalidates_exact_inputs(blit_flags):
+    pygame.init()
+    pygame.display.set_mode((96, 64))
+    renderer = Renderer(ensure_assets=False)
+    renderer._parallax_blit_flags = blit_flags
+    sources = [pygame.Surface((120, 80), pygame.SRCALPHA) for _ in range(2)]
+    for index, source in enumerate(sources):
+        source.fill((32 + index * 60, 80, 140, 73))
+        pygame.draw.rect(source, (180, 30, 90, 190), (8, 9, 49, 32))
+    skies = [(8, 16, 24), (19, 31, 67)]
+    # Repeated keys exercise hits. Changes cover scrolling, layer identity,
+    # bounds, sky color, resolution, missing layers, and partial clipping.
+    cases = [(0, (0, 0), (0, 0, 100, 70), 0, (96, 64), False)] * 4
+    for field, value in ((0, 1), (1, (-5, 3)), (2, (9, 7, 81, 58)),
+                         (3, 1), (4, (80, 56))):
+        changed = list(cases[0])
+        changed[field] = value
+        cases += [tuple(changed)] * 3 + [cases[0]] * 3
+    cases += [(i % 2, (i - 9, 4 - i), (4, 3, 110, 72), i % 2, (96, 64), False) for i in range(12)]
+    cases += [(1, (-3, -8), (2, 5, 106, 68), 1, (80, 56), False)] * 4
+    cases += [(1, (-3, -8), (2, 5, 106, 68), 1, (80, 56), True)] * 2
+    cases += [(None, (0, 0), (0, 0, 0, 0), 0, (96, 64), False)] * 3
+    for index, xy, bounds, sky, size, clipped in cases:
+        actual = pygame.Surface(size)
+        actual.fill((255, 100, 0))
+        expected = actual.copy()
+        if clipped:
+            actual.set_clip((8, 7, 32, 24))
+            expected.set_clip(actual.get_clip())
+        layers = [] if index is None else [(sources[index], xy, pygame.Rect(bounds)),
+                                           (sources[1 - index], (13, -7), pygame.Rect(3, 2, 62, 49))]
+        expected.fill(skies[sky])
+        for source, destination, area in layers:
+            expected.blit(source, destination, area, special_flags=blit_flags)
+        renderer._world_background(actual, skies[sky], layers)
+        assert pygame.image.tobytes(actual, "RGB") == pygame.image.tobytes(expected, "RGB")
+        # Later drawing must not contaminate the reusable scenery.
+        actual.fill((255, 0, 0))
+    assert renderer._world_backdrop is not None
+    pygame.quit()
+
+
+def test_continuously_scrolling_background_does_not_allocate_snapshots():
+    pygame.init()
+    renderer = Renderer(ensure_assets=False)
+    target = pygame.Surface((32, 24))
+    source = pygame.Surface((64, 24))
+    for x in range(20):
+        renderer._world_background(target, (4, 8, 12), [(source, (-x, 0), source.get_rect())])
+        assert renderer._world_backdrop is None
+    pygame.quit()
+
+
+@pytest.mark.parametrize("pixel_alpha", [0, 1, 127, 254, 255])
+@pytest.mark.parametrize("surface_alpha", [128, 255])
+@pytest.mark.parametrize("colorkey", [False, True])
+def test_opaque_tile_conversion_retains_alpha_and_color_keys(pixel_alpha, surface_alpha, colorkey):
+    pygame.init()
+    pygame.display.set_mode((32, 24))
+    source = pygame.Surface((8, 6), pygame.SRCALPHA)
+    source.fill((50, 120, 190, 255))
+    source.set_at((4, 2), (210, 80, 30, pixel_alpha))
+    source.set_alpha(surface_alpha)
+    if colorkey:
+        source.set_colorkey((50, 120, 190))
+    original = pygame.image.tobytes(source, "RGBA")
+    prepared = Renderer._opaque_tile(source)
+    opaque = pixel_alpha == 255 and surface_alpha == 255 and not colorkey
+    assert bool(prepared.get_flags() & pygame.SRCALPHA) != opaque
+    for alpha_target in (False, True):
+        for xy in ((0, 0), (-3, -2), (28, 21)):
+            expected = pygame.Surface((32, 24), pygame.SRCALPHA if alpha_target else 0)
+            expected.fill((25, 85, 140, 90))
+            actual = expected.copy()
+            expected.blit(source, xy)
+            actual.blit(prepared, xy)
+            assert pygame.image.tobytes(actual, "RGBA") == pygame.image.tobytes(expected, "RGBA")
+    assert pygame.image.tobytes(source, "RGBA") == original
+    pygame.quit()
+
+
 @pytest.mark.parametrize("position", [(0, 0), (-28, -19), (63, 45), (-70, 4)])
 @pytest.mark.parametrize("metadata", ["valid", "missing", "wrong-size", "invalid-bounds"])
 def test_parallax_padding_crop_preserves_every_pixel(tmp_path, position, metadata):
@@ -237,4 +319,31 @@ def test_flash_preserves_color_opacity_and_coverage(uniform_alpha, kind):
             if uniform_alpha:
                 assert renderer._flash_overlay.get_masks()[3] == 0
                 assert renderer._flash_overlay.get_alpha() == alpha
+    pygame.quit()
+
+
+@pytest.mark.parametrize("uniform_alpha", [False, True])
+def test_solid_shading_preserves_blend_color_and_reuses_cached_surfaces(uniform_alpha):
+    pygame.init()
+    pygame.display.set_mode((256, 256))
+    renderer = Renderer(ensure_assets=False)
+    renderer._use_surface_alpha_flash = uniform_alpha
+    base = pygame.Surface((256, 256))
+    for x in range(256):
+        pygame.draw.line(base, (x, (x*3) % 256, 255-x), (x, 0), (x, 255))
+    # RPG scene/stage, menus and the workshop cursor include both dark and
+    # bright overlays. Check alpha endpoints as well as the real shade values.
+    for color in ((2, 4, 12, 112), (2, 4, 12, 142), (3, 6, 16, 88),
+                  (158, 206, 106, 60), (247, 118, 142, 82), (30, 50, 80, 0),
+                  (30, 50, 80, 255), (30, 50, 80)):
+        expected, actual = base.copy(), base.copy()
+        old = pygame.Surface(base.get_size(), pygame.SRCALPHA)
+        old.fill(color)
+        expected.blit(old, (0, 0))
+        cached = renderer._solid_overlay(base.get_size(), color)
+        assert cached is renderer._solid_overlay(base.get_size(), color)
+        actual.blit(cached, (0, 0))
+        tolerance = int(uniform_alpha)
+        assert pygame.transform.threshold(None, actual, None, (tolerance,)*3+(255,),
+            set_behavior=0, search_surf=expected) == 256*256
     pygame.quit()

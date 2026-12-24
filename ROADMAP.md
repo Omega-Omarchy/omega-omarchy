@@ -5,11 +5,54 @@ maintainer owns ordering, scope, canon, and release decisions.
 
 ## Current checkpoint
 
-Chapter 1 is playable and automatically traversed end to end, the deterministic
-generator is at `3.8.0`, and the native artifact/contribution foundations are
-credible. The 2026-09-03 complete local gate passed 298 tests with one expected
-skip; the authoritative Chapter 1 browser alpha also reaches the installer and
-accepts keyboard input in desktop Chromium. This is still a technical alpha:
+The development branch uses generator `3.20.0`, with wider Chapter 1 maps,
+rider-operated hoists, a workshop crossing that rewards construction, and nine
+route shapes. The new underpass offers a low slide/cache lane beneath a guarded
+roof that can be reached by a normal jump. The Walled Garden now has a dedicated
+hanging-garden grammar with suspended courts, vine climbs, split canopies and
+hidden glass bridges. Construction opens physical ascents with rewards and
+rest landings; new worlds no longer award a portal for each useful edit.
+Later construction sites offer jumping-platform and ladder solutions instead
+of repeating the introductory repair at every workshop.
+Reached boss arenas establish nearby retry checkpoints, including across saves,
+so a failed fight does not repeat the entire approach through a larger map.
+The browser workshop can run disposable single-map campaign drafts through the
+real simulation and export/replay inputs, including construction walkthroughs.
+Thirteen mobs have authored pose
+frames across the three detail tiers. Boss-rendering performance work has
+measured native/browser evidence in `docs/evidence`.
+
+Mobs now turn with readable signs and have distinct field behaviors: aimed
+hops, thruster roaming, arcing stings, voice waves, ballistic cannonballs and
+charged lasers. The Firewall Sentinel protects its front and the Linker Drone
+shields a nearby ally. Chapter 1 offers an optional Warden vault and a choice
+of field or debate tactics. The Bureaucrat drops a telegraphed rubber stamp. A disposable
+browser encounter lab supports review of each behavior, direction and cover;
+see [field encounters](docs/mob-behaviors.md).
+
+The October whole-game pass adds portable control glyphs and clearer hints,
+save continuity fixes, and measured browser shading improvements for RPG
+combat and construction. A continuous input-driven fixture run reaches the
+ending and credits with chapter-result save/reloads. Sixty fresh maps pass
+route checks; see the [evidence and its limits](docs/evidence/2026-10-06-whole-game/README.md).
+
+The [mastery candidate](docs/evidence/2026-12-12-mastery-candidate/README.md)
+adds optional jobs, four medals, best grades, paired defenders and seven
+three-pattern boss openings with earned shortcuts.
+
+The [replay pass](docs/evidence/2026-12-12-encore/README.md) adds a campaign
+passport, S+ grades, six Appeals Court rematches and a post-credits save.
+The **0.5.0 playtest candidate** adds recurring hunts for Pi Day, Halloween
+and Christmas, separate local saves, field checkpoints, visible recruitment
+targets and an accelerated browser replay check. See the
+[qualification report](docs/evidence/2026-12-23-christmas-050/README.md).
+The earlier milestones below still describe useful playtest and release goals.
+
+The next qualification step is fresh-player feedback across the full chapter,
+including the hoist introduction, workshop and underpass choices, return paths
+and boss.
+Automated traversal and replay checks do not establish that the pacing is fun.
+This is still a technical alpha:
 preview feedback should concentrate on fun, clarity, pacing,
 movement, combat, and first-run friction rather than treating later chapters
 as complete.

@@ -190,6 +190,9 @@ def build(output: Path, *, require_clean: bool = False) -> tuple[Path, Path]:
     if require_clean and dirty:
         raise ArtifactBuildError("release artifact requires a clean worktree")
     from omega_omarchy.credits_build import build_credits
+    # Freeze the checked-out application, whose version may be newer than
+    # this development environment's editable-install distribution metadata.
+    from omega_omarchy import __version__ as app_version
 
     for path in _required_asset_paths():
         if not path.is_dir():
@@ -200,7 +203,6 @@ def build(output: Path, *, require_clean: bool = False) -> tuple[Path, Path]:
 
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
-    app_version = version("omega-omarchy")
     architecture = platform.machine().lower().replace("amd64", "x86_64")
     release_name = f"omega-omarchy-{app_version}-linux-{architecture}"
     archive = output / f"{release_name}.tar.gz"
@@ -229,6 +231,12 @@ def build(output: Path, *, require_clean: bool = False) -> tuple[Path, Path]:
             "tkinter",
             "--exclude-module",
             "limitless_library",
+            # Nothing in the player uses Pillow's expression evaluator.
+            # Exclude its compiled operators too (CVE-2026-137940).
+            "--exclude-module",
+            "PIL.ImageMath",
+            "--exclude-module",
+            "PIL._imagingmath",
             "--distpath",
             str(temp / "frozen"),
             "--workpath",

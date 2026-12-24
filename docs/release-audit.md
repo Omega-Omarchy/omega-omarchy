@@ -23,25 +23,44 @@ dist/audit-local/audit-venv/bin/python -m pip install \
   --requirement requirements/bootstrap.txt
 dist/audit-local/audit-venv/bin/python -m pip install \
   --requirement requirements/audit-tool.txt
-dist/audit-local/audit-venv/bin/python -m pip_audit \
-  --requirement requirements/audit-targets.txt \
-  --no-deps --disable-pip --format json \
-  --output dist/audit-local/pip-audit.json
+dist/audit-local/audit-venv/bin/python tools/audit_release.py \
+  --check-dependencies dist/audit-local/pip-audit.json
 
 ./scripts/omega web
 ./scripts/omega audit-release \
   --require-clean \
   --build-distributions \
   --vulnerability-report dist/audit-local/pip-audit.json \
-  --artifact native=dist/native-local/omega-omarchy-0.1.2-linux-x86_64.tar.gz \
+  --artifact native=dist/native-local/omega-omarchy-0.5.0-linux-x86_64.tar.gz \
   --artifact web=dist/web
 ```
 
-CI runs the same dependency query and audit after its clean artifact verifier.
-Known vulnerabilities fail before report generation. The history scanner runs
-in report-only mode while the explicitly recorded historical-path finding is
-unresolved; credentials, unsafe archives, packaging failures, dependency
-advisories, and native verifier failures still fail their owning steps.
+CI runs the same query after verifying the clean artifact. The gate checks the
+entire pin inventory and retains the original pip-audit JSON, including matches.
+Incomplete results and applicable advisories fail the build. The separate
+history inventory runs in report-only mode so the release reviewer can inspect
+historical references.
+
+### Pillow 13.0.0 · review due January 31, 2027
+
+The [Pillow advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+affects optional ImageMath operators. The game uses no such operations.
+PyInstaller excludes both modules and package verification rejects the native
+operator library. Browser packs contain no Pillow installation.
+
+For this one package, version and CVE, the gate reports the match for review
+while the exclusions and source checks hold and the advisory database lists
+no available fix. The gate fails again on January 31, 2027, or earlier if a
+fix is listed or the checks fail. The upstream advisory names 13.1.0. Upgrade
+as soon as a patched release is available, check regenerated artwork and
+remove this temporary classification. Development environments still include
+the stock Pillow installation. The audit tools receive no exception.
+
+Dependency Review applies the same source and expiry checks to the specific
+12.3.0 to 13.0.0 upgrade in `pyproject.toml`. The GitHub comparison must show
+exactly one added dependency with this advisory and no published fix. A
+second affected manifest, another version or a different advisory remains
+subject to the normal review policy.
 
 Outputs under ignored `dist/audit-local/` are:
 

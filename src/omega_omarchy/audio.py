@@ -38,6 +38,19 @@ AUDIO_CAPTIONS = {
     "convert": "Opponent converted",
     "hit": "Impact",
     "bomb": "Logic Bomb thrown",
+    "ui-confirm": "Menu confirmed",
+    "double-jump": "Double jump",
+    "land": "Landed",
+    "block-break": "Block broken",
+    "damage": "Player hurt",
+    "enemy-alert": "Enemy preparing to attack",
+    "laser-charge": "Laser charging",
+    "laser-fire": "Laser fired",
+    "voice-wave": "Voice wave fired",
+    "cannon": "Cannon fired",
+    "portal": "Portal transfer",
+    "cow-reveal": "Secret Cow Level!",
+    "boss-defeat": "Boss defeated",
 }
 
 
@@ -103,7 +116,9 @@ class AudioManager:
         self.settings = normalize_audio_settings({})
         self.sounds: dict[str, pygame.mixer.Sound] = {}
         self._effect_preload_attempts: set[str] = set()
-        self.active: dict[str, list[pygame.mixer.Channel]] = {}
+        self.active: list[tuple[str, pygame.mixer.Channel, pygame.mixer.Sound]] = []
+        self._effect_clock = 0.0
+        self._last_effect: dict[str, float] = {}
         self.music_cue = ""
         self.music_path: Path | None = None
         self.music_start_offset = 0.0
@@ -120,6 +135,16 @@ class AudioManager:
         self.error = ""
         self._last_settings_ref: Mapping[str, Any] | None = None
         self._last_normalized_settings: dict[str, Any] | None = None
+        self._browser_effects = None
+        self._browser_effect_settings = None
+        if browser and enabled:
+            try:
+                from platform import window
+
+                if window.omegaEffectsAvailable:
+                    self._browser_effects = window.omegaEffects
+            except (ImportError, AttributeError):
+                pass
         try:
             self.manifest = json.loads((self.root / "audio-manifest.json").read_text(encoding="utf-8"))
             if enabled:
@@ -134,6 +159,8 @@ class AudioManager:
         """Allow playback after a browser/user gesture."""
 
         self.unlocked = True
+        if self._browser_effects is not None:
+            self._browser_effects.unlock()
 
     def _cue(self, cue_id: str) -> dict[str, Any] | None:
         cues = self.manifest.get("cues")
@@ -190,6 +217,21 @@ class AudioManager:
             if self.music_cue:
                 self._play_music(self.music_cue, preserve_position=True)
         self._apply_music_volume()
+        self._refresh_effect_voices()
+        if self._browser_effects is not None:
+            levels = (self.fidelity, self._bus_volume("sfx"), self._bus_volume("ui"))
+            if levels != self._browser_effect_settings:
+                self._browser_effects.configure(*levels)
+                self._browser_effect_settings = levels
+
+    def _refresh_effect_voices(self) -> None:
+        # Keep ownership with the Sound, since SDL recycles Channel objects.
+        # An old cue must never claim a new sound or the cast's music channel.
+        self.active = [(cue, channel, sound) for cue, channel, sound in self.active
+                       if channel.get_busy() and channel.get_sound() == sound]
+        for cue_id, channel, _sound in self.active:
+            cue = self._cue(cue_id) or {}
+            channel.set_volume(max(0, min(1, self._bus_volume(str(cue.get("bus") or "sfx")) * float(cue.get("gain", 1)))))
 
     def _bus_volume(self, bus: str) -> float:
         audio = self.settings["audio"]
@@ -233,26 +275,49 @@ class AudioManager:
         cue = self._cue(cue_id)
         if cue is None or cue.get("kind") != "sfx":
             return False
-        active = [channel for channel in self.active.get(cue_id, []) if channel.get_busy()]
-        self.active[cue_id] = active
-        if len(active) >= int(cue.get("maxVoices", 1)):
+        volume = self._bus_volume(str(cue.get("bus") or "sfx")) * float(cue.get("gain", 1))
+        if volume <= 0:
+            return False
+        cooldown = float(cue.get("cooldownMs", 0)) / 1000
+        if self._effect_clock - self._last_effect.get(cue_id, -1000) < cooldown:
+            return False
+        if self._browser_effects is not None:
+            result = int(self._browser_effects.play(cue_id, self.fidelity, volume))
+            if result >= 0:
+                if result:
+                    self._last_effect[cue_id] = self._effect_clock
+                return bool(result)
+        self._refresh_effect_voices()
+        if sum(name == cue_id for name, _channel, _sound in self.active) >= int(cue.get("maxVoices", 1)):
             return False
         sound = self._sound(cue_id)
         if sound is None:
             return False
-        sound.set_volume(
-            max(0.0, min(1.0, self._bus_volume(str(cue.get("bus") or "sfx")) * float(cue.get("gain", 1.0))))
-        )
+        sound.set_volume(1)
         channel = sound.play()
         if channel is None:
+            # Never force SDL to steal an arbitrary voice (possibly music).
+            # Only a lower-priority effect owned by this manager may yield.
+            quieter = [(index, entry) for index, entry in enumerate(self.active)
+                       if int((self._cue(entry[0]) or {}).get("priority", 0)) < int(cue.get("priority", 0))]
+            if quieter:
+                index, (_name, channel, _sound) = min(quieter, key=lambda pair: int((self._cue(pair[1][0]) or {}).get("priority", 0)))
+                channel.stop()
+                channel.play(sound)
+                self.active.pop(index)
+        if channel is None:
             return False
-        active.append(channel)
+        channel.set_volume(max(0, min(1, volume)))
+        self.active.append((cue_id, channel, sound))
+        self._last_effect[cue_id] = self._effect_clock
         return True
 
     def _preload_next_effect(self) -> None:
         """Decode one short effect during menus; never preload long music here."""
         if not self.available:
             return
+        if self._browser_effects is not None:
+            return  # Its selected-tier buffers decode asynchronously during loading.
         cues = self.manifest.get("cues")
         if not isinstance(cues, dict):
             return
@@ -509,6 +574,7 @@ class AudioManager:
         credit_scrub_direction: int = 0,
         frame_seconds: float = 1 / 60,
     ) -> None:
+        self._effect_clock += max(0, frame_seconds)
         self.apply_settings(settings)
         if self._need_roll_preload and scene == "ending" and self.unlocked:
             self._preload_credit_roll()
@@ -547,12 +613,17 @@ class AudioManager:
             else:
                 self._deferred_music = ""
         self._sync_credit_scrub(credit_position, credit_scrub_direction, frame_seconds)
-        for cue_id in cues:
+        # Resolve a burst once, important information first; a cannon breaking
+        # twelve blocks should not produce twelve identical transients.
+        ordered = sorted(dict.fromkeys(cues), key=lambda cue: int((self._cue(str(cue)) or {}).get("priority", 0)), reverse=True)
+        for cue_id in ordered:
             self.play(str(cue_id))
         if scene in {"installer", "prologue", "stage-map", "level-intro", "pause", "audio-settings"}:
             self._preload_next_effect()
 
     def shutdown(self) -> None:
+        if self._browser_effects is not None:
+            self._browser_effects.stop()
         if not self.available:
             return
         try:

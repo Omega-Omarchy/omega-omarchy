@@ -6,7 +6,8 @@ art fidelity or display treatment.
 Body.x, Body.y
     Top-left of the axis-aligned hitbox, in world pixels.
 Body.width, Body.height
-    Hitbox size. Default 10×18. Independent of sprite resolution.
+    Terrain/movement box size. Default 10×18. Independent of sprite resolution.
+    Incoming attacks use the pose-aware bounds in player_collision instead.
 
 Visual sprites are drawn with their feet at the hitbox bottom-center:
 

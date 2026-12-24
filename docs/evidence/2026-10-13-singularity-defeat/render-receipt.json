@@ -1,0 +1,31 @@
+{
+  "scene": "boss-defeat",
+  "boss": "singularity",
+  "world": "sha256:52b6c2ddf5bf22386ce9af0d24d4212076aa209117a533952d665dd6ccc27fc2",
+  "frames": [
+    {
+      "fidelity": "sixteen-bit",
+      "file": "defeat-scene-sixteen-bit.png",
+      "size": [
+        320,
+        180
+      ]
+    },
+    {
+      "fidelity": "high",
+      "file": "defeat-scene-high.png",
+      "size": [
+        640,
+        360
+      ]
+    },
+    {
+      "fidelity": "ultra",
+      "file": "defeat-scene-ultra.png",
+      "size": [
+        960,
+        540
+      ]
+    }
+  ]
+}

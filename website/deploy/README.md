@@ -216,10 +216,11 @@ matches `.apk` and `.wasm` on the apex and `www`; cache eligibility is enabled,
 edge TTL follows origin headers and bypasses if absent, and browser TTL
 respects origin. Other cache rules must be preserved when updating it.
 
-Nginx sends `no-cache` for HTML, five-minute browser caching for scripts and
-the game bundle, one-hour browser caching for artwork, and a one-day shared
-cache lifetime for the game bundle and artwork. Stable filenames require a
-Cloudflare purge when their content changes. HTML is not cached as a page.
+Nginx sends `no-cache` for HTML and `public, max-age=31536000, immutable` for
+content-hashed ZIPs under `/play/packs/`. ZIP is cacheable by default at
+Cloudflare. Keep the existing `.apk` rule for the legacy game and rollback.
+Each new or changed pack gets a new URL. The launcher and other stable URLs
+keep their existing short revalidation policy.
 The ACME challenge is also served over HTTPS so certificate renewal works
 after Cloudflare upgrades HTTP requests.
 
@@ -232,27 +233,34 @@ Run from the repository root, after reviewing the changes:
 ./scripts/omega website
 .venv/bin/python website/check.py
 
+ssh ocd-web-core 'mkdir -p /srv/omegaomarchy/runtime/play/packs'
+rsync -a --ignore-existing --chmod=D755,F644 dist/website/play/packs/ \
+  ocd-web-core:/srv/omegaomarchy/runtime/play/packs/
+(cd dist/website/play/packs && sha256sum -- *.zip) | \
+  ssh ocd-web-core 'cd /srv/omegaomarchy/runtime/play/packs && sha256sum -c -'
+
 omega_release=$(date -u +%Y%m%dT%H%M%SZ)
 ssh ocd-web-core "mkdir /srv/omegaomarchy/releases/$omega_release"
-rsync -a --chmod=D755,F644 --delay-updates dist/website/ \
+rsync -a --chmod=D755,F644 --delay-updates --exclude='/play/packs/' dist/website/ \
   "ocd-web-core:/srv/omegaomarchy/releases/$omega_release/"
-(cd dist/website && sha256sum index.html play/omega-omarchy.apk) | \
+(cd dist/website && sha256sum index.html play/index.html play/asset-index.json) | \
   ssh ocd-web-core "cd /srv/omegaomarchy/releases/$omega_release && sha256sum -c -"
 ```
 
-Only after the upload and both hash checks pass, promote that release:
+Install and validate the updated Nginx site before switching to the first
+split build. Verify a shared pack can be fetched through the live origin.
+After the upload and both hash checks pass, promote that release:
 
 ```sh
 ssh ocd-web-core "ln -s releases/$omega_release /srv/omegaomarchy/current.next && mv -Tf /srv/omegaomarchy/current.next /srv/omegaomarchy/current"
 ```
 
-Compare local and remote SHA-256 hashes for `index.html` and
-`play/omega-omarchy.apk` before promoting the symlink. Directory switching is
-atomic; no Nginx reload is needed for ordinary content releases. Keep the
-previous release for rollback.
+Directory switching is atomic. Ordinary content releases use the same Nginx
+configuration. Keep the previous release for rollback and keep published packs
+in the shared directory so open games can finish downloading their own release.
 
-After promotion, use Cloudflare's **Custom Purge** for every changed asset URL,
-including `https://omegaomarchy.org/play/omega-omarchy.apk` when the game changes.
+After promotion, use Cloudflare's **Custom Purge** for changed stable asset
+URLs where applicable. The hashed pack URLs require no purge.
 If using the API, send `POST /zones/{zone_id}/purge_cache` with a `files` array
 of full HTTPS URLs. Keep request credentials out of shell tracing and logs.
 Include any explicitly used query-string versions. Do not purge unrelated
@@ -266,8 +274,10 @@ Omega site, run `sudo nginx -t`, and reload only after that check passes.
 
 - Check the homepage, `/news/`, `/play/`, both sharing PNGs, and character-kit ZIP.
 - Check HTTP and `www` redirect to `https://omegaomarchy.org/`, preserving paths.
-- Verify `.mjs` serves as JavaScript and `.apk` as binary. A second bundle
-  request should show `CF-Cache-Status: HIT`; byte ranges should return `206`.
+- Verify `.mjs` serves as JavaScript and a pack serves as `application/zip`
+  with the immutable header. Repeat a GET at the same Cloudflare point of
+  presence and check `CF-Cache-Status`. A missing pack should be a 404 with
+  `Cache-Control: no-store`. Check an older pack still resolves after promotion.
 - Open the public game: enter setup, use F11 for the roll, and test gameplay.
 - Verify the Twitter crawler can read the sharing metadata and artwork.
 - Check renewal with `sudo certbot renew --cert-name omegaomarchy.org --dry-run

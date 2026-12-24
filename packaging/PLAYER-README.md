@@ -1,4 +1,4 @@
-# Omega Omarchy native technical-alpha bundle
+# Omega Omarchy 0.5.0 · Linux playtest
 
 Run `./omega-omarchy` from this directory. No installation, repository
 checkout, compiler, network connection, or system Python is required. This
@@ -13,14 +13,18 @@ Useful commands:
 ./omega-omarchy dump-identity --seed omega-fixture-1
 ```
 
-Player saves use `$XDG_DATA_HOME/omega-omarchy/save.json`, falling back to
-`~/.local/share/omega-omarchy/save.json`. Remove or back up that directory
-separately if desired. The bundle has no uninstaller and never deletes player
-data automatically.
+Start the regular campaign with Return at the installer welcome screen.
+Use Left and Right to browse seasonal hunts and C to start one. Press R
+to load a save. Pause and press X on the Fidelity row to save, or open
+the passport with R on the route map and press C there.
 
-This is a technical-alpha artifact whose qualified product boundary is
-Chapter 1. Chapters 2–6 remain development scaffolding, and the HTML build is a
-preview rather than a feature-equivalent port.
+Player saves live in `$XDG_DATA_HOME/omega-omarchy/` or
+`~/.local/share/omega-omarchy/`. The regular campaign uses `save.json`.
+Each seasonal hunt has a separate file named after its seed. Back up this
+directory before replacing any saves you want to keep.
+
+All six chapters are open for testing. Expect rough edges. Press F where
+you get stuck to prepare a report. You decide whether to share it.
 
 Omega Omarchy is an unofficial parody/fan project. It is not affiliated with,
 authorized by, sponsored by, or endorsed by Omarchy or its maintainers. The

@@ -1,0 +1,63 @@
+..F......................F.............................................. [ 37%]
+........................................................................ [ 75%]
+................................................                         [100%]
+=================================== FAILURES ===================================
+___ test_new_sessions_default_to_ultra_and_crt_exposes_independent_controls ____
+
+    def test_new_sessions_default_to_ultra_and_crt_exposes_independent_controls():
+        sim = GameSim.from_play_now()
+        assert sim.fidelity == "ultra"
+        assert sim.quality == "ultra"
+        sim.set_presentation(display="crt")
+>       assert sim.pause_rows() == (
+            "fidelity",
+            "display",
+            "scanlines",
+            "curvature",
+            "phosphor",
+            "items",
+            "audio",
+            "controls",
+            "reroll",
+            "omega-code",
+            "credits",
+        )
+E       AssertionError: assert ('fidelity', ... 'items', ...) == ('fidelity', ... 'items', ...)
+E
+E         Left contains one more item: 'feedback'
+E         Use -v to get more diff
+
+tests/test_gameplay_upgrade.py:105: AssertionError
+__________ test_ladders_are_deferred_until_after_dynamic_platform_art __________
+
+    def test_ladders_are_deferred_until_after_dynamic_platform_art():
+        pygame.init()
+        pygame.display.set_mode((320, 180))
+        sim = _flat_action_sim()
+        row = list(sim.tiles[2])
+        row[2] = "L"
+        sim.tiles[2] = "".join(row)
+        sim.entities = [Entity("moving-platform", 1, 2, extra={"width": 4})]
+        sim.scene = "flight"
+        sim.edit_player_ghost = None
+        sim.cam_x = sim.cam_y = 0.0
+        renderer = Renderer(ensure_assets=False)
+        calls: list[str] = []
+
+        def fake_fid(_sim: GameSim, rel: str) -> pygame.Surface:
+            calls.append(rel)
+            return pygame.Surface((16, 16), pygame.SRCALPHA)
+
+        renderer._fid = fake_fid  # type: ignore[method-assign]
+        renderer._vs = 1
+        renderer._iw, renderer._ih = 320, 180
+        renderer._world(pygame.Surface((320, 180)), sim)
+>       deck = next(index for index, rel in enumerate(calls) if rel.endswith("_=.png"))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       StopIteration
+
+tests/test_gameplay_upgrade.py:594: StopIteration
+=========================== short test summary info ============================
+FAILED tests/test_gameplay_upgrade.py::test_new_sessions_default_to_ultra_and_crt_exposes_independent_controls
+FAILED tests/test_gameplay_upgrade.py::test_ladders_are_deferred_until_after_dynamic_platform_art
+2 failed, 190 passed in 290.85s (0:04:50)

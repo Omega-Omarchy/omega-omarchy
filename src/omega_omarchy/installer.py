@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import secrets
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from . import INSTALLER_COMPLETION_ACTION
+from . import DEFAULT_PLAY_SEED, INSTALLER_COMPLETION_ACTION
 from .character import DAVID, FALLBACK_CHARACTER_NAME, Character, parse_character
-from .character_pack import character_preload_steps
+from .character_pack import BUILTIN_NAMES, character_preload_steps
 from .content import load_content
 from .generation import SealedWorld, generate_world_steps
 from .audio import AUDIO_FIDELITIES, DEFAULT_AUDIO, cycle_audio_fidelity, normalize_audio_settings
@@ -107,8 +108,8 @@ SHARE_POLICIES = ("local-only", "manual-public", "agent-under-saved-policy")
 INPUT_MODES = ("keyboard", "gamepad", "auto")
 DIFFICULTIES = ("casual", "standard", "precise")
 A11Y_PROFILES = ("default", "precision-assist", "reduced-motion")
-SEED_PRESETS = ("omega-fixture-1", "omega-daily", "custom-42")
-CHAR_KINDS = ("david", "omarch-king", "omarch-queen", "custom")
+SEED_PRESETS = (DEFAULT_PLAY_SEED, "penguin-parade")
+CHAR_KINDS = ("david", *BUILTIN_NAMES, "custom")
 
 
 def _cycle(options: tuple[str, ...], current: str, delta: int) -> str:
@@ -121,7 +122,7 @@ def _cycle(options: tuple[str, ...], current: str, delta: int) -> str:
 class InstallerChoices:
     input_mode: str = "auto"  # keyboard | gamepad | auto
     character: Character = DAVID
-    seed: str = "omega-fixture-1"
+    seed: str = DEFAULT_PLAY_SEED
     difficulty: str = "standard"
     accessibility_profile: str = "default"
     quality: str = "ultra"
@@ -200,9 +201,27 @@ class InstallerSession:
     _started_at: float | None = field(default=None, repr=False)
     _finished_at: float | None = field(default=None, repr=False)
     realtime: bool = False
-    web_chapter_one: bool = False
+    custom_seed: str | None = None
+    seed_generate_selected: bool = False
 
-    def preload_characters(self, *, files: int = 4) -> None:
+    @property
+    def seed_options(self) -> tuple[str, ...]:
+        """Keep a supplied/generated seed available while browsing presets."""
+        custom = self.custom_seed
+        if self.choices.seed not in SEED_PRESETS:
+            custom = self.choices.seed
+        return SEED_PRESETS + ((custom,) if custom and custom not in SEED_PRESETS else ())
+
+    @property
+    def seed_index(self) -> int:
+        return len(self.seed_options) if self.seed_generate_selected else self.seed_options.index(self.choices.seed)
+
+    def exclude_paused_time(self, seconds: float) -> None:
+        """Reporting a problem should not count against the installation timer."""
+        if self.realtime and self._started_at is not None and self._finished_at is None:
+            self._started_at += max(0.0, seconds)
+
+    def preload_characters(self, *, files: int = 5) -> None:
         if self.characters_ready:
             return
         if self._character_work is None:
@@ -228,11 +247,18 @@ class InstallerSession:
         self.character_roots.clear()
         while not self.characters_ready:
             self.preload_characters()
-        return self.character_roster
+        return self._visible_characters()
+
+    def _visible_characters(self) -> list[Character]:
+        # The greeter can finish preloading before a hunt is selected. Filter
+        # only the picker, never the asset registry used to restore saves.
+        if self.choices.seed == "super-key-sleigh":
+            return self.character_roster
+        return [c for c in self.character_roster if c.kind != "gingerbread-man"]
 
     @property
     def character_options(self) -> list[Character]:
-        return self.character_roster if self.character_roster is not None else self.refresh_characters()
+        return self._visible_characters() if self.character_roster is not None else self.refresh_characters()
 
     @property
     def character_index(self) -> int:
@@ -284,7 +310,11 @@ class InstallerSession:
 
     def set_choice(self, **kwargs: Any) -> None:
         for key, value in kwargs.items():
-            if key == "character":
+            if key == "seed":
+                self.choices.seed = str(value)
+                self.custom_seed = str(value) if value not in SEED_PRESETS else None
+                self.seed_generate_selected = False
+            elif key == "character":
                 self.choices.character = value if isinstance(value, Character) else parse_character(value)
                 self.name_entry_started = False
             elif key == "share_policy":
@@ -319,7 +349,13 @@ class InstallerSession:
             if not self.character_agent_selected:
                 self.choices.character = self.character_options[index]
         elif step == "seed":
-            c.seed = _cycle(SEED_PRESETS, c.seed if c.seed in SEED_PRESETS else SEED_PRESETS[0], delta)
+            options = self.seed_options
+            index = (self.seed_index + delta) % (len(options) + 1)
+            if len(options) > len(SEED_PRESETS):
+                self.custom_seed = options[-1]
+            self.seed_generate_selected = index == len(options)
+            if not self.seed_generate_selected:
+                c.seed = options[index]
         elif step == "difficulty":
             c.difficulty = _cycle(DIFFICULTIES, c.difficulty, delta)
         elif step == "accessibility":
@@ -400,8 +436,8 @@ class InstallerSession:
             ),
             "seed": (
                 "Select world seed",
-                list(SEED_PRESETS),
-                SEED_PRESETS.index(c.seed) if c.seed in SEED_PRESETS else 0,
+                [seed if seed in SEED_PRESETS else f"Use seed: {seed}" for seed in self.seed_options] + ["Generate new seed"],
+                self.seed_index,
             ),
             "difficulty": (
                 "Select difficulty",
@@ -466,6 +502,8 @@ class InstallerSession:
             footnote = "Public sharing is not preselected."
         elif self.step == "input":
             footnote = "Keyboard is enough. Gamepad optional."
+        elif self.step == "seed":
+            footnote = "Make a fresh seed, then choose whether to use it." if self.seed_generate_selected else "Same seed and settings, same world. Keep it to replay."
         elif self.step == "character":
             footnote = self.character_notice or ("Preparing character art..." if not self.characters_ready and self._character_work is not None else "Same abilities. Your character, your name.")
         elif self.step == "quality":
@@ -499,6 +537,9 @@ class InstallerSession:
 
     def next_step(self) -> None:
         if self.step == "complete":
+            return
+        if self.step == "seed" and self.seed_generate_selected:
+            self.set_choice(seed=f"omega-{secrets.token_hex(6)}")
             return
         if self.step == "character":
             if self.character_agent_selected:
@@ -554,6 +595,10 @@ class InstallerSession:
 
     def skip_progress(self) -> None:
         self.skipped = True
+        if self.realtime and self.step == "progress" and self.world is None:
+            # Skip presentation time, but keep pumping events between work units.
+            self.tick_progress()
+            return
         self.enter_complete()
 
     def tick_progress(self) -> None:
@@ -561,7 +606,15 @@ class InstallerSession:
 
         self.progress_ticks += 1
         if self.world is None:
-            self.advance_generation()
+            # Batch cheap generator yields without blocking the window for
+            # the entire remaining campaign when someone taps Enter twice.
+            deadline = time.perf_counter() + .008
+            while True:
+                self.advance_generation()
+                if self.world is not None or not (self.realtime and self.skipped) or time.perf_counter() >= deadline:
+                    break
+            if self.skipped and self.world is not None:
+                self.enter_complete()
             return
         self.completion_progress_ticks += 1
         if self.completion_progress_ticks >= PROGRESS_BASE_TICKS + INSTALL_BREATH_TICKS:
@@ -618,7 +671,6 @@ class InstallerSession:
             settings=settings,
             force_logo=self.force_logo,
             content=load_content(self.content_paths),
-            chapter_ids=("corrupted-install",) if self.web_chapter_one else None,
         ))
 
     def run_generation(self) -> SealedWorld:

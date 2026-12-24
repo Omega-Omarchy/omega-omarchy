@@ -85,6 +85,7 @@ max_voices = 3
 
 [[sfx]]
 id = "collect"
+cooldown_ms = 75
 bus = "sfx"
 caption = "Item collected"
 gain = 0.72
@@ -101,6 +102,7 @@ max_voices = 3
 
 [[sfx]]
 id = "hit"
+cooldown_ms = 65
 bus = "sfx"
 caption = "Impact"
 gain = 0.74
@@ -114,6 +116,123 @@ caption = "Logic Bomb thrown"
 gain = 0.76
 priority = 7
 max_voices = 4
+
+[[sfx]]
+id = "ui-confirm"
+bus = "ui"
+caption = "Menu confirmed"
+gain = 0.65
+priority = 9
+max_voices = 2
+cooldown_ms = 75
+
+[[sfx]]
+id = "double-jump"
+bus = "sfx"
+caption = "Double jump"
+gain = 0.66
+priority = 6
+max_voices = 2
+cooldown_ms = 65
+
+[[sfx]]
+id = "land"
+bus = "sfx"
+caption = "Landed"
+gain = 0.48
+priority = 2
+max_voices = 2
+cooldown_ms = 120
+
+[[sfx]]
+id = "block-break"
+bus = "sfx"
+caption = "Block broken"
+gain = 0.64
+priority = 4
+max_voices = 2
+cooldown_ms = 75
+
+[[sfx]]
+id = "damage"
+bus = "sfx"
+caption = "Player hurt"
+gain = 0.78
+priority = 10
+max_voices = 2
+cooldown_ms = 180
+
+[[sfx]]
+id = "enemy-alert"
+bus = "sfx"
+caption = "Enemy preparing to attack"
+gain = 0.58
+priority = 8
+max_voices = 2
+cooldown_ms = 240
+
+[[sfx]]
+id = "laser-charge"
+bus = "sfx"
+caption = "Laser charging"
+gain = 0.65
+priority = 8
+max_voices = 2
+cooldown_ms = 200
+
+[[sfx]]
+id = "laser-fire"
+bus = "sfx"
+caption = "Laser fired"
+gain = 0.68
+priority = 8
+max_voices = 2
+cooldown_ms = 110
+
+[[sfx]]
+id = "voice-wave"
+bus = "sfx"
+caption = "Voice wave fired"
+gain = 0.62
+priority = 5
+max_voices = 2
+cooldown_ms = 140
+
+[[sfx]]
+id = "cannon"
+bus = "sfx"
+caption = "Cannon fired"
+gain = 0.74
+priority = 7
+max_voices = 2
+cooldown_ms = 180
+
+[[sfx]]
+id = "portal"
+bus = "sfx"
+caption = "Portal transfer"
+gain = 0.70
+priority = 8
+max_voices = 1
+cooldown_ms = 350
+
+[[sfx]]
+id = "cow-reveal"
+bus = "sfx"
+caption = "Secret Cow Level!"
+gain = 0.80
+priority = 10
+max_voices = 1
+cooldown_ms = 1000
+
+[[sfx]]
+id = "boss-defeat"
+bus = "sfx"
+caption = "Boss defeated"
+gain = 0.78
+priority = 10
+max_voices = 1
+cooldown_ms = 1000
 
 [scene_music]
 chapter-credits = "credits-roll"

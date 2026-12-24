@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "palettes": {
+    "corrupted": {
+      "ground": "accepted/corrupted-ground-v1.png",
+      "deck": "accepted/corrupted-deck-v1.png",
+      "base": "accepted/corrupted-base-v1.png",
+      "far": "accepted/corrupted-far-v1.png",
+      "mid": "accepted/corrupted-mid-v1.png",
+      "near": "accepted/corrupted-near-v1.png"
+    },
+    "cow": {
+      "ladder-left": "accepted/traversal-ladders-v1.png",
+      "ground": "accepted/cow-ground-v1.png",
+      "deck": "accepted/cow-deck-v1.png",
+      "base": "accepted/cow-base-v1.png",
+      "far": "accepted/cow-far-v1.png",
+      "mid": "accepted/cow-mid-v1.png",
+      "near": "accepted/cow-near-v1.png"
+    },
+    "garden": {
+      "ladder-right": "accepted/traversal-ladders-v1.png",
+      "ground": "accepted/garden-ground-v1.png",
+      "deck": "accepted/garden-deck-v1.png",
+      "base": "accepted/garden-base-v1.png",
+      "far": "accepted/garden-far-v1.png",
+      "mid": "accepted/garden-mid-v1.png",
+      "near": "accepted/garden-near-v1.png"
+    },
+    "wilderness": {
+      "ground": "accepted/wilderness-ground-v1.png",
+      "deck": "accepted/wilderness-deck-v1.png",
+      "base": "accepted/wilderness-base-v1.png",
+      "far": "accepted/wilderness-far-v1.png",
+      "mid": "accepted/wilderness-mid-v1.png",
+      "near": "accepted/wilderness-near-v1.png"
+    },
+    "front": {
+      "ground": "accepted/front-ground-v1.png",
+      "deck": "accepted/front-deck-v1.png",
+      "base": "accepted/front-base-v1.png",
+      "far": "accepted/front-far-v1.png",
+      "mid": "accepted/front-mid-v1.png",
+      "near": "accepted/front-near-v1.png"
+    },
+    "singularity": {
+      "ground": "accepted/singularity-ground-v1.png",
+      "deck": "accepted/singularity-deck-v1.png",
+      "base": "accepted/singularity-base-v1.png",
+      "far": "accepted/singularity-far-v1.png",
+      "mid": "accepted/singularity-mid-v1.png",
+      "near": "accepted/singularity-near-v1.png"
+    },
+    "goliath": {
+      "ground": "accepted/goliath-ground-v1.png",
+      "deck": "accepted/goliath-deck-v1.png",
+      "base": "accepted/goliath-base-v1.png",
+      "far": "accepted/goliath-far-v1.png",
+      "mid": "accepted/goliath-mid-v1.png",
+      "near": "accepted/goliath-near-v1.png"
+    }
+  },
+  "sources": {
+    "accepted/corrupted-ground-v1.png": "7b816ff481b8d37b25e72f2fe3730ff5e23b5ac7b109ca8e89243373d9898309",
+    "accepted/traversal-ladders-v1.png": "791995127e42fa9181c8b5b83c05ee8e96a9cac299928a933f3a1bfee215cf00",
+    "accepted/corrupted-deck-v1.png": "d08e017b32afd608ce2b0f05b0d7cb43505c0a986ed03ea6b07f4643afb5de1d",
+    "accepted/corrupted-base-v1.png": "a060f16a656b27fcca19b7bfc867721f06bc2fe5120634df400fe37592c5b5d9",
+    "accepted/corrupted-far-v1.png": "1dab1e09852ba7da31d8ef66692ae2c5193fbf9c899bd724b85eea072e09c85e",
+    "accepted/corrupted-mid-v1.png": "8e3519320de668657032b69db3f5bc4c37e6e934c158b7a3a869e843ba514408",
+    "accepted/corrupted-near-v1.png": "156c86222b1e918fda2faf2f0254744ebd46b3d2248a9cb364380efda4c4425d",
+    "accepted/wilderness-ground-v1.png": "c7e5ca5b023c6830e96e026df929300d0be8ff1921e7c1c36a9462aa07287af8",
+    "accepted/wilderness-deck-v1.png": "a28edf73fb98a1f702c2939961b22107c04c1947c583e0616dbe73a3939a1bed",
+    "accepted/wilderness-base-v1.png": "8acd00007e3829cd5017188f73e96fc97138c786bef69a9f623ea6dd43fcf3d8",
+    "accepted/wilderness-far-v1.png": "bd7394ae09d766f87e9167c108ab8cb218a59cde6774258b204fd3a69339dbc8",
+    "accepted/wilderness-mid-v1.png": "4f4a3b76d35a909bfcaa08d3483b35619ba67d0eb15784439ee89a4a7a877bea",
+    "accepted/wilderness-near-v1.png": "6704d1bb2cf04faecafb2493124b53556db768b9c8e0bdb0c6b253f73046cb34",
+    "accepted/front-ground-v1.png": "a46218c9889bde12da3c10e069e6d26859b57ff2c7b7e1a251e2b9285537083f",
+    "accepted/front-deck-v1.png": "589fa446cc3f8a0e44a18f42e763f194b1c835a840053312a485a5d0c1c6ca79",
+    "accepted/front-base-v1.png": "bd306a4a37fc09b888c39a7ad619f938a9524e1ed35c97305bcb6e50dd4a621d",
+    "accepted/front-far-v1.png": "5d64d00758af169d1256d830411fc75978f45c8a175f506db385dba6a0672e2f",
+    "accepted/front-mid-v1.png": "611fe9e4d7d0a9ff527ba2f68dec7e96ae487ed77fa316aae163d70fecc72e10",
+    "accepted/front-near-v1.png": "48dc01fa483300a44cba4c8481c31b39223a86458bac9a9f2bc7e29795d41847",
+    "accepted/garden-ground-v1.png": "f9e01b72ed667bac854753935f724b38f4adde57c00cc94c5907cae3e9b3c69f",
+    "accepted/garden-deck-v1.png": "29fffd1ffa44dfb67f847903d5e9012cc730e186095c4bba17bf86773649577d",
+    "accepted/garden-base-v1.png": "43a6d052bce452642ae29faaadcbc8fd332ffc9ba6ab042532fe9851a99b06f2",
+    "accepted/garden-far-v1.png": "e836fe9a354059da23c972f582075ddf9d551dae29d319198eb2fd74ad3fcc33",
+    "accepted/garden-mid-v1.png": "d702028cd05292efcdf280eced163b2e8546a6ff31f3e5aab53950f740804aef",
+    "accepted/garden-near-v1.png": "b84d0c9c712d531267a9b75e766fba6c065237984fc65219453ac8cb4c1932ad",
+    "accepted/singularity-ground-v1.png": "ecb9dd8ee3d8ec43fb37ce829a8e700b4408b3c589a985e8dcb97c529534e234",
+    "accepted/singularity-deck-v1.png": "b06d224c029fa99df9160b1cc1efeae09e44a2351908717066bf8b35d49d8958",
+    "accepted/singularity-base-v1.png": "ad2ddb97ca16d2aef70e4d2e3444c4f437e70fca8b8244ddf6376cd7b4ea6d1d",
+    "accepted/singularity-far-v1.png": "97c62313ce776ca3b64602aacebcafe5c6f72eb873462e29596e1c8b1638f9a2",
+    "accepted/singularity-mid-v1.png": "b522ba7c3005b029e01888fe36d0bc864d0a2f7f3e7f9d26b9f68b5161f074de",
+    "accepted/singularity-near-v1.png": "467f8e50b667681481a16fcbd1c1bc40f2e5205e7298e001be67e5a40f5689a1",
+    "accepted/goliath-ground-v1.png": "aa06566b5f15c9a9bcfc1c89e5631e1c6472f82045e429bbfbecf9b204ea4923",
+    "accepted/goliath-deck-v1.png": "65da72690875c50a120a819967afdc1645e48d13aa2479faabeb810ab3b0f179",
+    "accepted/goliath-base-v1.png": "70bfd66a87ded0327eb14c504f53697d4aa35c7be766c0c3f2ee6c9ba1416ff6",
+    "accepted/goliath-far-v1.png": "07d8092b92412992a10e8e98a30fbedd11482c6da28a9652e171c732c149295b",
+    "accepted/goliath-mid-v1.png": "4310a17c1cf123d6fc73497603b917c6d1d5df18fb4666d7e7c755c9d7fe4e1d",
+    "accepted/goliath-near-v1.png": "a42921d1019f87b4a088561898e2071805159b86878c3c477bf3d5a62f8371e6",
+    "accepted/cow-ground-v1.png": "e7133f98b0055e312c8c165cd74da86991f0aa26106b7b9c99a42a59950bad5d",
+    "accepted/cow-deck-v1.png": "5ea3f42a09cfde6a716ad7f4d1bcf8d45f9638f6ca0d766a357bad83109cd2e6",
+    "accepted/cow-base-v1.png": "f80c10a0e0663a4393abc348747a38be8ff4fc666736af86342d66f8b7ca997c",
+    "accepted/cow-far-v1.png": "7aaafb8008f52de02a3c58ffa6144e60c76ae5d66a2663c57a39b3b60cf3bca2",
+    "accepted/cow-mid-v1.png": "6e76537e4592ef946ab81b42cc0ce480d798d9d04244d282007271f3e2cfe6de",
+    "accepted/cow-near-v1.png": "6fe67d26b8bf1d8927b09257f43e5e87da0e61c4e98fa06fe63d2b3365328067"
+  }
+}

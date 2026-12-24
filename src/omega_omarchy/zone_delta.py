@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from .canonical import sha256_json
-from .reachability import find_boss, find_spawn, normalize_ladder_tiles, validate_level
+from .reachability import find_boss, find_spawn, finish_search, normalize_ladder_tiles, validate_level_steps
 
 MAX_OPS = 24
 MAX_PLACED = 16
-ALLOWED_TILES = {".", "=", "#", "L", "+", "^"}
+ALLOWED_TILES = {".", "=", "#", "L", "+", "^", "D"}
 FORBIDDEN_REMOVE = {"S", "X", "!", "K"}
 OP_KINDS = {"place", "remove", "move", "mirror"}
 
@@ -96,6 +96,11 @@ def validate_proposed(
     generator_version: str,
     content_digest: str,
 ) -> dict[str, Any]:
+    return finish_search(validate_proposed_steps(chapter, operations, world_digest=world_digest,
+                                               generator_version=generator_version, content_digest=content_digest))
+
+
+def validate_proposed_steps(chapter, operations, *, world_digest, generator_version, content_digest):
     errors: list[str] = []
     if len(operations) > MAX_OPS:
         errors.append("resource-abuse:too-many-ops")
@@ -122,7 +127,7 @@ def validate_proposed(
             if cell == "!" and edited[y][x] != "!":
                 errors.append("progression-damage:anchor")
     try:
-        report = validate_level(edited, require_logo=False)
+        report = yield from validate_level_steps(edited, require_logo=False)
     except ValueError as exc:
         errors.append(f"invalid-boss-access:{exc}")
         report = {"ok": False, "errors": [str(exc)], "bossReachableWithoutRare": False}
@@ -155,7 +160,12 @@ def make_delta(
     generator_version: str,
     content_digest: str,
 ) -> tuple[ZoneDelta | None, dict[str, Any]]:
-    report = validate_proposed(
+    return finish_search(make_delta_steps(chapter, operations, world_digest=world_digest,
+                                         generator_version=generator_version, content_digest=content_digest))
+
+
+def make_delta_steps(chapter, operations, *, world_digest, generator_version, content_digest):
+    report = yield from validate_proposed_steps(
         chapter,
         operations,
         world_digest=world_digest,

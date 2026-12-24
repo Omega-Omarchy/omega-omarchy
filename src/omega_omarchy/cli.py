@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import FIXTURE_SEED, INSTALLER_COMPLETION_ACTION, __version__
+from . import DEFAULT_PLAY_SEED, FIXTURE_SEED, INSTALLER_COMPLETION_ACTION, __version__
 from .assets import build_assets, asset_dir
 from .campaign import campaign_roster_names
 from .content import BUILTIN_PACK, load_content
@@ -80,14 +80,14 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("target", nargs="?", help="content-pack source or installed pack id")
-    parser.add_argument("--seed", default=FIXTURE_SEED)
+    parser.add_argument("--seed", help="world seed (interactive play defaults to fork-in-the-road; checks use omega-fixture-1)")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--skip-installer", action="store_true")
     parser.add_argument(
         "--warp",
         help=(
             "developer warp: "
-            "[chapter-id:]start|boss|edit|portal|pit|cow|stage-map|prologue|map-N"
+            "[chapter-id:]start|boss|edit|hoist|portal|pit|corruption|corruption-boss|cow|stage-map|prologue|map-N"
         ),
     )
     parser.add_argument("--inspect-dir", type=Path)
@@ -110,6 +110,9 @@ def main(argv: list[str] | None = None) -> int:
         help="run without content packs enabled in game-owned storage",
     )
     args = parser.parse_args(argv)
+    if args.seed is None:
+        public_play = args.command == "web" or (args.command == "run" and not args.headless and not args.warp)
+        args.seed = DEFAULT_PLAY_SEED if public_play else FIXTURE_SEED
     commands = {
         "character-kit", "build-character", "validate-character-source", "validate-character", "install-character", "list-characters",
         "assets",

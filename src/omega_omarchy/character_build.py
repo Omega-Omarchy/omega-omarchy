@@ -70,7 +70,7 @@ def _tier(image: Image.Image, fidelity: str, size: tuple[int, int]) -> Image.Ima
 
 
 def build_pack(source: Path, destination: Path) -> Path:
-    """Build all tiers without changing source registration or gameplay rules."""
+    """Build all tiers while preserving source registration and silhouettes."""
     record, images = validate_source(source)
     destination = Path(destination)
     if destination.exists() and any(destination.iterdir()):
@@ -84,7 +84,7 @@ def build_pack(source: Path, destination: Path) -> Path:
             path = destination / relative
             tier = _tier(image, fid, pose_size(pose, fid))
             if pose == "side-slide":
-                # The renderer lowers this canvas by six world pixels. Match
+                # The renderer lowers this canvas by eight world pixels. Match
                 # David's actual alpha baseline, including tier resampling.
                 bottom = {"sixteen-bit": 29, "high": 58, "ultra": 87}[fid]
                 bounds = tier.getchannel("A").getbbox()
@@ -128,8 +128,10 @@ hair, proportions, and accessories in every frame. Do not leave David artwork
 in the deliverable. Generate the art with your image tool, inspect all poses,
 and replace every path in character.json with the finished 26 PNGs.
 
-This is a visual replacement. Do not alter collisions, speed, jump, abilities,
-map generation, or game code. Keep descriptive metadata honest, including the
+This replaces the player art. Do not alter terrain physics, speed, jump,
+abilities, map generation, or game code. Incoming attacks and enemy contact
+automatically follow the visible bounds of each Ultra side-view pose; preserve
+consistent proportions and make low poses visibly low. Keep metadata honest, including the
 author and license; do not assume reference art transfers its license to new art.
 
 ## Delivery contract (version 1)
@@ -143,11 +145,14 @@ author and license; do not assume reference art transfers its license to new art
   bottom edge. Grounded feet should meet y=107, with body center around x=60.
   Keep consistent head scale and support-foot placement through the walk cycle.
   Do not independently enlarge a kick or crouch to fill its whole canvas.
-- Collision stays **10 × 18 world pixels**, below the visible shoulders/head.
-  TILE stays 16. Crowns, hair, capes, and weapons grant no extra reach.
+- Terrain collision stays **10 × 18 world pixels** (12 pixels tall while low),
+  and TILE stays 16. Combat bounds come from the current Ultra pose's visible
+  alpha (threshold 64), mirrored and anchored exactly like the sprite at every
+  detail setting. Transparent padding grants no hit area. Taller/shorter art
+  changes where incoming attacks can hit; it does not grant extra attack reach.
 - Right-facing side poses are flipped at runtime for left travel. Climbing,
   away, flight, and OTS are rear views. Portrait/turn face the viewer.
-- A slide uses the normal 120 × 108 canvas and is lowered by six world pixels
+- A slide uses the normal 120 × 108 canvas and is lowered by eight world pixels
   at runtime. Its lowest visible pixel is y=86, matching David (28 in
   Sixteen-bit, 57 in High). The compiler registers this baseline in each tier.
 - Prologue poses are centered compositions fitted to their dedicated canvases.
@@ -223,6 +228,8 @@ def export_kit(destination: Path, assets: Path) -> Path:
     })
     _write_json(destination / "contract.json", {
         "schemaVersion": 1, "worldTilePixels": 16, "collisionPixels": [10, 18],
+        "combatCollision": {"source": "current Ultra pose alpha bounds", "alphaThreshold": 64,
+                            "fidelityIndependent": True, "slideWorldDrop": 8},
         "visualWorldHeight": 36, "groundAnchor": "bottom-center", "sideFacing": "right",
         "png": {"bitDepth": 8, "colorMode": "RGBA", "interlaced": False},
         "poses": {pose: {"description": description, "sizes": {fid: list(pose_size(pose, fid)) for fid in FIDELITIES}}
@@ -293,11 +300,23 @@ def _isolate_atlas_cell(image: Image.Image) -> Image.Image:
     return Image.fromarray(array)
 
 
+def _compile_builtin(source: Path, destination: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="omega-pack-") as temporary:
+        compiled = build_pack(source, Path(temporary) / "compiled")
+        if destination.exists():
+            shutil.rmtree(destination)
+        shutil.copytree(compiled, destination)
+
+
 def build_builtin_characters(assets: Path) -> None:
     from .spritekit import fall_frame
 
     for pack_id, name in BUILTIN_NAMES.items():
         source = assets / "source/characters" / pack_id
+        destination = assets / "character-packs" / pack_id
+        if (source / "character.json").is_file():
+            _compile_builtin(source, destination)
+            continue
         atlas_path = source / "atlas-keyed-v2.png"
         if not atlas_path.is_file():
             raise ValueError(f"Missing built-in character atlas: {atlas_path}")
@@ -365,11 +384,7 @@ def build_builtin_characters(assets: Path) -> None:
                 "license": "Project artwork; see ASSET-LICENSE.md and source provenance",
                 "frames": {pose: f"frames/{pose}.png" for pose in POSES},
             })
-            compiled = build_pack(stage, Path(temporary) / "compiled")
-            destination = assets / "character-packs" / pack_id
-            if destination.exists():
-                shutil.rmtree(destination)
-            shutil.copytree(compiled, destination)
+            _compile_builtin(stage, destination)
 
 
 def build_agent_kit(assets: Path) -> Path:

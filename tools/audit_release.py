@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from dataclasses import asdict, dataclass
+from datetime import date
 from fnmatch import fnmatch
 import hashlib
 from importlib.metadata import PackageNotFoundError, distribution
@@ -761,12 +762,57 @@ def _markdown(report: dict[str, object]) -> str:
     return "\n".join(lines)
 
 
+def _pillow_scope_verified(root: Path, today: date) -> bool:
+    """Limited to the 13.0.0 ImageMath advisory. Recheck by the January release."""
+    if today >= date(2027, 1, 31):
+        return False
+    # The affected optional operators have no caller in the game or art tools.
+    # Reject new references, including string imports, and require the packaging
+    # exclusions. verify_native also checks the extracted archive independently.
+    package = root / "src/omega_omarchy"
+    if not (package / "cli.py").is_file():
+        return False
+    checks = {root / "tools" / name for name in
+              ("audit_release.py", "verify_native.py", "build_native.py")}
+    for folder in (package, root / "website", root / "packaging", root / "tools", root / "scripts"):
+        for source in folder.rglob("*.py"):
+            if source in checks:
+                continue
+            if re.search(r"imagemath|_imagingmath", source.read_text(encoding="utf-8"), re.I):
+                return False
+    builder = (root / "tools/build_native.py").read_text(encoding="utf-8")
+    verifier = (root / "tools/verify_native.py").read_text(encoding="utf-8")
+    return ('path.name.startswith("_imagingmath.")' in verifier
+            and all(re.search(r'"--exclude-module",\s*"' + re.escape(module) + '"', builder)
+                    for module in ("PIL.ImageMath", "PIL._imagingmath")))
+
+
+def reviewed_imagemath_change(changes: list[dict], advisory: dict, root: Path, today: date) -> bool:
+    """Limit the PR action's advisory-wide option to the one reviewed upgrade."""
+    ghsa = "GHSA-rr9w-vmjp-9cg9"
+    if advisory.get("ghsa_id") != ghsa or advisory.get("withdrawn_at"):
+        return False
+    affected = advisory.get("vulnerabilities", [])
+    if (len(affected) != 1 or affected[0].get("first_patched_version", "") is not None
+            or affected[0].get("package") != {"ecosystem": "pip", "name": "pillow"}):
+        return False
+    additions = [(item["manifest"], item["package_url"]) for item in changes
+                 if item["change_type"] == "added"
+                 and any(v["advisory_ghsa_id"] == ghsa for v in item.get("vulnerabilities") or [])]
+    return (additions == [("pyproject.toml", "pkg:pypi/pillow@13.0.0")]
+            and any(item["change_type"] == "removed" and item["manifest"] == "pyproject.toml"
+                    and item.get("name") == "pillow" and item.get("version") == "12.3.0"
+                    for item in changes)
+            and _pillow_scope_verified(root, today))
+
+
 def _record_vulnerability_report(auditor: Auditor, path: Path) -> dict[str, object]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     dependencies = payload.get("dependencies") if isinstance(payload, dict) else payload
     if not isinstance(dependencies, list):
         raise AuditError("vulnerability report is not recognized pip-audit JSON")
     vulnerability_keys: set[tuple[str, str, str]] = set()
+    out_of_scope = set()
     for item in dependencies:
         if not isinstance(item, dict):
             continue
@@ -776,23 +822,62 @@ def _record_vulnerability_report(auditor: Auditor, path: Path) -> dict[str, obje
             if not isinstance(vulnerability, dict):
                 continue
             vulnerability_id = str(vulnerability.get("id") or "unknown")
-            vulnerability_keys.add((package_name, package_version, vulnerability_id))
+            key = package_name, package_version, vulnerability_id
+            vulnerability_keys.add(key)
+            if (key == ("pillow", "13.0.0", "CVE-2026-137940")
+                    and vulnerability.get("fix_versions") == []
+                    and _pillow_scope_verified(ROOT, date.today())):
+                out_of_scope.add(key)
     for package_name, package_version, vulnerability_id in sorted(vulnerability_keys):
+        excluded = (package_name, package_version, vulnerability_id) in out_of_scope
         auditor.add_finding(
             Finding(
                 "known-vulnerability",
-                "blocker",
+                "review" if excluded else "blocker",
                 "dependency-audit",
                 f"package:{package_name}@{package_version}:{vulnerability_id}",
                 _fingerprint("known-vulnerability", vulnerability_id.encode("utf-8")),
+                rationale="ImageMath unused and excluded from player. Recheck by 2027-01-31." if excluded else "",
             )
         )
     return {
         "provided": True,
         "dependencies": len(dependencies),
         "vulnerabilities": len(vulnerability_keys),
+        "excludedOperators": len(out_of_scope),
         "sha256": _sha256_file(path),
     }
+
+
+def check_dependencies(output: Path) -> int:
+    """Keep the complete pip-audit report and fail closed on incomplete scans."""
+    pins = ROOT / "requirements/audit-targets.txt"
+    expected = {tuple(line.split("==")) for line in pins.read_text().splitlines()
+                if line and not line.startswith("#")}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        report = Path(tmp) / "audit.json"
+        status = subprocess.run([
+            sys.executable, "-m", "pip_audit", "-r", str(pins), "--no-deps", "--disable-pip",
+            "--format", "json", "--output", str(report),
+        ]).returncode
+        if status not in (0, 1) or not report.is_file():
+            raise AuditError("pip-audit did not complete")
+        output.write_bytes(report.read_bytes())
+    deps = json.loads(output.read_bytes())["dependencies"]
+    if (not expected or {(d["name"], d["version"]) for d in deps} != expected
+            or len(deps) != len(expected)
+            or any(d.get("skip_reason") or not isinstance(d.get("vulns"), list)
+                   or any(not isinstance(v, dict) or not v.get("id") for v in d["vulns"])
+                   for d in deps)):
+        raise AuditError("pip-audit inventory incomplete or different from pins")
+    auditor = Auditor([])
+    summary = _record_vulnerability_report(auditor, output)
+    if status == 1 and not summary["vulnerabilities"]:
+        raise AuditError("pip-audit failed without a vulnerability report")
+    for finding in auditor.findings:
+        print(f"{finding.severity}: {finding.locator} {finding.rationale}")
+    return int(any(f.severity == "blocker" for f in auditor.findings))
 
 
 def audit(
@@ -930,9 +1015,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--build-distributions", action="store_true")
     parser.add_argument("--require-clean", action="store_true")
     parser.add_argument("--vulnerability-report", type=Path)
+    parser.add_argument("--check-dependencies", type=Path, metavar="RAW_REPORT")
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.check_dependencies:
+            return check_dependencies(args.check_dependencies)
         report, json_path, markdown_path = audit(
             args.output,
             artifacts=args.artifact,

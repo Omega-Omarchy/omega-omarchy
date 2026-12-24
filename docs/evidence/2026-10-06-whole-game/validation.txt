@@ -1,0 +1,35 @@
+........................................................................ [  7%]
+........................................................................ [ 14%]
+........................................................................ [ 22%]
+........................................................................ [ 29%]
+........................................................................ [ 36%]
+........................................................................ [ 44%]
+........................................................................ [ 51%]
+........................................................................ [ 58%]
+...............................s........................................ [ 66%]
+........................................................................ [ 73%]
+........................................................................ [ 80%]
+........................................................................ [ 88%]
+........................................................................ [ 95%]
+...........................................                              [100%]
+=============================== warnings summary ===============================
+tests/test_assets.py: 10 warnings
+  src/omega_omarchy/assets.py:1223: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    if pixel[3] >= 16 else pixel for pixel in base.getdata()]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+978 passed, 1 skipped, 10 warnings in 1504.70s (0:25:04)
+WORLD_IDENTITY=sha256:9d8592b29856ad53752888b2d23b55ba3bb55562066f8473c5b7f45e6a06a053
+SEED=omega-fixture-1
+GENERATOR=3.18.0
+SCHEMA=1.0.0
+CONTENT=sha256:0872b4126d515e5565761d8420f470824ec03458abed24f27fe81ae2fda5654d
+COMPLETION=Play Now
+CAMPAIGN:The Corrupted Install,Package Wilderness,The Distro Front,The Walled Garden,The Singularity Core,Goliath,Oligarchy,Singularity,Goliath
+COMPLETION=Play Now
+WORLD_IDENTITY=sha256:9d8592b29856ad53752888b2d23b55ba3bb55562066f8473c5b7f45e6a06a053
+CAMPAIGN:The Corrupted Install,Package Wilderness,The Distro Front,The Walled Garden,The Singularity Core,Goliath,Oligarchy,Singularity,Goliath
+COMPLETION:Play Now
+release-web
+review/rehearsal
+RELEASE_CHECK_REMAINING_STAGES_OK

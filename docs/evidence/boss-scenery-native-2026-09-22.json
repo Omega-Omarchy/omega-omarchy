@@ -1,0 +1,134 @@
+{
+  "platform": "linux",
+  "results": [
+    {
+      "fidelity": "sixteen-bit",
+      "palette": "corrupted",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "sixteen-bit",
+      "palette": "cow",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "sixteen-bit",
+      "palette": "front",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "sixteen-bit",
+      "palette": "garden",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "sixteen-bit",
+      "palette": "goliath",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "sixteen-bit",
+      "palette": "singularity",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "sixteen-bit",
+      "palette": "wilderness",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "high",
+      "palette": "corrupted",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "high",
+      "palette": "cow",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "high",
+      "palette": "front",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "high",
+      "palette": "garden",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "high",
+      "palette": "goliath",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "high",
+      "palette": "singularity",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "high",
+      "palette": "wilderness",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "ultra",
+      "palette": "corrupted",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "ultra",
+      "palette": "cow",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "ultra",
+      "palette": "front",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "ultra",
+      "palette": "garden",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "ultra",
+      "palette": "goliath",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "ultra",
+      "palette": "singularity",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    },
+    {
+      "fidelity": "ultra",
+      "palette": "wilderness",
+      "pixelPairs": 24,
+      "maxChannelDifference": 0
+    }
+  ],
+  "reference": "4879fdc6b54e5f04042ae10fde8970a8c2d59a7a",
+  "referenceRendererSha256": "eacc68877e91fac831a016983a289cffb9951b12e72aee4598d0575db48cff89",
+  "candidateRendererSha256": "7c7b965053dab0cc188bb8fddd78dc379b1a46fcb49c52440866d358142a0fe0"
+}

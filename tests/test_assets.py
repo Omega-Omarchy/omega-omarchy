@@ -555,8 +555,11 @@ def test_studio_key_only_removes_edge_connected_neutral_backdrop():
 
 
 def test_explicit_ultra_structure_and_chapter_parallax_masters_drive_the_bake():
+    from omega_omarchy.environment_art import accepted_sources
+
     root = build_assets(asset_dir())
     source = root / "source" / "rendered"
+    accepted = accepted_sources(source)
     structural = {
         "#": "solid",
         "=": "platform",
@@ -579,13 +582,19 @@ def test_explicit_ultra_structure_and_chapter_parallax_masters_drive_the_bake():
 
     for palette in ("corrupted", "wilderness", "front", "garden", "singularity", "goliath"):
         for index, depth in enumerate(("far", "mid", "near"), start=1):
-            master = Image.open(source / f"omega-ultra-parallax-{palette}-{depth}-v3.png").convert("RGBA")
+            overhaul = accepted.get(palette, {}).get(depth)
+            master = overhaul or source / f"omega-ultra-parallax-{palette}-{depth}-v3.png"
+            assert master.is_file(), master
             ultra = Image.open(
                 root / "fidelity" / "ultra" / "bg" / palette / f"parallax-{index}.png"
             ).convert("RGBA")
             ultra_canvas = canvas_size("ultra")
             expected_ultra_width = round((1500 - index * 90) * ultra_canvas[1] / 180)
-            assert ultra.size == (expected_ultra_width, ultra_canvas[1]), (palette, depth)
+            assert ultra.height == ultra_canvas[1], (palette, depth)
+            if overhaul:
+                assert ultra.width > ultra_canvas[0], (palette, depth)
+            else:
+                assert ultra.width == expected_ultra_width, (palette, depth)
             alpha = np.asarray(ultra.getchannel("A"))
             assert float((alpha == 0).mean()) > 0.04, (palette, depth)
             visible = alpha[alpha > 0]
@@ -599,7 +608,11 @@ def test_explicit_ultra_structure_and_chapter_parallax_masters_drive_the_bake():
                 )
                 tier_canvas = canvas_size(fidelity)
                 expected_width = round((1500 - index * 90) * tier_canvas[1] / 180)
-                assert derived.size == (expected_width, tier_canvas[1])
+                assert derived.height == tier_canvas[1]
+                if overhaul:
+                    assert abs(derived.width - ultra.width * tier_canvas[1] / ultra_canvas[1]) <= 2
+                else:
+                    assert derived.width == expected_width
 
 
 def test_hud_uses_official_wide_logo_geometry():

@@ -85,7 +85,7 @@ def test_ordinary_keys_from_greeter_to_chapter_one_completion(seed):
     sim.step(InputState(interact=True))
     assert sim.scene == "action"
 
-    for tick in range(20000):
+    for tick in range(36000):
         if sim.scene == "chapter-complete" or sim.chapter_index > 0:
             break
         if sim.scene == "flight":
@@ -112,6 +112,13 @@ def test_ordinary_keys_from_greeter_to_chapter_one_completion(seed):
                 sim.step(InputState(jump_pressed=True))
             continue
         hop = bool(sim.body and (not sim.body.on_ground or _gap_ahead(sim) or tick % 18 == 0))
+        # After the opening volley, close on the actual opponent. Holding
+        # right forever runs straight past him and into the arena wall.
+        boss = next((e for e in sim.entities if e.kind == "boss" and e.extra.get("arena_ready")), None)
+        if boss is not None and sim.scene == "action":
+            dx = (boss.x + .5) * TILE - sim.body.center[0]
+            sim.step(InputState(right=dx > 3, left=dx < -3, jump=hop, jump_pressed=hop))
+            continue
         sim.step(InputState(right=True, jump=hop, jump_pressed=hop))
 
     assert sim.scene == "chapter-complete", "first boss must end the release-qualified chapter"

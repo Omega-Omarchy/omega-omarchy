@@ -30,6 +30,58 @@ def connect_goal(sim: GameSim) -> None:
     assert sim._refresh_edit_preview()
 
 
+def test_interactive_sealing_yields_and_can_be_cancelled_before_commit():
+    sim = workshop()
+    connect_goal(sim)
+    before, score = list(sim.chapter["tiles"]), sim.score
+    sim.step(InputState(jump_pressed=True))
+    assert sim.edit_seal_job is not None and sim.scene == "edit"
+    sim.step(InputState(interact=True))
+    assert sim.edit_seal_job is None and sim.chapter["tiles"] == before and sim.score == score
+    sim.step(InputState(jump_pressed=True))
+    for _ in range(300):
+        if sim.scene != "edit":
+            break
+        sim.step(InputState())
+    assert sim.scene == "flight" and sim.score == score + 500
+    assert sim.chapter["tiles"] != before
+
+
+def test_cooperative_route_timing_and_results_do_not_depend_on_cache():
+    from omega_omarchy.reachability import _ROUTE_CACHE, reachability_steps
+    sim = workshop()
+    _ROUTE_CACHE.clear()
+    def consume():
+        job = reachability_steps(sim.tiles, sim.edit_start, nodes_per_yield=7, stable_yields=True)
+        ticks = 0
+        while True:
+            try:
+                next(job)
+                ticks += 1
+            except StopIteration as done:
+                return ticks, done.value
+    cold, warm = consume(), consume()
+    assert cold == warm and cold[0] > 0
+
+
+def test_hardware_island_cannot_seal_a_wall_by_inventing_a_local_network_shortcut():
+    sim = workshop()
+    rows = list(sim.tiles)
+    row = list(rows[12])
+    row[2], row[25], row[27] = "N", "N", "X"
+    rows[12] = "".join(row)
+    sim.tiles = rows
+    sim.chapter_map_tiles = [rows, list(rows)]
+    sim.world.chapters[0]["maps"] = [{"tiles": rows}, {"tiles": list(rows)}]
+    sim._enter_edit()
+    assert (27, 12) in sim.edit_baseline_reachable
+    sim.edit_ops = [{"op": "place", "x": 12, "y": y, "tile": "#"} for y in range(13)]
+    assert sim._refresh_edit_preview()
+    sim._seal_edit()
+    assert sim.scene == "edit" and sim.error == "invalid-zone-delta"
+    assert "Keep a route" in sim.messages[-1]
+
+
 def test_enter_and_cancel_do_not_change_terrain_or_leave_a_free_cache():
     sim = workshop()
     assert sim.edit_reward is not None

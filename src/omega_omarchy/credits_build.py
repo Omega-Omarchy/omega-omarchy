@@ -181,7 +181,11 @@ def compile_credits(root: Path = ROOT) -> dict:
     heading("Screen cast")
     for spec in CAMPAIGN_ROSTER: pair(spec.boss.name.upper(), "As themselves, eventually cooperative")
     enemies = sorted((root / "assets/fidelity/ultra/enemies").glob("*.png"))
-    mobs = [{"id": p.stem, "name": ENEMY_ARCHETYPES.get(p.stem, (p.stem.replace("-", " ").title(),))[0]} for p in enemies if not p.stem.endswith("-converted")]
+    # Cast members need the neutral/converted pair used by the cinematic.
+    # Animation frames and reverse sign views are poses, not additional actors.
+    mobs = [{"id": p.stem, "name": ENEMY_ARCHETYPES.get(p.stem, (p.stem.replace("-", " ").title(),))[0]}
+            for p in enemies if not p.stem.endswith("-converted")
+            and p.with_name(f"{p.stem}-converted.png").is_file()]
     mob_captions = {
         "cow": "Rather tipsy, but harmless",
         "llama": "Frequently mistaken for a large language model",

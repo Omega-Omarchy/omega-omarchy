@@ -1,1 +1,1 @@
-{"parallax-0.png": {"bounds": [0, 0, 748, 360], "opaque": true, "size": [748, 360]}, "parallax-1.png": {"bounds": [0, 96, 747, 264], "opaque": false, "size": [2820, 360]}, "parallax-2.png": {"bounds": [977, 12, 676, 333], "opaque": false, "size": [2640, 360]}}
+{"parallax-0.png": {"bounds": [0, 0, 960, 360], "opaque": true, "size": [960, 360]}, "parallax-1.png": {"bounds": [2, 193, 304, 155], "opaque": false, "size": [787, 360]}, "parallax-2.png": {"bounds": [243, 118, 431, 235], "opaque": false, "size": [917, 360]}}

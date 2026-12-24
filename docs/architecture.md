@@ -2,7 +2,7 @@
 
 Omega Omarchy keeps **input-independent rules** in a pure Python package
 (`omega_omarchy`). pygame-ce drives both the native presentation and a Pygbag
-WebAssembly build. `dist/web/` packages the same first-chapter simulation and
+WebAssembly build. `dist/web/` packages the full campaign simulation and
 renderer rather than maintaining a second canvas implementation.
 
 ## Engine
@@ -33,7 +33,7 @@ launches the extracted binary with an isolated HOME/XDG profile, checks the
 sealed world identity/Play Now boundary, and proves runtime assets were not
 rewritten. See [release-artifact.md](release-artifact.md).
 
-The browser distribution stages only runtime code plus Chapter 1/Cow Level
+The browser distribution stages only runtime code plus campaign and Cow Level
 assets, transcodes audio to Ogg, and stores the pre-compressed media in an
 uncompressed ZIP for fast WebAssembly mounting. Pygbag/BrowserFS compatibility
 workarounds live in `web_build.py` and are tested explicitly. Browser saves use

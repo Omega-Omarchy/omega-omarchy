@@ -5,6 +5,33 @@ Status: first vertical-slice runtime and production pipeline implemented on
 listening review as of 2026-09-04. Multi-browser and public-rights gates remain
 open.
 
+Gameplay-effects update, 2026-10-09: the palette now contains twenty short
+effects. Jeremy's direction is to draw on Super Mario Bros., Mega Man, and
+Final Fantasy while making Omega's sounds distinct parodies. The working
+families are springy pulse/triangle platformer cues, sharper machinery and
+weapon transients, and musical ally/victory rewards. Notes, rhythms and samples
+are authored here; the Cow Level fanfare ends in a synthesized lowing sound.
+Music experimentation continues separately in CatchyTune.
+
+Browser latency update, 2026-10-09: short effects preload and decode through
+Web Audio while the WASM game loads, then start directly from their semantic
+cue. Music retains its existing SDL path. Effects preserve tier, bus gain,
+mute, cooldown, voice limits and priority; an unavailable buffer falls back
+to SDL immediately and is never replayed after a late decode. Feedback pauses
+both playback paths. Add `audio_debug=1` to a local game URL to inspect decoded
+cue counts and standard Z-key jump request timing. Browser and audio-device
+output latency remains outside these request measurements.
+
+Browser music unlock fix, 2026-10-12: effects and SDL music use separate audio
+contexts. The input-unlock bridge resumes both, including when the branded
+Enter startup consumes the SDK's keyboard listener. This prevents effects from
+working while a selected, apparently playing credit track remains silent.
+The optional `audio_debug=1` readout also shows the music device's state.
+
+Build a listening page with `python3 tools/build_sound_review.py --out PATH`
+and serve that directory. It uses the actual three runtime audio tiers and
+their default gain, with individual buttons and grouped playback.
+
 ## Outcome and invariants
 
 Omega Omarchy should treat sound the way it treats visual art: preserve
@@ -52,8 +79,11 @@ Kilmer's *Beware the Omarchy Oligarchy* in `omacom/radio.omarchy.org`; because
 that repository specifies no track license, its public presence is not treated
 as reuse permission and the cue remains private pending clearance.
 
-Seven short semantic effects—`jump`, `collect`, `convert`, `hit`, `bomb`,
-`logo`, and `ui`—have deterministic 48 kHz stereo PCM masters. Every music and
+Twenty short semantic effects have deterministic 48 kHz stereo PCM masters.
+The original `jump`, `collect`, `convert`, `hit`, `bomb`, `logo`, and `ui` now
+have thirteen companions: `ui-confirm`, `double-jump`, `land`, `block-break`,
+`damage`, `enemy-alert`, `laser-charge`, `laser-fire`, `voice-wave`, `cannon`,
+`portal`, `cow-reveal`, and `boss-defeat`. Every music and
 effect runtime file is rendered directly from its master into Ultra, High, and
 sixteen-bit Ogg/Vorbis. `AudioManager` streams music, loads short effects by
 tier, bounds simultaneous voices, applies master/music/effects/UI levels,
@@ -225,6 +255,14 @@ bus. The
 simulation continues to append semantic IDs such as `collect`; it does not
 know which tier or file played.
 
+Effects in the same frame are deduplicated and started in priority order.
+Per-cue cooldowns and voice limits control repeated debris and combat sounds.
+If SDL runs out of channels, a higher-priority cue may replace a lower-priority
+effect owned by this manager; it never forcibly steals an arbitrary channel
+or the cast soundtrack. Volume/mute changes also apply to effects already
+playing. No new synthesis or resampling happens during play; short effects
+continue preloading one per menu/prologue frame.
+
 Pause/settings exposes:
 
 - Sound Quality: `Sixteen-bit`, `High`, or `Ultra`;
@@ -243,8 +281,8 @@ original tier.
 ## Browser and performance contract
 
 Web builds ship only the vertical-slice cue set as committed Ogg. Audio does
-not play before a browser gesture; the first keyboard/gamepad press unlocks the
-mixer. Decode work is bounded by streaming music and loading only the selected
+not play before a browser gesture; the game's input-unlock bridge wakes both
+the effects and music devices. Decode work is bounded by streaming music and loading only the selected
 tier's short effects. Missing or blocked audio fails silently while captions
 remain available and gameplay continues.
 

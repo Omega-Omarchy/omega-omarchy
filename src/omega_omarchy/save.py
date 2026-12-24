@@ -80,6 +80,16 @@ def _browser_key(path: Path) -> str:
     return f"{WEB_STORAGE_PREFIX}{namespace}{path.name}"
 
 
+def slot_exists(path: Path) -> bool:
+    storage = _browser_storage()
+    if storage is None:
+        return path.is_file()
+    try:
+        return storage.getItem(_browser_key(path)) is not None
+    except Exception:
+        return False
+
+
 def _envelope(payload: dict[str, Any]) -> dict[str, Any]:
     body = {key: value for key, value in payload.items() if key != "saveDigest"}
     return {**body, "saveDigest": sha256_json(body)}
@@ -122,7 +132,11 @@ def write_save(path: Path, record: dict[str, Any]) -> None:
     encoded = json.dumps(record, indent=2, sort_keys=True)
     storage = _browser_storage()
     if storage is not None:
-        storage.setItem(_browser_key(path), encoded)
+        try:
+            storage.setItem(_browser_key(path), encoded)
+        except Exception as exc:
+            # JS throws a DOMException on quota exhaustion or denied storage.
+            raise OSError("Browser save storage unavailable or full") from exc
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -134,14 +148,17 @@ def read_save(path: Path) -> dict[str, Any]:
     try:
         storage = _browser_storage()
         if storage is not None:
-            stored = storage.getItem(_browser_key(Path(path)))
+            try:
+                stored = storage.getItem(_browser_key(Path(path)))
+            except Exception as exc:
+                raise SaveError("Browser save storage unavailable") from exc
             if stored is None:
                 raise OSError("browser save does not exist")
             raw = str(stored)
         else:
             raw = Path(path).read_text(encoding="utf-8")
         record = json.loads(raw)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise SaveError(f"unreadable save: {exc}") from exc
     return validate_save(record)
 

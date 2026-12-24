@@ -9,6 +9,7 @@ from __future__ import annotations
 from array import array
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -21,7 +22,7 @@ from typing import Any
 from .chiptune import SUPPORTED_STYLES, convert_to_chiptune
 
 
-BUILD_VERSION = "omega-audio-render/9-prepared-cues"
+BUILD_VERSION = "omega-audio-render/10-gameplay-palette"
 TIERS = ("sixteen-bit", "high", "ultra")
 SFX_TIER_FILTERS = {
     "ultra": "aresample=44100,alimiter=limit=0.95",
@@ -73,7 +74,11 @@ def _oscillator(
     result: list[int] = []
     for index in range(count):
         phase = (index * frequency_millihertz) % period
-        if waveform == "square":
+        if waveform == "sine":
+            value = round(math.sin(phase / period * math.tau) * 32767)
+        elif waveform == "pulse":
+            value = 24575 if phase < period // 4 else -8192
+        elif waveform == "square":
             value = 32767 if phase < period // 2 else -32767
         else:
             quarter = phase * 4
@@ -100,6 +105,7 @@ def _sweep(
     *,
     volume: float,
     sample_rate: int = 48_000,
+    waveform: str = "triangle",
 ) -> list[int]:
     count = max(1, round(seconds * sample_rate))
     phase = 0
@@ -117,8 +123,11 @@ def _sweep(
             value = -(quarter - 2 * period_scale) * 32767 // period_scale
         else:
             value = -(4 * period_scale - quarter) * 32767 // period_scale
+        if waveform == "pulse":
+            value = 24575 if phase < period_scale // 4 else -8192
         remaining = count - 1 - index
         envelope = remaining * remaining * 32767 // max(1, (count - 1) ** 2)
+        envelope = min(envelope, index * 32767 // max(1, round(sample_rate * .002)))
         output.append(value * envelope * round(volume * 32767) // (32767 * 32767))
     return output
 
@@ -169,25 +178,30 @@ def _emit_sfx_masters(source_root: Path) -> None:
     sr = 48_000
     ms = lambda value: round(sr * value / 1000)
     masters = {
-        "ui": _mix((_oscillator(720, 0.060, volume=0.20, waveform="square"), 0)),
+        "ui": _mix((_oscillator(720, 0.045, volume=0.14, waveform="sine", attack=.003), 0),
+                   (_oscillator(1440, 0.022, volume=.035, waveform="sine", attack=.002), 0)),
         "logo": _mix(
             (_oscillator(392, 0.46, volume=0.16), 0),
             (_oscillator(523.25, 0.38, volume=0.14), ms(55)),
             (_oscillator(659.25, 0.30, volume=0.12), ms(115)),
         ),
         "jump": _mix(
-            (_sweep(270, 620, 0.19, volume=0.22), 0),
-            (_oscillator(880, 0.08, volume=0.07, waveform="square"), ms(70)),
+            (_sweep(190, 760, .14, volume=.12, waveform="pulse"), 0),
+            (_sweep(300, 880, .18, volume=.13), ms(10)),
         ),
         "collect": _mix(
-            (_oscillator(880, 0.18, volume=0.15), 0),
-            (_oscillator(1174.66, 0.15, volume=0.13), ms(55)),
-            (_oscillator(1567.98, 0.13, volume=0.11), ms(105)),
+            (_oscillator(783.99, .09, volume=.13, waveform="pulse"), 0),
+            (_oscillator(987.77, .10, volume=.12), ms(35)),
+            (_oscillator(1318.51, .19, volume=.10), ms(80)),
+            (_oscillator(2637.02, .12, volume=.025, waveform="sine"), ms(85)),
         ),
         "convert": _mix(
-            (_sweep(170, 440, 0.52, volume=0.18), 0),
-            (_oscillator(392, 0.35, volume=0.10), ms(120)),
-            (_oscillator(587.33, 0.24, volume=0.09), ms(245)),
+            (_oscillator(392, .28, volume=.12, waveform="sine"), 0),
+            (_oscillator(493.88, .30, volume=.11), ms(65)),
+            (_oscillator(587.33, .33, volume=.10), ms(130)),
+            (_oscillator(659.25, .32, volume=.08, waveform="sine"), ms(195)),
+            (_oscillator(783.99, .40, volume=.09), ms(260)),
+            (_oscillator(1567.98, .27, volume=.025, waveform="sine"), ms(275)),
         ),
         "hit": _mix(
             (_noise(0.20, volume=0.20), 0),
@@ -198,8 +212,64 @@ def _emit_sfx_masters(source_root: Path) -> None:
             (_noise(0.30, volume=0.12), ms(55)),
             (_oscillator(92, 0.38, volume=0.20, waveform="square"), ms(90)),
         ),
+        "ui-confirm": _mix(
+            (_oscillator(660, .11, volume=.13, waveform="sine"), 0),
+            (_oscillator(990, .16, volume=.12, waveform="sine"), ms(45))),
+        "double-jump": _mix(
+            (_sweep(480, 1240, .18, volume=.11, waveform="pulse"), 0),
+            (_sweep(640, 1568, .13, volume=.08), ms(25)),
+            (_oscillator(1568, .14, volume=.07, waveform="sine"), ms(65))),
+        "land": _mix((_sweep(115, 52, .12, volume=.21), 0),
+                     (_noise(.055, volume=.045), 0)),
+        "block-break": _mix(
+            (_noise(.13, volume=.20), 0), (_sweep(230, 72, .16, volume=.16), 0),
+            (_noise(.065, volume=.07), ms(48)), (_noise(.055, volume=.04), ms(100))),
+        "damage": _mix(
+            (_sweep(380, 90, .26, volume=.18), 0),
+            (_sweep(403, 96, .23, volume=.12), 0), (_noise(.075, volume=.07), 0)),
+        "enemy-alert": _mix(
+            (_oscillator(740, .075, volume=.11, waveform="sine"), 0),
+            (_oscillator(988, .095, volume=.10, waveform="sine"), ms(95))),
+        "laser-charge": _mix(
+            (_sweep(230, 1350, .39, volume=.10), 0),
+            (_sweep(238, 1390, .35, volume=.07), ms(35)),
+            (_oscillator(1760, .10, volume=.035, waveform="sine"), ms(270))),
+        "laser-fire": _mix(
+            (_sweep(2400, 240, .18, volume=.19), 0),
+            (_sweep(1900, 310, .10, volume=.065, waveform="pulse"), 0),
+            (_sweep(1200, 120, .24, volume=.12), ms(18)),
+            (_noise(.035, volume=.07), 0)),
+        "voice-wave": _mix(
+            (_sweep(310, 190, .22, volume=.13), 0),
+            (_sweep(620, 440, .18, volume=.08), ms(12)),
+            (_oscillator(940, .10, volume=.04, waveform="sine"), ms(55))),
+        "cannon": _mix(
+            (_sweep(160, 38, .48, volume=.30), 0), (_noise(.23, volume=.17), 0),
+            (_sweep(82, 40, .32, volume=.08), ms(100)), (_noise(.10, volume=.04), ms(145))),
+        "portal": _mix(
+            (_sweep(145, 880, .48, volume=.10), 0),
+            (_sweep(900, 220, .48, volume=.065), ms(80)),
+            (_oscillator(523.25, .44, volume=.08, waveform="sine"), ms(230)),
+            (_oscillator(783.99, .30, volume=.06, waveform="sine"), ms(300))),
+        "cow-reveal": _mix(
+            (_oscillator(392, .24, volume=.13), 0),
+            (_oscillator(523.25, .26, volume=.13), ms(160)),
+            (_oscillator(659.25, .30, volume=.12), ms(320)),
+            (_oscillator(783.99, .62, volume=.10), ms(480)),
+            (_oscillator(523.25, .65, volume=.075), ms(480)),
+            # Synthesized lowing under the last chord: no sampled animal or voice.
+            (_sweep(155, 94, .75, volume=.15), ms(620)),
+            (_sweep(310, 188, .63, volume=.065), ms(660))),
+        "boss-defeat": _mix(
+            (_sweep(92, 46, .44, volume=.17), 0),
+            (_oscillator(392, .32, volume=.12), ms(130)),
+            (_oscillator(493.88, .35, volume=.105), ms(280)),
+            (_oscillator(587.33, .60, volume=.09), ms(430)),
+            (_oscillator(783.99, .54, volume=.055, waveform="sine"), ms(430))),
     }
-    widths = {"hit": 0.08, "bomb": 0.28, "convert": 0.26, "logo": 0.30}
+    widths = {"hit": .08, "bomb": .28, "convert": .26, "logo": .30,
+              "land": .04, "damage": .05, "portal": .32, "cow-reveal": .28,
+              "cannon": .12, "boss-defeat": .28}
     for cue, samples in masters.items():
         _write_wav(source_root / "sfx" / cue / "master.wav", samples, width=widths.get(cue, 0.16))
 
@@ -522,6 +592,7 @@ def build_audio_assets(asset_root: Path, *, force: bool = False) -> Path:
             "gain": float(source_cue["gain"]),
             "priority": int(source_cue["priority"]),
             "maxVoices": int(source_cue["max_voices"]),
+            "cooldownMs": int(source_cue.get("cooldown_ms", 0)),
             "files": paths,
             "levels": levels,
             "sourceDigest": f"sha256:{_sha256(source)}",

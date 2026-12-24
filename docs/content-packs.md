@@ -32,9 +32,9 @@ is a separate `enable-pack` action.
 Enabled packs apply by default to native play and identity inspection. Use
 `--no-installed-content` for a one-off core-only run, or `disable-pack` to make
 the change persistent. The original `--content-pack PATH` option remains useful
-for a one-off authoring test without installation. Additional packs do not
-apply to the explicitly limited Chapter 1 browser alpha; installing or enabling
-external packs remains native-only.
+for a one-off authoring test without installation. Installing or enabling
+external content packs is available in the native game. The browser build
+ships with the built-in catalog.
 
 Never disable and remove a pack that a retained save needs unless losing access
 to that save is intentional: loading fails safely and names the exact missing

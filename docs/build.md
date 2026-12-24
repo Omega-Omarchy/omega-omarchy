@@ -29,7 +29,7 @@ identity remains reproducible; normal native play applies them.
 | `./scripts/omega test-scope NAME` | maintained test group for an affected area |
 | `./scripts/omega release-check` | full asset/pack/test/identity/smoke/web gate |
 | `./scripts/omega doctor` | report contributor/runtime/web prerequisites without running tests |
-| `./scripts/omega web` | playable Chapter 1 WebAssembly build using the authoritative game |
+| `./scripts/omega web` | six-chapter WebAssembly build using the authoritative game |
 | `./scripts/omega web-serve` | serve `dist/web` on loopback for browser testing |
 | `./scripts/omega audio` | deterministically rebuild every runtime sound tier from source masters |
 | `./scripts/omega package` | portable native Linux archive + SHA-256 file |
@@ -62,8 +62,8 @@ lossless/PCM masters under `assets/source/audio/` and writes only runtime Ogg
 files plus `assets/audio/audio-manifest.json`. See
 [sound-support.md](sound-support.md) for recipes, rights, and listening gates.
 
-The native target is pygame-ce. `dist/web` is a playable Chapter 1 browser
-alpha backed by the same simulation and renderer, not a six-chapter web game.
+The native target is pygame-ce. `dist/web` includes all six campaign chapters
+and the Cow Level, with the same simulation and renderer.
 See [web.md](web.md) for package boundaries and browser qualification.
 
 The native package flow requires the pinned release tooling:
@@ -73,8 +73,8 @@ The native package flow requires the pinned release tooling:
 .venv/bin/python -m pip install --no-build-isolation --requirement requirements/ci.txt
 ./scripts/omega package --output dist/native-local
 ./scripts/omega verify-package \
-  dist/native-local/omega-omarchy-0.1.2-linux-x86_64.tar.gz \
-  dist/native-local/omega-omarchy-0.1.2-linux-x86_64.tar.gz.sha256
+  dist/native-local/omega-omarchy-0.5.0-linux-x86_64.tar.gz \
+  dist/native-local/omega-omarchy-0.5.0-linux-x86_64.tar.gz.sha256
 ```
 
 See [release-artifact.md](release-artifact.md) for contents, verification, and

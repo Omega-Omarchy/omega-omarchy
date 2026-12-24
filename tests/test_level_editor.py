@@ -28,15 +28,16 @@ def test_editor_reports_the_game_checker_and_detects_a_blocked_boss():
     assert tiles == small_map(), "validation is read-only"
 
 
-def test_editor_checks_upper_route_separately_from_the_locked_base_route():
-    tiles, _ = add_skyway(small_map(), "editor", "walled-garden")
-    report = validate_draft({"tiles": tiles})
+@pytest.mark.parametrize("construction", [False, True])
+def test_editor_checks_upper_route_separately_from_the_locked_base_route(construction):
+    tiles, spec = add_skyway(small_map(), "editor", "walled-garden", construction=construction)
+    report = validate_draft({"tiles": tiles, "upperMode": spec["mode"]})
     assert report["ok"] and report["upperRoute"]["ok"]
     assert not any(y < 17 for x, y in report["reachableCells"])
     assert any(y < 17 for x, y in report["upperReachableCells"])
     for y in range(17):
         tiles[y] = tiles[y][:6] + "#" + tiles[y][7:]
-    report = validate_draft({"tiles": tiles})
+    report = validate_draft({"tiles": tiles, "upperMode": spec["mode"]})
     assert report["bossReachableWithoutRare"]
     assert not report["ok"] and not report["upperRoute"]["ok"]
 
