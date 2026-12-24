@@ -1,6 +1,6 @@
 # Omega Omarchy 0.5.0 · Christmas playtest
 
-Local candidate reviewed December 23–24, 2026. The build includes uncommitted changes on top of `1e3e8db`. That revision alone cannot reproduce the candidate. No release has been tagged or deployed.
+Local candidate reviewed December 23–24, 2026. The build includes uncommitted changes on top of `1e3e8db`. That revision alone cannot reproduce the candidate. Its published history counterpart is `52c67c9` after removal of machine-specific notes. No release has been tagged or deployed.
 
 ![Christmas welcome](christmas.png)
 
@@ -44,9 +44,9 @@ python tools/review_web_replay.py dist/web build/sleigh build/replay
 
 Serve the replay on an isolated local origin. A pass appears in its browser title. Never publish this copy.
 
-## Release decision
+## Initial release decision
 
-**Local testing can proceed. Public release is on hold.** The pinned audit toolchain passed all 28 package checks. The 16-package game and build inventory still reports CVE-2026-137940 against Pillow 13.0.0. The [upstream advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9) names 13.1.0 as the patched version. The package index stopped at 13.0.0 during this review. The game does not call ImageMath. The Linux packager excludes the evaluator and its native operators, the verifier checks for the native module, and the browser archives contain no Pillow package. These precautions leave the dependency gate intact. Once a patched wheel is available, update the runtime pin, audit inventory and notices together and recheck asset output, character packs and replays.
+**This report covers the local preview.** For the subsequent development branch, see the [dependency scope check](../../release-audit.md#pillow-1300--review-due-january-31-2027). The pinned audit toolchain passed all 28 package checks. The 16-package game and build inventory still reports CVE-2026-137940 against Pillow 13.0.0. The [upstream advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9) names 13.1.0 as the patched version. The package index stopped at 13.0.0 during this review. The game does not call ImageMath. The Linux packager excludes the evaluator and its native operators, the verifier checks for the native module, and the browser archives contain no Pillow package. These precautions leave the dependency gate intact. Once a patched wheel is available, update the runtime pin, audit inventory and notices together and recheck asset output, character packs and replays.
 
 The local release scan classified the dependency finding as a blocker. Its 415 other review flags covered 312 historical references, 70 tracked source references, 32 Linux licensing or dependency contacts and one web repository link. A separate scan of untracked inputs found 41 path or local URL references. Review those files before staging. The 15 absolute paths in the mob art manifest were reduced to filenames and all recorded image hashes verified. No history was rewritten.
 

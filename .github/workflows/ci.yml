@@ -17,7 +17,9 @@ jobs:
   test:
     name: Test and deterministic gates (Python ${{ matrix.python-version }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # The expanded campaign suite alone took 25 minutes in the local release
+    # review; allow room for dependency setup, asset checks and web packaging.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +54,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Run repository gate
         env:
+          OMEGA_TEST_WORKERS: "4"
+          OPENBLAS_NUM_THREADS: "1"
           SDL_AUDIODRIVER: dummy
           SDL_VIDEODRIVER: dummy
           SOURCE_DATE_EPOCH: "1704067200"
@@ -120,12 +124,8 @@ jobs:
             --requirement requirements/bootstrap.txt
           "$RUNNER_TEMP/omega-audit-venv/bin/python" -m pip install \
             --requirement requirements/audit-tool.txt
-          "$RUNNER_TEMP/omega-audit-venv/bin/python" -m pip_audit \
-            --requirement requirements/audit-targets.txt \
-            --no-deps \
-            --disable-pip \
-            --format json \
-            --output dist/audit-local/pip-audit.json
+          "$RUNNER_TEMP/omega-audit-venv/bin/python" tools/audit_release.py \
+            --check-dependencies dist/audit-local/pip-audit.json
       - name: Build and scan release surfaces
         env:
           SOURCE_DATE_EPOCH: "1704067200"

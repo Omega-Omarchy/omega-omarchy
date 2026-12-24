@@ -36,8 +36,7 @@ jobs:
       - name: Audit runtime and release dependencies
         run: |
           mkdir -p dist/audit-local
-          python -m pip_audit -r requirements/audit-targets.txt --no-deps --disable-pip \
-            --format json --output dist/audit-local/runtime-audit.json
+          python tools/audit_release.py --check-dependencies dist/audit-local/runtime-audit.json
       - name: Audit the audit toolchain
         if: ${{ !cancelled() }}
         run: |
